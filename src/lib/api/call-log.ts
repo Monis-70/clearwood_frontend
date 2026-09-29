@@ -19,6 +19,14 @@ const LIMIT = 200;
 const calls: ApiCallRecord[] = [];
 let total = 0;
 
+/**
+ * A wall-clock stamp from the timing API: telemetry may run during a prerender, where Cache
+ * Components forbids reading the current time through `Date`.
+ */
+export function stamp(): string {
+  return new Date(performance.timeOrigin + performance.now()).toISOString();
+}
+
 /** One server render (one request) and the distinct API reads it asked for. */
 export interface RenderRecord {
   id: number;
@@ -32,7 +40,7 @@ let renderCount = 0;
 
 export function recordRender(): RenderRecord {
   renderCount += 1;
-  const record: RenderRecord = { id: renderCount, at: new Date().toISOString(), reads: [] };
+  const record: RenderRecord = { id: renderCount, at: stamp(), reads: [] };
   renders.push(record);
   if (renders.length > RENDER_LIMIT) renders.splice(0, renders.length - RENDER_LIMIT);
   return record;

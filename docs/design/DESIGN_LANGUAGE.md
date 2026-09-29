@@ -846,7 +846,7 @@ as on Castlery — cheap, crawlable, and they cost no images.
 
 | Slot | 1st | 2nd | 3rd |
 | --- | --- | --- | --- |
-| Product card | PRIMARY renditions | the original `url` (only if no rendition exists) | oat panel + monogram |
+| Product card | PRIMARY renditions at the frame's ratio (SQUARE for 1 : 1) | — (never the original `url`, DECISIONS D18) | oat panel + monogram |
 | Card hover | `hoverImage` (BC-2) | — | the 1.03 scale on the primary |
 | PDP gallery | `/gallery` items | the PDP `gallery` array | oat panel + monogram, and the lightbox is not offered |
 | Hero | slide media | `mobileMediaId` at < 768 | typographic hero |
@@ -940,3 +940,15 @@ only create drift.
 The published gradients (§6.3) hold **0.62** and **0.86** across the text box, which measure
 **4.85 : 1** and **11.71 : 1** in the worst case — comfortably above AA for body text as well as
 headlines. Prompt 04 asserts this by sampling the gradient's alpha at the text box's corners.
+
+---
+
+## 15. Changelog
+
+* **Prompt 03 (D18):** §12 product card — the 2nd rung ("the original `url`") is removed. The
+  original upload can be several MB (Prompt 03 fact 10); a card shows SQUARE (or another rendition
+  at the frame's exact ratio) or the oat panel + monogram.
+* **Prompt 03 (note):** §13 rows 1, 5 and 6 describe the backend before Prompt 02A. Since cad49c2,
+  cards also carry `SQUARE` and `hoverImage` (BC-2/2b), CMS media carries a `url` per rendition
+  (BC-1), and category/collection/banner/swatch/nav/store/testimonial media carry an image object
+  (BC-3). The fallbacks in §8/§12 still apply whenever those fields are `null`.

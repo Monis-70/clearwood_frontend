@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   output: 'standalone',
+  // Spike A10(a): 'use cache' + cacheLife/cacheTag per endpoint (DECISIONS D12).
+  cacheComponents: true,
   images: { unoptimized: true },
   devIndicators: false,
   agentRules: false,

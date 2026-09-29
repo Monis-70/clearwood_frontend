@@ -1,0 +1,91 @@
+import 'server-only';
+
+import { z } from 'zod';
+
+import { systemRoutes } from '@/lib/api/endpoints';
+import { serverGet } from '@/lib/api/server';
+import { safeHref } from '@/lib/urls';
+
+/**
+ * `GET /settings/public`: a flat key → value map (41 keys locally). The shared contract has no
+ * type for it, so this is its boundary: every key is read defensively and the admin-editable key
+ * wins over the older one (RULES §4). Nothing here has a hardcoded fallback value.
+ */
+export interface SiteSettings {
+  keyCount: number;
+  name: string | null;
+  titleTemplate: string | null;
+  description: string | null;
+  phone: string | null;
+  /** Digits only, for wa.me links. */
+  whatsapp: string | null;
+  email: string | null;
+  address: string | null;
+  businessHours: string | null;
+  gstin: string | null;
+  uspLines: string[];
+  social: Array<{ network: SocialNetwork; url: string }>;
+  announcementEnabled: boolean;
+  newsletterEnabled: boolean;
+  freeShippingThresholdPaise: number | null;
+}
+
+export const SOCIAL_NETWORKS = [
+  'instagram',
+  'facebook',
+  'youtube',
+  'pinterest',
+  'linkedin',
+] as const;
+export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number];
+
+const raw = z.record(z.string(), z.unknown());
+
+const text = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+
+const first = (...values: unknown[]): string | null => {
+  for (const value of values) {
+    const found = text(value);
+    if (found) return found;
+  }
+  return null;
+};
+
+const paise = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+
+export function readSettings(input: unknown): SiteSettings {
+  const parsed = raw.safeParse(input);
+  const map = parsed.success ? parsed.data : {};
+  const lines = Array.isArray(map['site.usp_lines'])
+    ? map['site.usp_lines']
+    : [map['site.usp_line']];
+  const whatsapp = first(map['site.whatsapp_number'], map['site.whatsapp'])?.replace(/\D/g, '');
+  return {
+    keyCount: Object.keys(map).length,
+    name: text(map['site.name']),
+    titleTemplate: text(map['seo.default_title_template']),
+    description: text(map['seo.default_description']),
+    phone: first(map['site.contact_phone'], map['site.phone']),
+    whatsapp: whatsapp ? whatsapp : null,
+    email: first(map['site.support_email'], map['site.email']),
+    address: text(map['site.address']),
+    businessHours: text(map['site.business_hours']),
+    gstin: text(map['site.gstin_display']),
+    uspLines: lines.map(text).filter((line): line is string => line !== null),
+    social: SOCIAL_NETWORKS.flatMap((network) => {
+      const url = safeHref(text(map[`site.social.${network}`]));
+      return url ? [{ network, url }] : [];
+    }),
+    announcementEnabled: map['site.announcement_enabled'] === true,
+    newsletterEnabled: map['site.newsletter_enabled'] === true,
+    freeShippingThresholdPaise: paise(map['pricing.free_shipping_threshold_paise']),
+  };
+}
+
+/** Cached for 300 s and tagged `settings` (RULES §8); deduplicated within a render. */
+export async function getSettings(): Promise<SiteSettings> {
+  const { data } = await serverGet<unknown>(systemRoutes.settings);
+  return readSettings(data);
+}

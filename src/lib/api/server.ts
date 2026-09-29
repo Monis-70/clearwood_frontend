@@ -5,7 +5,7 @@ import { cache } from 'react';
 
 import { config } from '@/lib/config';
 
-import { recordApiCall, recordRender } from './call-log';
+import { recordApiCall, recordRender, stamp } from './call-log';
 import { fillPath, fillTags, type EndpointDef } from './endpoint';
 import { ApiError, isApiError } from './errors';
 import { toQueryString, type QueryParams } from './query';
@@ -86,7 +86,7 @@ export async function sendFromServer<T, M>(
       clearTimeout(timer);
       if (config.previewTools) {
         recordApiCall({
-          at: new Date().toISOString(),
+          at: stamp(),
           method: def.method,
           path: def.path,
           status,

@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { API_PREFIX, parseServerEnv } from './config/env';
+import { API_PREFIX, parseServerEnv, previewToolsEnabled } from './config/env';
 
 /**
  * The storefront's only configuration. Parsed once when the server starts: a missing or unsafe
@@ -17,7 +17,7 @@ export const config = (() => {
     revalidateSecret: env.CLEARWOOD_REVALIDATE_SECRET ?? null,
     internalToken: env.CLEARWOOD_INTERNAL_TOKEN ?? null,
     /** `/_cw/*` diagnostics: always in development, in a production build only when asked for. */
-    previewTools: env.NODE_ENV !== 'production' || env.CLEARWOOD_PREVIEW_TOOLS,
+    previewTools: previewToolsEnabled(process.env),
   } as const;
 })();
 

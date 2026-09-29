@@ -328,3 +328,219 @@ are the *normal* path for months, not an edge case.
 **Consequence.** Every build prompt implements the slot's fallback at the same time as the slot.
 Prompt 05 and 07 add component tests for the null-media path; Prompt 12 screenshots the empty
 states.
+
+---
+
+## D11 — The browser calls the API same-origin; there is no public API URL
+
+**Context.** The reviewer asked for one central, env-driven API configuration with production
+values only in deployment env (Prompt 03 §2).
+
+**Options.** (a) `NEXT_PUBLIC_CLEARWOOD_API_URL` and direct browser → API calls; (b) the browser
+always calls the relative `/api/v1`, which a rewrite (development, local preview, Option B) or
+nginx (Option A) forwards to `CLEARWOOD_API_ORIGIN`.
+
+**Decision.** (b). `src/lib/config.ts` (server-only, zod-validated at startup) holds the one API
+origin; `src/lib/api/browser.ts` only ever builds relative `/api/v1/...` URLs; `next.config.ts`
+rewrites `/api/:path*`, `/robots.txt`, `/sitemap*.xml`, `/health` and `/ready`.
+
+**Evidence.** (a) would make `cw_cart` / `cw_cus_*` third-party cookies (host-only on the API
+host), hide the readable `cw_cus_csrf` cookie from `document.cookie`, add a CORS preflight to every
+write, and bake an API host into the JS bundle. Measured with (b): the same-origin guest
+`POST /api/v1/cart/items` succeeds from a page on `:3001` (A11, REPORT §H).
+
+**Consequence.** No `NEXT_PUBLIC_*` API variable may be added. Development and tests refuse a
+non-loopback API origin unless `CLEARWOOD_ALLOW_REMOTE_API=1` (config test).
+
+---
+
+## D12 — Caching model: Cache Components (`'use cache'` + `cacheLife` + `cacheTag`)
+
+**Context.** Spike A10(a). RULES §8 fixes TTLs (settings/menus/tree/CMS 300 s, listing/landing/
+collections 60 s, PDP/gallery 120 s, search and personal data never) and tags. Fact 11: until
+BC-5, every server fetch shares one IP's 120/min limit, so the cache must be hard.
+
+**Options.** (a) Cache Components: `cacheComponents: true`; one cached read function with
+`cacheLife({stale, revalidate: ttl, expire})` and `cacheTag(...)`. (b) `fetch(url, {next:
+{revalidate, tags}})` without Cache Components (the Next 15 model, still documented in
+`caching-without-cache-components.md`).
+
+**Decision.** (a). `src/lib/api/server.ts` `cachedRead()` is the only cached function: TTL from the
+registry entry, `expire = max(3600, ttl × 12)` (never "short-lived", so pages stay prerenderable),
+tags filled from the path params. A 404 is cached as an answer (`serverGetOrNull`), every other
+failure is thrown and never cached. React `cache()` dedupes identical reads within one render.
+Personal data can never enter it: the server client sends no cookie/Authorization, refuses `cus`
+endpoints and non-GETs (unit-tested), and the proxy is cookie-free.
+
+**Evidence** (production build on `:3101`, local API; `/_cw/status` call log):
+
+* The build prerenders `/desktop` and `/mobile` as **static**, `Revalidate 5m, Expire 1h`
+  inherited from the settings read.
+* TTL: `/settings/public` fetched at 03:32:59.058Z; a render at 03:35:36Z (+157 s) made **no**
+  new call; the first render after the 300 s TTL (03:38:05.9Z, +306.9 s) re-fetched it, and only
+  once.
+* Tags: `POST /_cw/revalidate {"tags":["settings"]}` → 200; the next render re-fetched
+  `/settings/public` and `/version` (both tagged `settings`), and `/` answered
+  `x-nextjs-cache: MISS` once, then `HIT` — the prerendered page follows its data's tag.
+* Nothing personal: `/` with `Cookie: cw_cus_at=…; cw_cart=…; cw_cus_csrf=…` returned
+  byte-identical HTML to the cookie-less request (6,260 bytes), no `Set-Cookie`, same
+  `cache-control: s-maxage=300, stale-while-revalidate=3300`.
+
+**Consequence.** Pages never read cookies or headers outside a `<Suspense>` dynamic hole; data
+modules call `serverGet`/`serverGetOrNull` only. Telemetry timestamps use the timing API
+(`performance.timeOrigin + now()`), because Cache Components refuses `new Date()` in a prerender.
+
+---
+
+## D13 — Contract gaps: CMS and content DTOs are declared at the boundary
+
+**Context.** The vendored shared package (cad49c2) types catalog, media, enquiry and API
+envelopes, but **not**: the rendered CMS page and its blocks, CMS media, announcement, banners,
+stores, testimonials, FAQ/help, public settings, `/version`.
+
+**Decision.** Each untyped payload gets exactly one boundary module that declares the shape from
+the backend source at the pinned commit and reads it defensively: CMS media in
+`src/lib/media/cms-media.ts` (from `pageRenderer.service.ts` `mediaDto()` + Prisma nullability),
+settings in `src/lib/data/settings.ts` (zod record, admin-editable key wins per RULES §4). Later
+prompts add the rest the same way. Proposal **BC-11** (backend): export these DTOs from
+`shared/src/types` so the storefront can vendor them.
+
+**Consequence.** No component reads an untyped payload directly; when BC-11 lands, the boundary
+modules switch to the vendored types and their tests keep the behaviour.
+
+---
+
+## D14 — Device class: a proxy rewrite to a device segment
+
+**Context.** Spike A10(b). CMS blocks (`DESKTOP_ONLY`/`MOBILE_ONLY`), banners and the announcement
+vary by device; the backend classifies with `/mobile|android|iphone|ipad/i`
+(`cms.controller.ts:48-49`). Pages must stay static and cookie-free.
+
+**Options.** (a) `src/proxy.ts` rewrites every page to `/{desktop|mobile}/…`; `app/[device]` has
+`generateStaticParams` for both values, so every page is prerendered per device. (b) A dynamic hole
+(`headers()` in `<Suspense>`) for the device-dependent parts only.
+
+**Decision.** (a), with the backend's regex verbatim (`src/lib/device.ts`). The proxy also answers
+`/c/{slug}` (what the navigation API emits) with a **301** to `/{slug}` (last segment), passes
+`/api`, `/_next`, `/health`, `/ready`, `/robots.txt`, `/sitemap*.xml` and files through, and 404s
+`/_cw/*` (except `/_cw/revalidate`) unless preview tools are on — read at request time.
+
+**Evidence** (production build, 60 sequential requests each after 5 warm-ups, same content):
+
+| Page | TTFB p50 / p95 | Full response p50 / p95 | Bytes |
+| --- | --- | --- | --- |
+| `/` static, device rewrite | 15.4 / 16.6 ms | 15.8 / 17.0 ms | 6,256 |
+| the same page rendered per request | 14.1 / 16.1 ms | **29.5 / 33.7 ms** | 7,898 |
+
+Per-request rendering doubles the response time even with every API read already cached, adds
+server CPU per view, and streams the device-dependent part late — for the announcement bar that
+means a layout shift above the fold. `/c/sofas` → 301 `/sofas`; `/c/furniture/sofas` → 301
+`/sofas`; `/desktop` → 404; `/_cw/nope` → 404.
+
+**Consequence.** Page files live under `src/app/[device]/`; a page reads its device from `params`.
+The HTML differs by device, so no shared cache may store HTML without keying on the device
+(nginx Option A does not cache HTML).
+
+---
+
+## D15 — `POST /_cw/revalidate`
+
+**Context.** Spike A10(c). The admin/backend must be able to expire storefront caches the moment
+content changes.
+
+**Decision.** `src/app/%5Fcw/revalidate/route.ts`: `POST` only; the secret in the
+`x-cw-revalidate-secret` header (never the URL), compared in constant time against
+`CLEARWOOD_REVALIDATE_SECRET`; body `{"tags": [...]}` (1–50 tags, `[A-Za-z0-9:_-]{1,120}`);
+`revalidateTag(tag, {expire: 0})` for each (the documented form for webhooks: the next request
+renders fresh instead of serving stale once more). No secret configured → 404. Outside `/api`,
+which nginx sends to the backend.
+
+**Evidence.** Wrong secret → 401; invalid tag → 400; right secret → 200 `{"revalidated":["settings"]}`;
+`GET` → 405; the refetch and page regeneration quoted in D12.
+
+**Consequence.** The tag vocabulary is the registry's (`settings`, `nav`, `nav:{key}`, `catalog`,
+`tree`, `category:{slug}`, `listing`, `rails`, `collections`, `collection:{slug}`,
+`product:{slug}`, `resolve`, `cms`, `cms:{slug}`, `banners`, `announcement`, `faqs`, `help`,
+`stores`, `testimonials`). A backend webhook calling it is a later backend change.
+
+---
+
+## D16 — CSP: `'self'` + `'unsafe-inline'` for scripts, everything else strict
+
+**Context.** Spike A10(d).
+
+**Options.** (a) A per-request nonce with `'strict-dynamic'`; (b) `'self'` plus hashes; (c)
+`'self' 'unsafe-inline'` for scripts with every other directive strict.
+
+**Decision.** (c), per mode (`src/lib/security/headers.ts`): `default-src 'self'`; `script-src
+'self' 'unsafe-inline'` (+ `'unsafe-eval'` in development only); `style-src 'self'
+'unsafe-inline'`; `img-src 'self' data: blob:` + `CLEARWOOD_MEDIA_ORIGINS`; `font-src 'self'`;
+`connect-src 'self'` (+ `ws:` in development); `frame-src` = the backend's iframe allow-list;
+`frame-ancestors 'none'`; `object-src 'none'`; `base-uri 'self'`; `form-action 'self'`; HSTS in
+production only.
+
+**Evidence.** A nonce must differ per response, so every page would render per request: the D14
+table measures that at 2× the response time with warm data, and it forfeits the prerendered HTML
+entirely. Hashes cannot work: Next streams the RSC payload as inline scripts whose content changes
+per page and per deploy. The residual risk of `'unsafe-inline'` is limited because the storefront
+renders no HTML from the API in this session (fact 9), React escapes all text, and `object-src`,
+`base-uri`, `form-action`, `frame-ancestors` and `connect-src` stay closed.
+
+**Consequence.** Rendering CMS HTML (Prompt 07) must go through one sanitised component. Revisit
+(a) if Next ships static-compatible nonces or hashes for its inline payload.
+
+---
+
+## D17 — The ₹ glyph needs a custom font subset
+
+**Context.** Spike A10(e); DESIGN_LANGUAGE §1.2 caps fonts at 160 KB with two preloads.
+
+**Evidence.** In `@fontsource-variable/inter@5.3.0`, U+20B9 is **not** in the latin file
+(`U+0000-00FF, …, U+20AC, …`); it is in latin-ext (`U+20AD-20C0`). Sizes: Inter latin 48,256 B,
+Inter latin-ext 85,068 B; Fraunces latin `wght` 36,620 B, `soft` 62,432 B, `full` 121,016 B.
+latin + latin-ext for Inter alone is 133 KB, and every price page would need both.
+
+**Decision.** Build one subset per family from the fontsource files (latin + U+20B9, only the axes
+and weight ranges §1.2 uses) with `subset-font` (harfbuzz), commit the two woff2 files, and load
+them with `next/font/local`. A unit test reads each file's cmap and fails if U+20B9 is missing or
+the total exceeds 160 KB. Implemented in B2; the rendered glyph is checked in the browser in B17.
+
+---
+
+## D18 — Media resolver: frame-exact renditions, and never the original upload
+
+**Context.** A8. DESIGN_LANGUAGE §12 allowed "the original `url` (only if no rendition exists)"
+for cards; fact 10 says the original can be several MB. Renditions are `fit: inside` except SQUARE
+(`cover`), and SQUARE is `min(w,800) × min(h,800)`, so its real ratio must be checked.
+
+**Decision.** `src/lib/media/resolve.ts` offers only renditions whose **real** ratio is within ±2%
+of the frame (or all renditions of the image's own ratio for `natural` frames), ordered by width,
+grouped AVIF → WebP → source format; `src` is the largest source-format candidate ≤ 1024 px.
+It **never** returns the original `url` — not as a candidate and not as a last resort. When nothing
+matches (null, ID-only, no renditions, or no rendition at the frame's ratio) it returns `null` with
+one development warning, and the slot renders its §8/§12 fallback (oat panel + monogram,
+typographic tile, …). MEDIA_BRIEF already requires uploads at the slot's exact ratio.
+
+**Evidence.** Local demo cards: original 1200×900, SMALL 320×240, MEDIUM 640×480, SQUARE
+800×800 → a 1:1 card gets only SQUARE (JPEG + WebP). 100% branch coverage; a test fails if any
+returned URL is not a `sources[].url` exactly as sent, or if the source builds a URL.
+
+**Consequence.** DESIGN_LANGUAGE §12's product-card 2nd rung is removed (changelog line added).
+
+---
+
+## D19 — Engineering choices made in Prompt 03
+
+* **Session state machine → Prompt 09.** The browser client (A6) sends the CSRF echo and
+  idempotency keys, but refresh/`TOKEN_REUSE` handling moves to Prompt 09, where cart and wishlist
+  are its first consumers and can test it end to end.
+* **Retries.** One jittered retry for GETs on network errors and 502/503/504 only; never on 4xx,
+  429, 500 or a timeout (8 s server, 15 s browser — a timeout retry would double the wait).
+  Mutations are never retried automatically; the caller retries with the same idempotency key.
+* **Diagnostics.** `/_cw/*` exists in development and in a production build with
+  `CLEARWOOD_PREVIEW_TOOLS=1`; the proxy decides at request time, so a build never bakes it in.
+  The call log counts per-render reads (after React `cache()` dedupe) and every call that left the
+  server.
+* **Dependencies added** (exact): `server-only@0.0.1` (build-time guard for server modules),
+  `@vitest/coverage-v8@5.0.2` (the media resolver's 100% branch threshold). Fonts:
+  `@fontsource-variable/inter@5.3.0` and `@fontsource-variable/fraunces@5.3.0` (current 5.x).

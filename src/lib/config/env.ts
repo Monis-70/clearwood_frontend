@@ -90,3 +90,12 @@ export function parseServerEnv(source: EnvSource): ServerEnv {
   }
   return result.data;
 }
+
+/**
+ * `/_cw/*` diagnostics: always in development, in a production build only with
+ * CLEARWOOD_PREVIEW_TOOLS=1. Read at request time by the proxy, so a build never bakes it in.
+ */
+export function previewToolsEnabled(source: EnvSource): boolean {
+  const flagValue = source.CLEARWOOD_PREVIEW_TOOLS?.trim();
+  return source.NODE_ENV !== 'production' || flagValue === '1' || flagValue === 'true';
+}
