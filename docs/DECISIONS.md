@@ -558,3 +558,24 @@ returned URL is not a `sources[].url` exactly as sent, or if the source builds a
 * **Dependencies added** (exact): `server-only@0.0.1` (build-time guard for server modules),
   `@vitest/coverage-v8@5.0.2` (the media resolver's 100% branch threshold). Fonts:
   `@fontsource-variable/inter@5.3.0` and `@fontsource-variable/fraunces@5.3.0` (current 5.x).
+
+## D20 — Choices made building the brand shell (Prompt 03 Part B)
+
+* **`export const instant = false` on `[device]/layout.tsx`.** Cache Components otherwise treats
+  the `params` read as blocking outside Suspense; the shell is cached data, so nothing is lost.
+* **`loading.tsx` lives in `(home)`, not `[device]`.** At `[device]` it streamed a 200 before
+  `notFound()` could set 404.
+* **`font-src 'self' data:`.** The only `data:` font is the inline `'CW Rupee'` face (D17 as built).
+* **tailwind-merge only on the server.** Client islands use `clsx`; this kept `/` under the JS
+  budget (150.3 → 141.7 KB gzip).
+* **Badges come only from the API.** No label is synthesised from `isNewArrival`/`isFeatured`.
+* **Footer story** is `seo.default_description` (a setting), not an excerpt of the about-us page
+  (one fewer read per render).
+* **Social links are text.** lucide 1.x ships no brand icons; no icon set was added for five links.
+* **Empty favicon (`data:,`).** Stops the `/favicon.ico` 404; the owner supplies the real icon.
+* **Home reads.** `/` asks for 4 reads beyond the layout (`content/home`, category tree,
+  new-arrivals, best-sellers), one more than the target of 3; all are tag-cached, so a warm
+  request makes no upstream call. Revisit when the home CMS recipe lands.
+* **B16 was driven through the local admin API**, not the admin UI (same endpoints the UI calls;
+  scripted for exact before/after evidence). The footer and top-bar data fix (DESIGN_LANGUAGE
+  §5.6.1 / D4) was applied the same way and kept.

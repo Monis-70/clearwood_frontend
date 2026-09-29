@@ -4,6 +4,29 @@
 
 ---
 
+## 2026-09-29 — Prompt 03 (foundation + brand shell): Part B complete
+
+**Part B complete.** Checkpoint B met: `npm run verify` green (186 unit tests), fake e2e and real
+e2e (definition-of-done spec: zero browser API calls on `/`, every image loads, SQUARE
+`currentSrc` at DPR 1 and 2, hover swap, no hover image on touch, axe clean, keyboard paths),
+gates G-A…G-G pass.
+
+**Done (Part B)**
+
+* B1 tokens (every DESIGN_LANGUAGE value as a CSS variable, tested); B2 self-hosted subset fonts
+  (typical page 84 KB) with the inline ₹ face; B3/B4 layout primitives and UI kit; B5 responsive
+  image; B6–B13 shell (announcement, utility bar, header, mega panel, mobile drawer, footer,
+  WhatsApp, offline banner), product card, category tile, enquiry dialog; B14/B15 `/_cw/design`
+  and `/_cw/proof`; B16 admin → storefront proof (local admin API; product, content, navigation
+  and banner edits visible after one revalidate, then restored; footer/top-bar data fix kept);
+  B17 visual review (3 fixes, commit 62fe71d); B18 measurements (see the Prompt 03 REPORT).
+* Decisions: D20.
+
+**Next step**: the next prompt listed in `docs/prompts/00-INDEX.md`, after the owner reviews the
+Prompt 03 REPORT.
+
+---
+
 ## 2026-09-29 — Prompt 03 (foundation + brand shell): Part A complete
 
 **Part A complete.** Checkpoint A met: `npm run verify` green (contracts, coverage, 7 gates,
