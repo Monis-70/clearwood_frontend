@@ -16,11 +16,22 @@ async function siteName(request: APIRequestContext): Promise<string> {
   return String(name);
 }
 
+/** The typographic hero's headline is the home page's SEO description (PAGE_BLUEPRINTS §3b). */
+async function homeHeadline(request: APIRequestContext): Promise<string> {
+  const response = await request.get('/api/v1/content/home?device=DESKTOP');
+  expect(response.ok()).toBe(true);
+  const body = (await response.json()) as { data: { seo: { description: string } } };
+  return body.data.seo.description;
+}
+
 test.describe('smoke (real local stack)', () => {
-  test('the home page shows the site name set in the admin', async ({ page, request }) => {
-    const name = await siteName(request);
+  test('the home page shows what the admin set', async ({ page, request }) => {
+    const [name, headline] = await Promise.all([siteName(request), homeHeadline(request)]);
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(headline);
+    await expect(
+      page.getByRole('banner').getByRole('link', { name: `${name}, home` }),
+    ).toBeVisible();
   });
 
   test('no horizontal overflow at the 12 target widths', async ({ page }) => {
@@ -36,8 +47,8 @@ test.describe('smoke (real local stack)', () => {
   });
 
   test('@mobile the home page renders on a phone', async ({ page, request }) => {
-    const name = await siteName(request);
+    const headline = await homeHeadline(request);
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(headline);
   });
 });

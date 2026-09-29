@@ -320,6 +320,26 @@
   .js img[data-fade]:not([data-loaded]) {
     opacity: 0;
   }
+
+  /* §5.3 sticky header: condense / reveal with transforms only (HeaderBehaviour sets the attribute). */
+  [data-site-header] {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    transition: transform var(--d-2) var(--ease-in-out);
+  }
+
+  [data-site-header][data-condensed] {
+    transform: translateY(calc(-1 * var(--cw-header-collapse, 0px)));
+  }
+
+  [data-site-header][data-condensed] [data-header-bar] {
+    box-shadow: var(--cw-shadow-1);
+  }
+
+  [data-site-header][data-condensed] [data-header-bar-inner] {
+    transform: translateY(calc((var(--cw-header-h) - 60px) / 2));
+  }
 }
 
 /* Prices, quantities, counts and dimensions (§1.2). */

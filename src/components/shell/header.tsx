@@ -1,0 +1,102 @@
+import { Heart, Search, ShoppingBag, User } from 'lucide-react';
+import Link from 'next/link';
+import type { LucideIcon } from 'lucide-react';
+
+import { Container } from '@/components/layout/container';
+import { Icon } from '@/components/ui/icon';
+import type { Announcement } from '@/lib/data/content';
+import type { NavEntry } from '@/lib/navigation';
+import { cn } from '@/lib/cn';
+
+import { AnnouncementBar } from './announcement';
+import { DesktopNav } from './desktop-nav';
+import { HeaderBehaviour } from './header-behaviour';
+import { MobileNav } from './mobile-nav';
+import type { MobileNavData } from './mobile-nav-drawer';
+import { UtilityBar } from './utility-bar';
+import { Wordmark } from './wordmark';
+
+export const HEADER_ID = 'site-header';
+
+function IconLink({
+  href,
+  label,
+  icon,
+  className,
+}: {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  className?: string;
+}) {
+  return (
+    <Link
+      href={href}
+      prefetch={false}
+      aria-label={label}
+      className={cn(
+        'inline-flex size-11 items-center justify-center rounded-pill text-ink transition-colors duration-(--d-1) hover:bg-ink/6',
+        className,
+      )}
+    >
+      <Icon icon={icon} size={24} />
+    </Link>
+  );
+}
+
+/**
+ * §5.1–§5.4 / D3: a server-rendered header with small client islands (dismiss, disclosure,
+ * hamburger, condense). Desktop pages carry the mega panel's HTML; mobile pages do not (the
+ * drawer covers them), which keeps ~150 links out of every phone's HTML.
+ */
+export function SiteHeader({
+  device,
+  siteName,
+  announcement,
+  topBar,
+  main,
+  phone,
+  whatsapp,
+  mobileNav,
+}: {
+  device: 'desktop' | 'mobile';
+  siteName: string | null;
+  announcement: Announcement | null;
+  topBar: NavEntry[];
+  main: NavEntry[];
+  phone: string | null;
+  whatsapp: string | null;
+  mobileNav: MobileNavData;
+}) {
+  return (
+    <header id={HEADER_ID} data-site-header>
+      <AnnouncementBar announcement={announcement} />
+      <UtilityBar items={topBar} phone={phone} whatsapp={whatsapp} />
+      <div data-header-bar className="relative border-b border-line bg-ivory">
+        <Container width="wide" className="flex h-(--cw-header-h) items-center gap-2 lg:gap-6">
+          <div
+            data-header-bar-inner
+            className="flex w-full items-center gap-2 transition-transform duration-(--d-2) lg:gap-6"
+          >
+            <MobileNav data={mobileNav} />
+            <Wordmark name={siteName} className="max-lg:mx-auto" />
+            {device === 'desktop' ? (
+              <nav aria-label="Main" className="hidden min-w-0 flex-1 justify-center lg:flex">
+                <DesktopNav items={main} />
+              </nav>
+            ) : (
+              <div className="hidden flex-1 lg:block" />
+            )}
+            <div className="flex items-center">
+              <IconLink href="/search" label="Search" icon={Search} />
+              <IconLink href="/wishlist" label="Wishlist" icon={Heart} className="max-lg:hidden" />
+              <IconLink href="/account" label="Account" icon={User} className="max-lg:hidden" />
+              <IconLink href="/cart" label="Cart" icon={ShoppingBag} />
+            </div>
+          </div>
+        </Container>
+      </div>
+      <HeaderBehaviour headerId={HEADER_ID} />
+    </header>
+  );
+}

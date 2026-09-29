@@ -125,3 +125,26 @@ export const announcement = {
   textHex: '#FFFFFF',
   isDismissible: true,
 };
+
+/** `GET /content/home`: the rendered CMS page (published with no blocks, as in production today). */
+export const home = {
+  id: 'page-home',
+  slug: 'home',
+  title: 'Fixture home',
+  type: 'HOME',
+  status: 'PUBLISHED',
+  excerpt: null,
+  seo: {
+    title: 'Fixture home',
+    description: 'A fixture headline from the home page SEO description.',
+    keywords: null,
+    canonicalUrl: null,
+    noIndex: false,
+    ogMedia: null,
+  },
+  heroMedia: null,
+  publishedAt: null,
+  updatedAt: '2026-01-01T00:00:00.000Z',
+  pricingBasis: 'DEFAULT',
+  blocks: [],
+};

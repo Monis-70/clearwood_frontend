@@ -24,7 +24,8 @@ export function contentSecurityPolicy({ production, mediaOrigins }: HeaderOption
     'script-src': ["'self'", "'unsafe-inline'", ...(production ? [] : ["'unsafe-eval'"])],
     'style-src': ["'self'", "'unsafe-inline'"],
     'img-src': ["'self'", 'data:', 'blob:', ...mediaOrigins],
-    'font-src': ["'self'"],
+    // `data:` carries only the inlined ₹ face (src/app/fonts/rupee.css, DECISIONS D17).
+    'font-src': ["'self'", 'data:'],
     'connect-src': ["'self'", ...(production ? [] : ['ws:'])],
     'frame-src': [...FRAME_HOSTS],
     'media-src': ["'self'", ...mediaOrigins],

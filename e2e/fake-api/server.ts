@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
-import { announcement, menus, settings, tree, version } from './fixtures';
+import { announcement, home, menus, settings, tree, version } from './fixtures';
 
 /**
  * A small, contract-faithful stand-in for the ClearWood API: the same envelopes
@@ -21,6 +21,11 @@ const routes: Record<string, Route> = {
   [`${API}/settings/public`]: () => ok(settings),
   [`${API}/catalog/categories/tree`]: () => ok(tree),
   [`${API}/content/announcement`]: () => ok(announcement),
+  [`${API}/content/home`]: () => ok(home),
+  [`${API}/content/stores`]: () => ok([]),
+  [`${API}/content/banners`]: () => ok([]),
+  [`${API}/catalog/new-arrivals`]: () => ok([]),
+  [`${API}/catalog/best-sellers`]: () => ok([]),
 };
 
 function navigation(pathname: string) {

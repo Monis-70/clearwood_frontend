@@ -1,11 +1,16 @@
-import { settings, version } from './fake-api/fixtures';
+import { home, settings, version } from './fake-api/fixtures';
 import { expect, expectNoHorizontalOverflow, test } from './support/guard';
 
 test.describe('smoke (fake API)', () => {
-  test('the home page shows the site name the API sent', async ({ page }) => {
+  test('the home page shows the headline the API sent', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(String(settings['site.name']));
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(home.seo.description);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-IN');
+    await expect(
+      page
+        .getByRole('banner')
+        .getByRole('link', { name: `${String(settings['site.name'])}, home` }),
+    ).toBeVisible();
   });
 
   test('no horizontal overflow at the 12 target widths', async ({ page }) => {
@@ -35,6 +40,6 @@ test.describe('smoke (fake API)', () => {
 
   test('@mobile the home page renders on a phone', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(String(settings['site.name']));
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(home.seo.description);
   });
 });

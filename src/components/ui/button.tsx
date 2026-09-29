@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react';
 
 import { announce } from '@/lib/announce';
-import { cn } from '@/lib/cn';
+import { clsx as cn } from 'clsx';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'quiet' | 'destructive';
 export type ButtonSize = 'default' | 'compact' | 'chip';
@@ -107,12 +107,15 @@ export function Button({
 /** Icon-only control: always 44 × 44 and always named (§1.6). */
 export function IconButton({
   label,
+  tone = 'ink',
   className,
   type = 'button',
   children,
   ...rest
 }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> & {
   label: string;
+  /** `inherit` takes the surrounding text colour (on an announcement's own colours). */
+  tone?: 'ink' | 'inherit';
   children: ReactNode;
 }) {
   return (
@@ -120,7 +123,8 @@ export function IconButton({
       type={type}
       aria-label={label}
       className={cn(
-        'inline-flex size-11 items-center justify-center rounded-pill text-ink transition-colors duration-(--d-1) hover:bg-ink/6',
+        'inline-flex size-11 items-center justify-center rounded-pill transition-colors duration-(--d-1)',
+        tone === 'ink' ? 'text-ink hover:bg-ink/6' : 'text-current hover:bg-current/10',
         className,
       )}
       {...rest}

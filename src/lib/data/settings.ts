@@ -27,6 +27,8 @@ export interface SiteSettings {
   social: Array<{ network: SocialNetwork; url: string }>;
   announcementEnabled: boolean;
   newsletterEnabled: boolean;
+  /** `pricing.show_savings_badge`: whether a card may show "16% off". */
+  showSavingsBadge: boolean;
   freeShippingThresholdPaise: number | null;
 }
 
@@ -80,6 +82,7 @@ export function readSettings(input: unknown): SiteSettings {
     }),
     announcementEnabled: map['site.announcement_enabled'] === true,
     newsletterEnabled: map['site.newsletter_enabled'] === true,
+    showSavingsBadge: map['pricing.show_savings_badge'] === true,
     freeShippingThresholdPaise: paise(map['pricing.free_shipping_threshold_paise']),
   };
 }

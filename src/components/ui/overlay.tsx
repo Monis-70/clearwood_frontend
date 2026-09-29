@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { Dialog as Radix } from 'radix-ui';
 import { useRef, type ReactNode } from 'react';
 
-import { cn } from '@/lib/cn';
+import { clsx as cn } from 'clsx';
 
 import { IconButton } from './button';
 import { Icon } from './icon';
