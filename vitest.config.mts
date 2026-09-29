@@ -22,6 +22,16 @@ export default defineConfig({
       CLEARWOOD_MEDIA_ORIGINS: 'http://127.0.0.1:7999',
       NEXT_PUBLIC_SITE_URL: 'http://localhost:3001',
     },
+    coverage: {
+      provider: 'v8',
+      include: ['src/lib/**/*.ts'],
+      exclude: ['src/**/*.test.ts', 'src/**/*.dom.test.ts'],
+      reporter: ['text-summary', 'json-summary'],
+      // The media resolver is the only code that reads media shapes: every branch is proven.
+      thresholds: {
+        'src/lib/media/**/*.ts': { branches: 100, functions: 100, lines: 100, statements: 100 },
+      },
+    },
     projects: [
       {
         extends: true,
