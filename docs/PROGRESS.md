@@ -4,6 +4,34 @@
 
 ---
 
+## 2026-09-29 — Prompt 03 (foundation + brand shell): Part A complete
+
+**Part A complete.** Checkpoint A met: `npm run verify` green (contracts, coverage, 7 gates,
+typecheck, lint, format, 127 unit tests with the media resolver at 100% branches, build, bundle
+budget); both e2e smokes green (fake API 6/6, real local stack 4/4); `probe:local` 71 rows,
+0 MISSING/FAIL; every task committed.
+
+**Done (Part A)**
+
+* A0 local backend restarted at cad49c2; A1 git + hygiene; A2 scaffold (exact versions); A3
+  contracts vendored and pinned (28 files, 119 public routes); A4 endpoint registry (113),
+  coverage gate, `probe:local`.
+* A5 anonymous server client (Cache Components reads, per-request dedupe, call log); A6
+  same-origin browser client; A7 the one error registry; A8 frame-aware media resolver; A9 URL
+  and format helpers.
+* A10 spikes → DECISIONS D11–D19 (same-origin API, Cache Components, device-segment proxy,
+  `/_cw/revalidate`, CSP, ₹ subset plan, resolver rule, engineering choices).
+* A11 `CORS_ORIGINS` += `:3001,:3101` in `admin_clearwood/local-stack/stack.ps1` (**uncommitted**,
+  as instructed); guest `POST /api/v1/cart/items` from a `:3001` page: 403 before → 201 after,
+  replay `Idempotent-Replay: true`, qty stays 1.
+* A12 Playwright fake + real configs with shared guards, `/_cw/status`, standalone `npm start`,
+  bundle budget (baseline 130.3 KB JS / 2.6 KB CSS gzip).
+* A13 gates G-A…G-G, each proven red with a probe and green after reverting.
+
+**Next step**: Part B, starting at B1 (tokens) in `docs/prompts/03-foundation.md`.
+
+---
+
 ## 2026-09-29 — Prompt 01 (attempt 2): reference research + ClearWood design language
 
 **Scope.** Research and design direction only. No application code, no backend change, no admin

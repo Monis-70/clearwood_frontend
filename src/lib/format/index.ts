@@ -7,7 +7,7 @@ import { formatINR } from '@shared/money';
 export const LOCALE = 'en-IN';
 export const TIME_ZONE = 'Asia/Kolkata';
 
-/** Integer paise → "₹1,23,456" (the vendored formatter; money is never computed here). */
+/** Integer paise → Indian-grouped rupees with the symbol (the vendored formatter). */
 export { formatINR };
 
 const number = new Intl.NumberFormat(LOCALE);

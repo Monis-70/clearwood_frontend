@@ -8,7 +8,7 @@ const segment = (value: string) => encodeURIComponent(value);
 
 export const productPath = (slug: string) => `/products/${segment(slug)}`;
 
-/** Categories live at the root (`/sofas`). Never from a navigation item's `url` (it says `/c/…`). */
+/** Categories live at the root (`/{slug}`). Never from a navigation item's `url` (it says `/c/…`). */
 export const categoryPath = (slug: string) => `/${segment(slug)}`;
 
 export const collectionPath = (slug: string) => `/collections/${segment(slug)}`;
@@ -18,7 +18,7 @@ export const pagePath = (slug: string) => (slug === 'home' ? '/' : `/${segment(s
 
 export const helpArticlePath = (slug: string) => `/help/articles/${segment(slug)}`;
 
-/** Nested category paths (`/sofas/fabric-sofas`, PDP breadcrumbs) resolve by their last segment. */
+/** Nested category paths (`/{parent}/{child}`, PDP breadcrumbs) resolve by their last segment. */
 export function lastSegment(path: string): string {
   const parts = path.split('/').filter(Boolean);
   return parts[parts.length - 1] ?? '';

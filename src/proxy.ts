@@ -7,7 +7,7 @@ import { categoryPath, lastSegment } from '@/lib/urls';
 /**
  * Spike A10(b), kept. Two jobs, both cookie-free:
  * 1. `/c/{slug}` (what the navigation API emits for categories) → 301 to the canonical `/{slug}`.
- * 2. Every page is rewritten to a device segment (`/sofas` → `/desktop/sofas`), so each page is
+ * 2. Every page is rewritten to a device segment (`/{slug}` → `/desktop/{slug}`), so each page is
  *    prerendered once per device class and stays static (DECISIONS D14).
  */
 const PASS_THROUGH = new Set(['/health', '/ready', '/robots.txt', '/favicon.ico']);
