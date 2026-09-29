@@ -1,0 +1,25 @@
+# Reference-site research screenshots: never committed or published (RULES §3.6)
+.research/
+
+# Dependencies and Next.js output
+/node_modules
+/.next
+/out
+/next-env.d.ts
+*.tsbuildinfo
+
+# Test output and review captures
+/coverage
+/.artifacts
+/playwright-report
+/test-results
+/blob-report
+
+# Local environment (only .env.example is committed)
+/.env
+/.env*.local
+
+# OS and editors
+.DS_Store
+Thumbs.db
+*.log
