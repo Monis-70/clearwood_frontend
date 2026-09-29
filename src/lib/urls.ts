@@ -1,0 +1,64 @@
+import type { NavigationNode } from '@shared/types/catalog';
+
+/**
+ * The storefront's canonical paths (RULES §4): these match the backend's sitemap, canonicals and
+ * resolver. Every internal link is built here; no component spells a path.
+ */
+const segment = (value: string) => encodeURIComponent(value);
+
+export const productPath = (slug: string) => `/products/${segment(slug)}`;
+
+/** Categories live at the root (`/sofas`). Never from a navigation item's `url` (it says `/c/…`). */
+export const categoryPath = (slug: string) => `/${segment(slug)}`;
+
+export const collectionPath = (slug: string) => `/collections/${segment(slug)}`;
+
+/** CMS pages live at the root; the `home` page is `/`. */
+export const pagePath = (slug: string) => (slug === 'home' ? '/' : `/${segment(slug)}`);
+
+export const helpArticlePath = (slug: string) => `/help/articles/${segment(slug)}`;
+
+/** Nested category paths (`/sofas/fabric-sofas`, PDP breadcrumbs) resolve by their last segment. */
+export function lastSegment(path: string): string {
+  const parts = path.split('/').filter(Boolean);
+  return parts[parts.length - 1] ?? '';
+}
+
+/** An absolute URL on this site (canonicals, Open Graph, JSON-LD). */
+export function absoluteUrl(path: string): string {
+  const site = process.env.NEXT_PUBLIC_SITE_URL;
+  if (!site) throw new Error('NEXT_PUBLIC_SITE_URL is not set');
+  return new URL(path, site).toString();
+}
+
+const SAFE_HREF = /^(?:\/(?!\/)|https?:\/\/|mailto:|tel:)/i;
+
+/** Admin-entered links: site-relative, http(s), mailto or tel only. Anything else is dropped. */
+export function safeHref(value: string | null | undefined): string | null {
+  const href = value?.trim();
+  return href && SAFE_HREF.test(href) ? href : null;
+}
+
+export function isExternalHref(href: string): boolean {
+  return /^https?:\/\//i.test(href);
+}
+
+/**
+ * Where a navigation item goes. CATEGORY and COLLECTION links are built from their slugs;
+ * LEAD_FORM has no href (it opens the enquiry dialog for `leadFormKey`); URL and PAGE use the
+ * admin's `url` when it is a safe link.
+ */
+export function navItemHref(
+  node: Pick<NavigationNode, 'type' | 'url' | 'categorySlug' | 'collectionSlug'>,
+): string | null {
+  switch (node.type) {
+    case 'CATEGORY':
+      return node.categorySlug ? categoryPath(node.categorySlug) : null;
+    case 'COLLECTION':
+      return node.collectionSlug ? collectionPath(node.collectionSlug) : null;
+    case 'LEAD_FORM':
+      return null;
+    default:
+      return safeHref(node.url);
+  }
+}
