@@ -50,6 +50,7 @@ function IconLink({
  * drawer covers them), which keeps ~150 links out of every phone's HTML.
  */
 export function SiteHeader({
+  id = HEADER_ID,
   device,
   siteName,
   announcement,
@@ -59,6 +60,8 @@ export function SiteHeader({
   whatsapp,
   mobileNav,
 }: {
+  /** Unique per page; /_cw/design renders both variants side by side. */
+  id?: string;
   device: 'desktop' | 'mobile';
   siteName: string | null;
   announcement: Announcement | null;
@@ -69,7 +72,7 @@ export function SiteHeader({
   mobileNav: MobileNavData;
 }) {
   return (
-    <header id={HEADER_ID} data-site-header>
+    <header id={id} data-site-header>
       <AnnouncementBar announcement={announcement} />
       <UtilityBar items={topBar} phone={phone} whatsapp={whatsapp} />
       <div data-header-bar className="relative border-b border-line bg-ivory">
@@ -96,7 +99,7 @@ export function SiteHeader({
           </div>
         </Container>
       </div>
-      <HeaderBehaviour headerId={HEADER_ID} />
+      <HeaderBehaviour headerId={id} />
     </header>
   );
 }

@@ -92,7 +92,7 @@ export function Button({
       onClick={handleClick}
       {...rest}
     >
-      <span className={cn('inline-flex items-center gap-2', loading && 'invisible')}>
+      <span className={cn('inline-flex items-center gap-2', loading && 'opacity-0')}>
         {children}
       </span>
       {loading ? (
