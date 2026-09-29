@@ -1,10 +1,11 @@
 import 'server-only';
 
 import { cacheLife, cacheTag } from 'next/cache';
+import { cache } from 'react';
 
 import { config } from '@/lib/config';
 
-import { recordApiCall } from './call-log';
+import { recordApiCall, recordRender } from './call-log';
 import { fillPath, fillTags, type EndpointDef } from './endpoint';
 import { ApiError, isApiError } from './errors';
 import { toQueryString, type QueryParams } from './query';
@@ -107,6 +108,18 @@ export async function sendFromServer<T, M>(
 
 type Settled<T, M> = { ok: true; data: T; meta: M } | { ok: false; status: 404; code: string };
 
+async function settle<T, M>(def: EndpointDef, options: ServerCallOptions): Promise<Settled<T, M>> {
+  try {
+    const result = await sendFromServer<T, M>(def, options);
+    return { ok: true, data: result.data, meta: result.meta };
+  } catch (error) {
+    if (isApiError(error) && error.status === 404) {
+      return { ok: false, status: 404, code: error.code };
+    }
+    throw error;
+  }
+}
+
 /**
  * The cached read (Cache Components, spike A10(a)): one entry per endpoint + params + query +
  * device, kept for the endpoint's TTL and tagged for `/_cw/revalidate`. A 404 is an answer and is
@@ -124,29 +137,43 @@ async function cachedRead<T, M>(
     expire: Math.max(3_600, policy.ttl * 12),
   });
   if (policy.tags.length > 0) cacheTag(...fillTags(policy.tags, options.params));
-  try {
-    const result = await sendFromServer<T, M>(def, options);
-    return { ok: true, data: result.data, meta: result.meta };
-  } catch (error) {
-    if (isApiError(error) && error.status === 404) {
-      return { ok: false, status: 404, code: error.code };
-    }
-    throw error;
-  }
+  return settle<T, M>(def, options);
 }
+
+const sortedRecord = <V>(record: Readonly<Record<string, V>> | undefined) =>
+  record
+    ? Object.fromEntries(Object.entries(record).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+    : undefined;
+
+/** One string per distinct read, so React's per-request `cache()` can dedupe by value. */
+function readKey(options: ServerCallOptions): string {
+  return JSON.stringify({
+    params: sortedRecord(options.params),
+    query: sortedRecord(options.query),
+    device: options.device,
+  });
+}
+
+/** Within one render, the same read runs once however many components ask for it. */
+const dedupedRead = cache(async function readOnce<T, M>(
+  def: EndpointDef,
+  key: string,
+): Promise<Settled<T, M>> {
+  const options = JSON.parse(key) as ServerCallOptions;
+  return def.cache ? cachedRead<T, M>(def, options) : settle<T, M>(def, options);
+});
+
+/** Dev/preview only: the reads one render asked for (created once per request by `cache()`). */
+const currentRender = cache(() => (config.previewTools ? recordRender() : null));
 
 async function read<T, M>(def: EndpointDef, options: ServerCallOptions): Promise<Settled<T, M>> {
   if (def.method !== 'GET') throw new Error(`The server only reads: ${def.method} ${def.path}`);
   if (def.auth === 'cus') throw new Error(`Customer data is never read on the server: ${def.path}`);
-  if (def.cache) return cachedRead<T, M>(def, options);
-  try {
-    const result = await sendFromServer<T, M>(def, options);
-    return { ok: true, data: result.data, meta: result.meta };
-  } catch (error) {
-    if (isApiError(error) && error.status === 404)
-      return { ok: false, status: 404, code: error.code };
-    throw error;
-  }
+  const key = readKey(options);
+  const render = currentRender();
+  if (render && !render.reads.includes(`${def.path} ${key}`))
+    render.reads.push(`${def.path} ${key}`);
+  return dedupedRead<T, M>(def, key);
 }
 
 /** A GET whose 404 is an error (thrown as ApiError). */
