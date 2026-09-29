@@ -311,6 +311,15 @@
     padding-right: 0 !important;
     margin-right: 0 !important;
   }
+
+  /* B5: images fade in after decode() — only when JS is running (html.js), never the LCP image. */
+  img[data-fade] {
+    transition: opacity var(--d-3) var(--ease-out);
+  }
+
+  .js img[data-fade]:not([data-loaded]) {
+    opacity: 0;
+  }
 }
 
 /* Prices, quantities, counts and dimensions (§1.2). */

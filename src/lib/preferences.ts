@@ -1,0 +1,22 @@
+/**
+ * Browser-side preferences: the ONLY module allowed to touch localStorage (eslint). Today that is
+ * the announcement dismissal, applied before first paint by `PRE_PAINT_SCRIPT`.
+ */
+export const ANNOUNCEMENT_KEY = 'cw:announcement-dismissed';
+
+export function dismissAnnouncement(id: string): void {
+  try {
+    window.localStorage.setItem(ANNOUNCEMENT_KEY, id);
+  } catch {
+    // Private mode or storage disabled: the bar simply hides for this page view.
+  }
+  document.documentElement.setAttribute('data-announcement-dismissed', id);
+}
+
+/**
+ * Runs in <head> before the body paints (DESIGN_LANGUAGE §5.1, B5):
+ * 1. marks `html.js`, so progressive enhancements (image fade-in) never hide content without JS;
+ * 2. applies a stored announcement dismissal, so the bar never appears and then vanishes;
+ * 3. fades each `img[data-fade]` in once it has decoded (one capture listener, no island).
+ */
+export const PRE_PAINT_SCRIPT = `(function(){var d=document.documentElement;d.classList.add('js');try{var a=localStorage.getItem('${ANNOUNCEMENT_KEY}');if(a)d.setAttribute('data-announcement-dismissed',a)}catch(e){}function done(t){t.setAttribute('data-loaded','')}document.addEventListener('load',function(e){var t=e.target;if(t&&t.tagName==='IMG'&&t.hasAttribute('data-fade')){(t.decode?t.decode():Promise.resolve()).then(function(){done(t)},function(){done(t)})}},true);document.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='IMG'&&t.hasAttribute('data-fade'))done(t)},true)})();`;
