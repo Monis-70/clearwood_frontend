@@ -1,0 +1,57 @@
+# PROGRESS
+
+> One entry per completed session. Newest first.
+
+---
+
+## 2026-09-29 — Prompt 01 (attempt 2): reference research + ClearWood design language
+
+**Scope.** Research and design direction only. No application code, no backend change, no admin
+change. The folder is still not a git repository (Prompt 03 creates it).
+
+**Done**
+
+* **Reference research.** Globus (10 pages plus the catalogue panel, services menu, footer, mobile
+  menu and scrolled header) was reused from attempt 1; **Castlery** (`/us/all-products`,
+  `/us/sofas`, a sofa PDP) and **Goodee** (`/collections/furniture`, a PDP, the facet panel, the
+  sort control, the footer) were captured fresh — all status 200. **West Elm's category, listing
+  and product pages are BLOCKED (403 "Restricted Access", geo)**; its home page, mega menu and
+  mobile drawer were usable. Raw observations and every number are in `.research/NOTES.md`.
+* **Image budget respected**: 2 images viewed (two contact sheets), against a limit of 10.
+  Attempt 1 died at ~24. Everything else was read from the per-page DOM geometry dumps.
+* **Deliverables written** in `docs/design/`: `REFERENCE_ANALYSIS.md`, `DESIGN_LANGUAGE.md`
+  (normative), `PAGE_BLUEPRINTS.md`, `MEDIA_BRIEF.md`, `HOME_CMS_RECIPE.md`,
+  `ADMIN_CONTROL_MAP.md`; plus `docs/DECISIONS.md` (D1–D10) and this file.
+* **Backend and admin facts verified in source** (not assumed): the 22 CMS block types and their
+  publish schemas and limits; the 119 non-admin routes; the rendition ladder and
+  `CARD_RENDITION_LABELS`; `SQUARE`'s saliency crop; the seeded navigation, settings, testimonials
+  and stores; and — for each media slot — **whether the owner can actually set it in the admin**.
+* **Contrast**: all 38 documented pairs pass with the RULES §7 palette **unchanged**; the hero
+  scrim minima were solved numerically rather than guessed.
+
+**Decisions taken** (`docs/DECISIONS.md`): D1 card ratio 1 : 1 + a 330 px card cap + BC-2b =
+`SQUARE`; D2 hero ratios and the solved scrim rule; D3 header heights and the 12-column mega panel;
+D4 footer IA + the admin data fix; D5 desktop rail / mobile sheet filters; D6 PDP hybrid gallery +
+accordions; D7 homepage composition and fallback; D8 motion spec and **no** contextual pointer
+label; D9 type, spacing, grid and containers; D10 empty states.
+
+**Corrections to earlier documents**
+
+* There are **3** seeded stores (Peenya, Indiranagar, **Chennai**), not 2
+  (`backend/prisma/seed/43-testimonials-stores.ts:86-120`). 8 testimonials is correct.
+* `FOOTER_PRIMARY` and `FOOTER_SECONDARY` are **flat, 5 items each** — neither has children today,
+  so the footer's column rule must handle both shapes.
+* `site.usp_lines` is **read-only** in the admin (`site-settings-form.tsx:193-205`) → new **BC-10**.
+* Category icon/banner, collection image/banner and `SWATCH_IMAGE` values have **no admin field at
+  all**, so BC-3 alone will not make them editable.
+* `/catalog/deals` exists as a public route and was missing from the Section Support Matrix.
+* Navigation icons, testimonial avatars, banner media, page OG and the default OG image **are**
+  settable in the admin today (they are simply ID-only in the public DTOs).
+
+**Not done, deliberately**: no scaffold, no package install, no image download or upload, no git
+init, no backend or admin change.
+
+**Next step**: the lead reviews the Prompt 01 REPORT, sets BC-2b in `02A-backend-media-contract.md`
+to `SQUARE`, adds **BC-10** (editable `site.usp_lines`) and the "admin media fields" request, then
+finalises the next prompt. The owner makes the navigation data fix in
+`DESIGN_LANGUAGE.md` §5.6.1 and answers the open inputs in the report.

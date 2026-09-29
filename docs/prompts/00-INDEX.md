@@ -1,0 +1,61 @@
+# ClearWood Storefront — Prompt Pack Index
+
+## How we work: one step at a time
+
+1. Open a **new** chat session in the folder the prompt names.
+2. Paste the launcher message below as the first message (or paste the whole prompt file).
+3. When the session ends, copy its final **REPORT** or **HANDOFF** block back into the lead session.
+4. The lead checks the report against the repositories, updates the saved analysis in
+   [PLAN-NEXT-PROMPTS.md](PLAN-NEXT-PROMPTS.md), and finalises the next prompt. Only then run it.
+
+**Launcher message** (swap in the prompt's file name):
+
+```
+Read docs/prompts/00-RULES.md, then execute docs/prompts/01-reference-research-design-language.md
+exactly as written. It is your whole task for this session. Finish with the REPORT block it specifies.
+```
+
+For the backend prompts (02A, 02B), open `C:\Users\mansuri.268\Desktop\clearwood-backend-repo`
+and use absolute paths:
+
+```
+Read C:\Users\mansuri.268\Desktop\frontend_clearwood\docs\prompts\00-RULES.md, then execute
+C:\Users\mansuri.268\Desktop\frontend_clearwood\docs\prompts\02A-backend-media-contract.md exactly
+as written. Finish with the handoff it specifies.
+```
+
+## Status
+
+| # | Prompt | Open this folder | Status | Send the report to |
+| --- | --- | --- | --- | --- |
+| 00 | [00-RULES.md](00-RULES.md): binding rules for every session | — | FINAL | — |
+| 01 | [01-reference-research-design-language.md](01-reference-research-design-language.md) | `frontend_clearwood` | **DONE + verified** (2026-09-29): `docs/design/` × 6, `DECISIONS.md` D1–D10, V1–V7 all green when re-run by the lead | sent to the reviewer |
+| 02A | [02A-backend-media-contract.md](02A-backend-media-contract.md) (BC-1, BC-2, BC-2b=SQUARE, BC-3, BC-10) | `clearwood-backend-repo` | **DONE + verified** (2026-09-29): branch `feat/storefront-media-contract` @ `cad49c2`, 6 commits, not merged; backend suite 1142 pass / 0 fail | lead |
+| 02B | [02B-backend-urls-seo-limits.md](02B-backend-urls-seo-limits.md) (BC-4 to BC-7) | `clearwood-backend-repo` | READY; run any time before Prompt 05 (it can wait until after 03). Same approval rule | lead |
+| 03 | [03-foundation.md](03-foundation.md): foundation (Part A) + brand shell and product card (Part B) | `frontend_clearwood` | **FINAL: run now** | lead + reviewer |
+| 04 | [04-design-system-shell.md](04-design-system-shell.md) | — | MERGED into 03 Part B; don't run | — |
+| 05 | catalog-browse | `frontend_clearwood` | PLANNED | lead + reviewer |
+| 06 | product-detail | `frontend_clearwood` | PLANNED | lead + reviewer |
+| 07 | home-cms-content | `frontend_clearwood` | PLANNED | lead + reviewer |
+| 08 | search | `frontend_clearwood` | PLANNED | lead |
+| 09 | cart-wishlist | `frontend_clearwood` | PLANNED | lead |
+| 10 | auth-account | `frontend_clearwood` | PLANNED | lead |
+| 11 | checkout-orders | `frontend_clearwood` | PLANNED | lead + reviewer |
+| 12 | hardening-launch | `frontend_clearwood` | PLANNED | lead + reviewer |
+
+**Order**: 01 ✓ → 02A ✓ → **03** → 02B (backend window, before 05) → 05 → 06 → … → 12. Prompt 04
+was merged into 03.
+
+## Before each prompt
+
+* **01**: internet access only. No Docker, no local stack.
+* **02A, 02B**: Docker Desktop running (the backend test suite uses local MySQL); a clean backend tree.
+* **03 onwards**: Docker Desktop running and the local stack up (RULES §9).
+
+## If a session stops early
+
+Open a new session in the same folder and paste:
+
+```
+Resume: read docs/PROGRESS.md, then continue docs/prompts/<prompt file> from the first unfinished task.
+```
