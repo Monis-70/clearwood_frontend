@@ -79,6 +79,7 @@ export default defineConfig([
   },
   globalIgnores([
     '.next/**',
+    '.next-e2e/**',
     'out/**',
     'coverage/**',
     'playwright-report/**',

@@ -13,6 +13,8 @@ const api = env.CLEARWOOD_API_ORIGIN;
 const production = env.NODE_ENV === 'production';
 
 const nextConfig: NextConfig = {
+  // Only the fake-API e2e build sets this (.next-e2e), so it never replaces the real build.
+  distDir: process.env.CLEARWOOD_DIST_DIR || '.next',
   reactStrictMode: true,
   poweredByHeader: false,
   output: 'standalone',

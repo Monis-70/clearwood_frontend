@@ -1,0 +1,40 @@
+import { settings, version } from './fake-api/fixtures';
+import { expect, expectNoHorizontalOverflow, test } from './support/guard';
+
+test.describe('smoke (fake API)', () => {
+  test('the home page shows the site name the API sent', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(String(settings['site.name']));
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-IN');
+  });
+
+  test('no horizontal overflow at the 12 target widths', async ({ page }) => {
+    await page.goto('/');
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test('an unknown path is the branded 404', async ({ page, guard }) => {
+    guard.allow(/status of 404/);
+    const response = await page.goto('/no-such-page');
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  });
+
+  test('/c/{slug} answers 301 with the canonical path', async ({ request }) => {
+    const response = await request.get('/c/fixture-seating', { maxRedirects: 0 });
+    expect(response.status()).toBe(301);
+    expect(new URL(response.headers().location ?? '', 'http://x').pathname).toBe(
+      '/fixture-seating',
+    );
+  });
+
+  test('/_cw/status reports the API it is talking to', async ({ page }) => {
+    await page.goto('/_cw/status');
+    await expect(page.getByText(`${version.name} ${version.version}`)).toBeVisible();
+  });
+
+  test('@mobile the home page renders on a phone', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(String(settings['site.name']));
+  });
+});
