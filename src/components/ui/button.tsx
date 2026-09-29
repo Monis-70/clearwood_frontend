@@ -1,0 +1,131 @@
+import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react';
+
+import { announce } from '@/lib/announce';
+import { cn } from '@/lib/cn';
+
+export type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'quiet' | 'destructive';
+export type ButtonSize = 'default' | 'compact' | 'chip';
+
+const BASE =
+  'relative inline-flex select-none items-center justify-center gap-2 rounded-pill font-medium whitespace-nowrap ' +
+  'transition-[color,background-color,text-decoration-color,transform] duration-(--d-1) ease-out ' +
+  'active:scale-[0.98] aria-disabled:opacity-50 aria-disabled:active:scale-100 data-[loading]:cursor-progress';
+
+const VARIANT: Record<ButtonVariant, string> = {
+  primary: 'bg-action text-on-action hover:bg-action-hover aria-disabled:hover:bg-action',
+  secondary: 'border border-ink text-ink hover:bg-ink/6 aria-disabled:hover:bg-transparent',
+  tertiary:
+    'rounded-none px-0 text-action underline decoration-transparent decoration-1 underline-offset-4 hover:decoration-current',
+  quiet: 'bg-cream text-ink hover:bg-oat aria-disabled:hover:bg-cream',
+  destructive:
+    'border border-danger text-danger hover:bg-danger/8 aria-disabled:hover:bg-transparent',
+};
+
+const SIZE: Record<ButtonSize, string> = {
+  default: 'min-h-13 px-6 text-body',
+  compact: 'min-h-11 px-5 text-body',
+  chip: 'min-h-9 px-3.5 text-small',
+};
+
+/** §5.11 classes, for links that look like buttons. */
+export function buttonClasses({
+  variant = 'primary',
+  size = 'default',
+  className,
+}: {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  className?: string;
+} = {}): string {
+  return cn(
+    BASE,
+    VARIANT[variant],
+    variant === 'tertiary' ? 'min-h-11 text-body' : SIZE[size],
+    className,
+  );
+}
+
+/** Inline text links in body copy. */
+export const textLinkClasses =
+  'text-action underline decoration-1 underline-offset-4 transition-colors duration-(--d-1) hover:text-action-hover';
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  /** Label replaced by a spinner, width kept, `aria-busy`. */
+  loading?: boolean;
+  /** Focusable but inert; activation announces why (§5.11). */
+  disabledReason?: string;
+  children: ReactNode;
+}
+
+export function Button({
+  variant = 'primary',
+  size = 'default',
+  loading = false,
+  disabledReason,
+  className,
+  type = 'button',
+  onClick,
+  children,
+  ...rest
+}: ButtonProps) {
+  const inert = Boolean(disabledReason) || loading;
+  const handleClick = onClick
+    ? (event: MouseEvent<HTMLButtonElement>) => {
+        if (inert) {
+          event.preventDefault();
+          if (disabledReason) announce(disabledReason);
+          return;
+        }
+        onClick(event);
+      }
+    : undefined;
+  return (
+    <button
+      type={type}
+      className={buttonClasses({ variant, size, className })}
+      aria-disabled={disabledReason ? true : undefined}
+      aria-busy={loading || undefined}
+      data-loading={loading ? '' : undefined}
+      title={disabledReason}
+      onClick={handleClick}
+      {...rest}
+    >
+      <span className={cn('inline-flex items-center gap-2', loading && 'invisible')}>
+        {children}
+      </span>
+      {loading ? (
+        <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center">
+          <span className="size-5 animate-spin rounded-pill border-2 border-current border-r-transparent" />
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+/** Icon-only control: always 44 × 44 and always named (§1.6). */
+export function IconButton({
+  label,
+  className,
+  type = 'button',
+  children,
+  ...rest
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> & {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type={type}
+      aria-label={label}
+      className={cn(
+        'inline-flex size-11 items-center justify-center rounded-pill text-ink transition-colors duration-(--d-1) hover:bg-ink/6',
+        className,
+      )}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}

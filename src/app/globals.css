@@ -235,6 +235,18 @@
   --text-micro: 0.75rem;
   --text-micro--line-height: 1.4;
   --text-micro--letter-spacing: 0.06em;
+
+  --animate-skeleton: cw-skeleton 1.4s ease-in-out infinite;
+
+  @keyframes cw-skeleton {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.55;
+    }
+  }
 }
 
 @layer base {
@@ -290,11 +302,59 @@
   [aria-disabled='true'] {
     cursor: not-allowed;
   }
+
+  /*
+   * Radix locks scroll by padding the body by the scrollbar's width; html already reserves the
+   * gutter (scrollbar-gutter: stable), so that padding would shift the page (§5.14).
+   */
+  body[data-scroll-locked] {
+    padding-right: 0 !important;
+    margin-right: 0 !important;
+  }
 }
 
 /* Prices, quantities, counts and dimensions (§1.2). */
 @utility tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* §4 overlay entrances: transform and opacity only. */
+@keyframes cw-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes cw-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.98);
+  }
+}
+
+@keyframes cw-drawer-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes cw-drawer-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes cw-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes cw-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 
 @utility eyebrow {
