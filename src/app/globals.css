@@ -242,9 +242,6 @@
     background: var(--cw-bg);
     color: var(--cw-text);
     font-family: var(--font-sans);
-    font-feature-settings:
-      'cv11' 1,
-      'ss01' 1;
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;

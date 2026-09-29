@@ -505,6 +505,20 @@ and weight ranges §1.2 uses) with `subset-font` (harfbuzz), commit the two woff
 them with `next/font/local`. A unit test reads each file's cmap and fails if U+20B9 is missing or
 the total exceeds 160 KB. Implemented in B2; the rendered glyph is checked in the browser in B17.
 
+**As built (B2).** fontsource ships each subset as a separate file, and harfbuzz cannot merge
+fonts, so one file cannot hold Latin and ₹. `scripts/fonts/build.mjs` therefore emits, per family,
+a **latin** file (preloaded) and a **Latin Extended** file (U+0100–024F, U+1E00–1EFF, U+20A0–20C0;
+downloaded only by a page that uses those characters), plus **Inter's ₹ alone (1,080 B) inlined as
+a data URI** (`src/app/fonts/rupee.css`, `unicode-range: U+20B9`) and placed second in both stacks,
+so every price renders Inter's own ₹ from the first paint with no request and no swap. Axes: Inter
+wght 400–600; Fraunces SOFT pinned 50, WONK pinned 0, wght 400–500, opsz kept (`auto`). Sizes:
+Inter latin 30,072 B, Fraunces latin 52,952 B, Latin Extended 33,248 B / 45,412 B → a typical
+page 84,104 B (82 KB), every file together 162,764 B (159 KB ≤ 160). The two latin files are the
+only preloads (sent as a `Link` header on prerendered pages). **`cv11` and `ss01` do not exist in
+the `@fontsource-variable/inter@5.3.0` files** (their GSUB has `calt ccmp dnom frac locl numr pnum
+tnum`), so §1.2's two stylistic features cannot be applied; `tnum` is kept and used for prices.
+The unit test asserts ₹ coverage, the axes, that every source feature survives, and the budget.
+
 ---
 
 ## D18 — Media resolver: frame-exact renditions, and never the original upload

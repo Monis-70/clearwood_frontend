@@ -952,3 +952,6 @@ headlines. Prompt 04 asserts this by sampling the gradient's alpha at the text b
   cards also carry `SQUARE` and `hoverImage` (BC-2/2b), CMS media carries a `url` per rendition
   (BC-1), and category/collection/banner/swatch/nav/store/testimonial media carry an image object
   (BC-3). The fallbacks in §8/§12 still apply whenever those fields are `null`.
+* **Prompt 03 (D17):** §1.2 — `cv11` and `ss01` are not present in the `@fontsource-variable/inter`
+  files, so they are not applied; `tabular-nums` (`tnum`) is. The ₹ comes from Inter's own glyph,
+  inlined; Latin Extended loads on demand; the two latin files are the only preloads.
