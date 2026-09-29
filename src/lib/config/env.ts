@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
-/** Where the API is mounted on its origin; the one place the prefix is spelled. */
-export const API_PREFIX = '/api/v1';
+export { API_PREFIX } from '../api/prefix';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
 
