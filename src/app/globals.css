@@ -1,1 +1,328 @@
 @import 'tailwindcss';
+
+/*
+ * ClearWood design tokens — DESIGN_LANGUAGE.md §1–§2, literally. Components use the semantic
+ * aliases (and the Tailwind utilities generated from them), never raw hues.
+ */
+
+:root {
+  /* §1.1 surfaces */
+  --cw-ivory: #faf7f2;
+  --cw-cream: #f2ece3;
+  --cw-oat: #ebe3d9;
+  --cw-sand: #e3dace;
+  --cw-porcelain: #fffdf9;
+
+  /* ink */
+  --cw-ink: #1e1a16;
+  --cw-ink-soft: #6b6058;
+  --cw-input: #8f847a;
+
+  /* accent */
+  --cw-clay: #b4613a;
+  --cw-clay-dark: #8f4a2b;
+  --cw-clay-deep: #7a3f24;
+  --cw-walnut: #8a5a3b;
+  --cw-sage: #7e8c77;
+
+  /* status */
+  --cw-success: #24664a;
+  --cw-warning: #8a5300;
+  --cw-danger: #b23b3b;
+  --cw-info: #1f5a8a;
+
+  /* semantic aliases */
+  --cw-bg: var(--cw-ivory);
+  --cw-bg-alt: var(--cw-cream);
+  --cw-bg-media: var(--cw-oat);
+  --cw-surface: var(--cw-porcelain);
+  --cw-text: var(--cw-ink);
+  --cw-text-muted: var(--cw-ink-soft);
+  --cw-line: var(--cw-sand);
+  --cw-line-strong: var(--cw-input);
+  --cw-action: var(--cw-clay-dark);
+  --cw-action-hover: var(--cw-clay-deep);
+  --cw-focus: var(--cw-clay);
+  --cw-on-action: #ffffff;
+
+  /* §1.3 spacing scale (4 px base) */
+  --s-1: 2px;
+  --s-2: 4px;
+  --s-3: 8px;
+  --s-4: 12px;
+  --s-5: 16px;
+  --s-6: 20px;
+  --s-7: 24px;
+  --s-8: 32px;
+  --s-9: 40px;
+  --s-10: 48px;
+  --s-11: 64px;
+  --s-12: 80px;
+  --s-13: 96px;
+  --s-14: 120px;
+  --s-15: 160px;
+
+  /* §1.4 radius */
+  --r-sm: 8px;
+  --r-md: 14px;
+  --r-lg: 22px;
+  --r-pill: 999px;
+
+  /* §1.5 elevation (overlays only) */
+  --cw-shadow-1: 0 10px 30px rgba(30, 26, 22, 0.08);
+  --cw-shadow-2: 0 18px 48px rgba(30, 26, 22, 0.12);
+
+  /* §4 motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --d-1: 120ms;
+  --d-2: 200ms;
+  --d-3: 280ms;
+  --d-4: 420ms;
+
+  /* §2.1 containers */
+  --cw-container-wide: 1440px;
+  --cw-container: 1280px;
+  --cw-prose: 42rem;
+
+  /* §2.2 gutters and §1.3 rhythm, mobile first (breakpoints 480 / 768 / 1024 / 1280) */
+  --cw-gutter: 16px;
+  --cw-grid-gap: 12px;
+  --cw-section-y: 56px;
+  --cw-section-hero-y: 64px;
+  --cw-heading-gap: 20px;
+  --cw-eyebrow-gap: 8px;
+  --cw-grid-row-gap: 32px;
+
+  /* §5.3 header heights */
+  --cw-announcement-h: 44px;
+  --cw-utility-h: 0px;
+  --cw-header-h: 60px;
+}
+
+@media (min-width: 375px) {
+  :root {
+    --cw-grid-gap: 16px;
+  }
+}
+
+@media (min-width: 480px) {
+  :root {
+    --cw-gutter: 20px;
+  }
+}
+
+@media (min-width: 768px) {
+  :root {
+    --cw-gutter: 24px;
+    --cw-grid-gap: 20px;
+    --cw-section-y: 72px;
+    --cw-section-hero-y: 88px;
+    --cw-heading-gap: 24px;
+    --cw-grid-row-gap: 36px;
+    --cw-announcement-h: 40px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --cw-gutter: 32px;
+    --cw-grid-gap: 24px;
+    --cw-section-y: 96px;
+    --cw-section-hero-y: 120px;
+    --cw-heading-gap: 32px;
+    --cw-eyebrow-gap: 12px;
+    --cw-grid-row-gap: 40px;
+    --cw-utility-h: 40px;
+    --cw-header-h: 72px;
+  }
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --cw-gutter: 40px;
+  }
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-ivory: var(--cw-ivory);
+  --color-cream: var(--cw-cream);
+  --color-oat: var(--cw-oat);
+  --color-sand: var(--cw-sand);
+  --color-porcelain: var(--cw-porcelain);
+  --color-ink: var(--cw-ink);
+  --color-ink-soft: var(--cw-ink-soft);
+  --color-input: var(--cw-input);
+  --color-clay: var(--cw-clay);
+  --color-clay-dark: var(--cw-clay-dark);
+  --color-clay-deep: var(--cw-clay-deep);
+  --color-walnut: var(--cw-walnut);
+  --color-sage: var(--cw-sage);
+  --color-success: var(--cw-success);
+  --color-warning: var(--cw-warning);
+  --color-danger: var(--cw-danger);
+  --color-info: var(--cw-info);
+  --color-bg: var(--cw-bg);
+  --color-bg-alt: var(--cw-bg-alt);
+  --color-bg-media: var(--cw-bg-media);
+  --color-surface: var(--cw-surface);
+  --color-text: var(--cw-text);
+  --color-text-muted: var(--cw-text-muted);
+  --color-line: var(--cw-line);
+  --color-line-strong: var(--cw-line-strong);
+  --color-action: var(--cw-action);
+  --color-action-hover: var(--cw-action-hover);
+  --color-focus: var(--cw-focus);
+  --color-on-action: var(--cw-on-action);
+
+  --font-*: initial;
+  --font-display: var(--font-fraunces), 'Times New Roman', serif;
+  --font-sans: var(--font-inter), Arial, sans-serif;
+
+  --breakpoint-*: initial;
+  --breakpoint-sm: 30rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+
+  --radius-*: initial;
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+  --radius-pill: var(--r-pill);
+
+  --shadow-*: initial;
+  --shadow-1: var(--cw-shadow-1);
+  --shadow-2: var(--cw-shadow-2);
+
+  --ease-*: initial;
+  --ease-out: var(--ease-out);
+  --ease-in-out: var(--ease-in-out);
+
+  --container-wide: var(--cw-container-wide);
+  --container-page: var(--cw-container);
+  --container-prose: var(--cw-prose);
+
+  /* §1.2 type scale */
+  --text-*: initial;
+  --text-display: clamp(2.25rem, 1.55rem + 3.5vw, 4rem);
+  --text-display--line-height: 1.05;
+  --text-display--letter-spacing: -0.02em;
+  --text-h1: clamp(1.875rem, 1.48rem + 1.97vw, 2.75rem);
+  --text-h1--line-height: 1.1;
+  --text-h1--letter-spacing: -0.015em;
+  --text-h2: clamp(1.5rem, 1.32rem + 0.89vw, 2rem);
+  --text-h2--line-height: 1.2;
+  --text-h2--letter-spacing: -0.01em;
+  --text-h3: clamp(1.25rem, 1.16rem + 0.45vw, 1.5rem);
+  --text-h3--line-height: 1.3;
+  --text-h3--letter-spacing: -0.005em;
+  --text-h4: clamp(1.125rem, 1.07rem + 0.27vw, 1.25rem);
+  --text-h4--line-height: 1.35;
+  --text-eyebrow: 0.75rem;
+  --text-eyebrow--line-height: 1.2;
+  --text-eyebrow--letter-spacing: 0.14em;
+  --text-body-lg: clamp(1.0625rem, 1.04rem + 0.11vw, 1.125rem);
+  --text-body-lg--line-height: 1.6;
+  --text-body: 1rem;
+  --text-body--line-height: 1.6;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.5;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.45;
+  --text-micro: 0.75rem;
+  --text-micro--line-height: 1.4;
+  --text-micro--letter-spacing: 0.06em;
+}
+
+@layer base {
+  html {
+    background: var(--cw-bg);
+    color: var(--cw-text);
+    font-family: var(--font-sans);
+    font-feature-settings:
+      'cv11' 1,
+      'ss01' 1;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    /* Dialog scroll lock without a layout shift (§5.14). */
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    font-size: var(--text-body);
+    line-height: 1.6;
+    min-height: 100dvh;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+    font-synthesis: none;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--cw-focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--cw-ivory);
+  }
+
+  ::selection {
+    background: var(--cw-oat);
+    color: var(--cw-ink);
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+}
+
+/* Prices, quantities, counts and dimensions (§1.2). */
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility eyebrow {
+  font-family: var(--font-sans);
+  font-size: var(--text-eyebrow);
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--cw-walnut);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --cw-line: var(--cw-input);
+  }
+}
