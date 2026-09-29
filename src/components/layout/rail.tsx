@@ -37,7 +37,7 @@ export function Rail({ label, children }: { label: string; children: ReactNode }
   };
 
   const button =
-    'pointer-coarse:hidden absolute top-[40%] z-10 hidden size-11 -translate-y-1/2 items-center justify-center rounded-pill bg-porcelain text-ink shadow-1 transition-opacity duration-(--d-1) hover:bg-cream disabled:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:flex';
+    'cw-rail-button absolute top-[40%] z-10 size-11 -translate-y-1/2 items-center justify-center rounded-pill bg-porcelain text-ink shadow-1 transition-opacity duration-(--d-1) hover:bg-cream disabled:opacity-0';
 
   return (
     <div className="relative">

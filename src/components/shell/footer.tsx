@@ -64,7 +64,13 @@ function shortMenuName(name: string | null): string {
 
 function LinkList({ links }: { links: NavEntry[] }) {
   return (
-    <ul className="flex flex-col gap-1">
+    <ul
+      className={
+        links.length > 8
+          ? 'flex flex-col gap-1 lg:block lg:columns-2 lg:gap-x-6'
+          : 'flex flex-col gap-1'
+      }
+    >
       {links.map((link) =>
         link.href ? (
           <li key={link.id}>
@@ -87,7 +93,7 @@ function LinkList({ links }: { links: NavEntry[] }) {
 /** A link column: an accordion on phones, an open column from 768 (§5.6, zero JavaScript). */
 function FooterColumn({ column }: { column: Column }) {
   return (
-    <div>
+    <div className={column.links.length > 8 ? 'lg:col-span-2' : undefined}>
       <details className="group border-b border-line md:hidden">
         <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
           {column.title}
@@ -152,7 +158,9 @@ export async function SiteFooter({
     ? resolveImage(banner.media, { frame: 3 / 2, slot: 'footer-panel', alt: banner.altText ?? '' })
     : null;
   const visible = stores.slice(0, 2);
-  const middle = columns.length + (visible.length > 0 ? 1 : 0);
+  const middle =
+    columns.reduce((tracks, column) => tracks + (column.links.length > 8 ? 2 : 1), 0) +
+    (visible.length > 0 ? 1 : 0);
 
   return (
     <footer className="mt-auto border-t border-line bg-cream">

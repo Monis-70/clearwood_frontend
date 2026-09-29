@@ -342,6 +342,17 @@
   }
 }
 
+/* §6.2: rail prev/next buttons exist only for fine pointers; touch users swipe. */
+.cw-rail-button {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cw-rail-button {
+    display: flex;
+  }
+}
+
 /* Prices, quantities, counts and dimensions (§1.2). */
 @utility tabular {
   font-variant-numeric: tabular-nums;

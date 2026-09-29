@@ -16,7 +16,7 @@ function MegaPanel({ item, enquiry }: { item: NavEntry; enquiry: NavEntry | null
   const { pinned, columns } = megaLayout(item);
   return (
     <div className="mx-auto max-h-[min(72vh,620px)] max-w-(--cw-container-wide) overflow-y-auto rounded-b-md bg-porcelain shadow-2">
-      <div className="grid grid-cols-12 gap-x-6 px-8 pt-8 pb-10">
+      <div className="grid grid-cols-12 gap-x-4 px-6 pt-8 pb-10">
         <ul className="col-span-2 flex flex-col gap-3">
           {pinned.map((entry) =>
             entry.href ? (
@@ -32,7 +32,7 @@ function MegaPanel({ item, enquiry }: { item: NavEntry; enquiry: NavEntry | null
             ) : null,
           )}
         </ul>
-        <div className="col-span-10 grid grid-cols-10 gap-x-6">
+        <div className="col-span-10 grid grid-cols-10 gap-x-4">
           {columns.map(({ column, groups }) => (
             <div
               key={column}
