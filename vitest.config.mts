@@ -16,6 +16,12 @@ export default defineConfig({
     unstubEnvs: true,
     testTimeout: 15_000,
     css: false,
+    // A loopback origin nothing listens on: MSW answers, and an unhandled request fails the test.
+    env: {
+      CLEARWOOD_API_ORIGIN: 'http://127.0.0.1:7999',
+      CLEARWOOD_MEDIA_ORIGINS: 'http://127.0.0.1:7999',
+      NEXT_PUBLIC_SITE_URL: 'http://localhost:3001',
+    },
     projects: [
       {
         extends: true,
