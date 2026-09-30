@@ -1,0 +1,385 @@
+# PROMPT 05 — Catalog: Category Landings, Listings, Filters and Collections
+
+> **Status: FINAL. Run it after Prompt 04** (or straight after 03 if you skip stand-in photos: the
+> catalog still works, with flat demo images). Open a **new** chat session in
+> `C:\Users\mansuri.268\Desktop\frontend_clearwood` and paste the launcher from
+> [00-INDEX.md](00-INDEX.md).
+>
+> **Prerequisites**: Prompt 03 complete (HEAD `5bb0405` or later, `npm run verify` green, re-run
+> by the lead on 2026-09-30); the local stack up (RULES §9).
+>
+> **Two parts, one hard checkpoint.** Part A (routing, URL state, data) must be complete, green and
+> committed before Part B (the UI) starts. If the session runs short, stop at a green commit, write
+> the exact next step in `docs/PROGRESS.md`, and mark the REPORT **PARTIAL**. The owner resumes
+> with: `Resume: read docs/PROGRESS.md, then continue docs/prompts/05-catalog-browse.md from the first unfinished task.`
+
+You are the storefront's lead engineer and design-system owner. The catalog is where shoppers
+spend most of their time. It must feel **instant**, look **editorial and warm**, and never lie:
+every product, count, price, facet and sort comes from the backend.
+
+## The standards (binding)
+
+**Prompt 03's three standards apply verbatim.** Read "The three standards" at the top of
+`docs/prompts/03-foundation.md` before anything else. Catalog-specific additions:
+
+1. **The server renders every URL state.** Filters, sort and pagination work with JavaScript
+   **disabled** (a real `GET` form and real links); JavaScript only makes them instant.
+2. **Never filter, sort, count or page on the client.** Items, facets, counts, sorts and applied
+   filters come from the backend response for that exact URL.
+3. **No prefetch storms.** Product-card links prefetch on desktop hover intent only; never on
+   viewport entry and never on touch. A 24-card grid must not trigger 24 page renders.
+4. **Budgets.** Initial JS on listing routes may add **at most 8 KB gzip** over `/` (141.8 KB
+   today, against the 150 KB cap). HTML for a 24-card page stays **≤ 60 KB gzip**. The mobile
+   filter sheet and anything heavy load on demand. No new runtime dependency without a
+   `DECISIONS.md` entry that justifies its bytes.
+5. **Exactly one priority image per page**: the category banner if there is one, otherwise the
+   first card.
+6. **Explicit non-goals** (don't build them): quick view, wishlist hearts (Prompt 09), compare,
+   infinite scroll, search (08), the product page (06), CMS FAQ and rich-text blocks (07), page
+   transitions, animation libraries, client-side filtering. A promo tile appears only when a
+   CATEGORY_TOP banner with media exists.
+
+### The owner's direction for this phase (decided)
+
+* **Soft curves.** Product, category and collection **image frames use `--r-md` (14 px)**. Badges,
+  chips and swatches stay pill-shaped, inputs stay `--r-sm`, and full-bleed banners stay square.
+  Amend `DESIGN_LANGUAGE.md` §1.4 and §5.7 and add a changelog line: "owner preference, 2026-09-30".
+* **Image sliding on touch.** When a card has a `hoverImage`, coarse pointers get a 2-slide
+  scroll-snap track (PRIMARY, then HOVER) with two small dots. Rules:
+  * the second image downloads only after the shopper first touches or scrolls that track, via
+    **one delegated listener for the whole grid**, not an island per card;
+  * the track never steals vertical scrolling (`touch-action: pan-x pan-y`), and a tap still opens
+    the product page;
+  * the dots are decorative (`aria-hidden`), and the link's accessible name is unchanged;
+  * fine pointers keep Prompt 03's zero-JavaScript crossfade.
+* **Fast, calm motion.** Only the `DESIGN_LANGUAGE.md` §4 tokens. Filter toggles respond
+  optimistically within one frame, and results update inside a transition while the old grid stays
+  visible at 0.55 opacity. Newly appended cards fade in once. Nothing waits on an animation to
+  become usable.
+* **Images at their best.** Use SQUARE-aware card `srcset`s and art-directed banners (24:7
+  desktop, 4:5 mobile). Show the swatch image when `swatchImage` exists, otherwise a labelled chip.
+  Apply `content-visibility: auto` with a matching `contain-intrinsic-size` to grid rows beyond
+  the first two, and prove CLS stays 0.
+
+## 0. Read first (binding)
+
+1. `docs/prompts/00-RULES.md`, and "The three standards" in `docs/prompts/03-foundation.md`.
+2. `docs/STOREFRONT_BLUEPRINT.md` §G (IA and the root namespace), §H, §K (card), §M (search and
+   filter strategy), §Q (SEO).
+3. `docs/design/DESIGN_LANGUAGE.md` §3 (imagery), §4 (motion), §5.7 (card), §5.8 (toolbar and
+   filters), §6.2 (rails), §7 (responsive), §8 (states), §9 (SEO rules);
+   `docs/design/PAGE_BLUEPRINTS.md` §4 and §11; `docs/design/ADMIN_CONTROL_MAP.md` (catalog rows);
+   `docs/DECISIONS.md` D1, D5, D10, D11–D20.
+4. **The Prompt 03 code you extend**:
+   * `src/app/[device]/[...rest]/page.tsx` (404 for everything today);
+   * `src/lib/data/catalog.ts`, `src/lib/api/{server,endpoints,query}.ts`;
+   * `src/components/product/product-card.tsx`, `src/components/catalog/category-tile.tsx`,
+     `src/components/layout/{grid,rail,section}.tsx`;
+   * `src/lib/media/{resolve,sizes}.ts`, `src/components/media/responsive-image.tsx`;
+   * `src/lib/{urls,seo}.ts`, `src/components/seo/structured-data.tsx`;
+   * `proxy.ts` (it already redirects `/c/*`);
+   * `src/components/enquiry/*` (reused by SERVICE categories).
+
+## 1. Decided facts (verified by the lead; don't rediscover them)
+
+| # | Fact | Source |
+| --- | --- | --- |
+| 1 | **Facets map to query parameters like this.** ATTRIBUTE: `key` is the attribute code and each value is an attribute-value **id**, so every selected value goes into one CSV `attributeValueIds` (at most 60). BRAND: key `brand`, value = brand id → `brandIds` (hide the group while there is one brand). PRICE: key `price`, with `minPaise`, `maxPaise` and `buckets` → `priceMin` / `priceMax` in paise; **only non-empty buckets are returned**, so position histogram bars by `fromPaise`/`toPaise`, not by index. AVAILABILITY: key `availability`; `IN_STOCK` maps to `inStockOnly=true`; the backend also offers `OUT_OF_STOCK` (`inStockOnly=false`), which a shopper never wants, so don't render it. RATING: key `rating`, values 4 to 1 → `ratingMin`; hidden while every count is 0. FLAG: key `flags`, values `madeToOrder`, `customizable`, `onSale` → the booleans of the same names. Attribute groups whose values all count 0 are omitted by the backend | `backend/src/modules/storefront/facet.service.ts:180-300` |
+| 2 | Listing query keys: `page`, `limit` (≤ 100; the catalog default is 24), `categorySlug`, `collectionSlug`, `brandIds`, `attributeValueIds`, `priceMin`, `priceMax`, `inStockOnly`, `madeToOrder`, `customizable`, `isNewArrival`, `isFeatured`, `onSale`, `ratingMin`, `leadTimeMax`, `sort`, `includeFacets`. Arrays are CSV (the backend's `hpp` keeps only the last repeated key). Sorts: RELEVANCE, PRICE_ASC, PRICE_DESC, NEWEST, POPULARITY, BEST_SELLING, RATING, NAME_ASC, CURATED; offer only those `availableSorts` marks available | vendored `@shared` storefront schema |
+| 3 | `stockStatus` values: IN_STOCK, LOW_STOCK, OUT_OF_STOCK, PREORDER, MADE_TO_ORDER. They map to the §5.7 availability line; never render `stockQty` | `shared/src/enums.ts:593` |
+| 4 | **Category and collection `description` are plain text** (admin textareas, not sanitised by the backend). Render them as paragraphs, never as HTML. `PAGE_BLUEPRINTS.md` §4 calls it "RICH text"; correct that line | `admin_clearwood/src/features/catalog/categories/category-editor.tsx:308` |
+| 5 | The landing carries `category` (kind, leadFormKey, name, description, shortDescription, banner images), `breadcrumbs` (nested `path`: link each to its last segment), `children` (each with productCount and a tile image), `facetDefaults`, `featured[]`, `productCount`, `seo` and `jsonLd`. Child tiles carry SMALL and MEDIUM, and tree icons THUMB and SMALL: soft on large tiles until BC-11 (Prompt 02B) adds bigger sizes. The resolver already chooses the best candidate that exists | vendored types; `shared/src/constants.ts` `PUBLIC_IMAGE_RENDITIONS` |
+| 6 | `GET /catalog/resolve?path=` returns `{type, path, entity, redirectTo, statusCode}`, resolves by the **last** segment, and never returns PAGE | backend resolver |
+| 7 | Category and collection banners are `null` in the seed unless Prompt 04 filled them. Without one, the header is a typographic cream band (D10) | Prompt 04 / 03 fact 7 |
+| 8 | Two admin proofs were left over from Prompt 03: **moving a product to another category** and **collection membership**. They belong here | 03 REPORT §M |
+
+## 2. Routes (all under `src/app/[device]/`; static routes beat the catch-all)
+
+| URL | File | Behaviour |
+| --- | --- | --- |
+| `/{slug}` | `[...rest]/page.tsx` (one segment) | resolution order: category (from the cached tree) → landing + listing; else a CMS page, which renders `notFound()` until Prompt 07 inserts the renderer (record this); else `/catalog/resolve` → 301 to `redirectTo` (a product slug lands on `/products/{slug}`); else a real 404 |
+| `/{a}/{b}/…` | the same file (more segments) | if the last segment is a category → 301 `/{last}`; otherwise resolve by the last segment; otherwise 404 |
+| `/c/{slug}` | `proxy.ts` (done in 03) | 301 `/{slug}` |
+| `/products` | `products/page.tsx` | the full listing, without a category |
+| `/collections` | `collections/page.tsx` | the collections index |
+| `/collections/{slug}` | `collections/[slug]/page.tsx` | the collection detail and its listing |
+
+**Open-redirect guard**: follow `redirectTo` only when it is a same-site path (one leading `/`,
+not `//`, no scheme). Unit-test it.
+
+---
+
+## Part A — Routing, URL state and data
+
+Commit after each task once its gates pass.
+
+### A1. The root resolver
+
+`src/lib/catalog/resolve-root.ts` returns a discriminated union: `category`, `page`, `redirect`
+(with status) or `notFound`. Unit tests cover:
+
+* a category; a nested path; a product slug at the root;
+* a renamed slug (the backend's slug-redirect table); a CMS page (→ `notFound` until 07);
+* NOT_FOUND; an unsafe `redirectTo`; reserved first segments.
+
+### A2. Listing URL state (one module, pure functions)
+
+`src/lib/catalog/listing-params.ts`:
+
+* **Parse** `searchParams` through the vendored zod schema. Invalid values are dropped (never a
+  500), defaults are omitted, and keys come out in canonical order.
+* Accept **both** CSV and repeated keys (a no-JavaScript form submits repeated keys), and produce
+  CSV.
+* Rupee fields from the no-JavaScript price form (`priceMinRupees`, `priceMaxRupees`) are
+  normalised by a `redirect()` (307) to the canonical URL in paise.
+* **Serialize** back to a canonical URL. Round-trip property tests: parse(serialize(x)) = x.
+* `isIndexable(params)`: only the unfiltered, default-sort, first page is indexable.
+  `canonicalFor(params)` always points at the base URL.
+
+### A3. The facet model (pure functions)
+
+`src/lib/catalog/facets.ts` maps the response's `FacetDto[]` to UI groups using fact 1:
+
+* every value knows its **toggle URL**, with the page reset to 1;
+* price-bar geometry is computed from paise ranges;
+* groups are ordered, and a group is open by default when it is among the first three or holds a
+  selection.
+
+Test it against a fixture captured from the real local API (fixtures are allowed in tests).
+
+### A4. Data readers
+
+In `src/lib/data/catalog.ts`: `getCategoryLanding(slug)` (without filters, so it is cached once
+per category), `getListing(params)`, `getCollections()`, `getCollection(slug, params)`.
+
+* The landing and the listing are fetched **in parallel**.
+* TTL 60 s; tags `listing`, `category:{slug}` and `collection:{slug}`.
+* The cache key is the canonical query.
+* Server calls per landing render: 2 beyond the cached layout data.
+
+### A5. Pagination (decided: cumulative server rendering)
+
+* "Show more" is a real link to `?page=N+1`. JavaScript upgrades it to
+  `router.replace(…, {scroll: false})` inside a transition.
+* The server renders pages 1 to N **cumulatively** in one request (`limit = 24 × N`, up to the
+  96-item cap), and cards are keyed by product id, so existing cards are kept and only new ones
+  mount.
+* Consequently: refresh, back navigation from a product and shared links all restore the full list
+  and a valid scroll position, with no client-side card rendering and no session storage.
+* Beyond the cap (N > 4), `?page=N` renders page N alone with a "Show previous" link.
+* Measure the RSC bytes per "Show more" click and record them. If one click exceeds 150 KB, stop
+  and record the alternative (a server function that returns only the new page) with numbers.
+* This amends DESIGN_LANGUAGE §5.8's "direct `?page=N` renders page N alone": update §5.8 and add
+  a DECISIONS entry.
+
+### A6. SEO for catalog routes
+
+* `generateMetadata` from the landing's `seo` (title, description) with an absolute canonical.
+* Filtered, sorted or paged URLs get `noindex, follow`, with the canonical pointing at the base.
+* JSON-LD: the landing's `jsonLd` made absolute, plus BreadcrumbList from `breadcrumbs`.
+* `/products` and the collections pages get the equivalent treatment.
+
+### A7. Tests for Part A
+
+Unit tests for A1–A6, plus fake-API e2e for the routing:
+
+* the 301s: `/c/x`, a nested path, a renamed slug, a product slug at the root;
+* the 404s;
+* `noindex` and canonical output.
+
+### Checkpoint A
+
+`npm run verify` green, the fake e2e green, everything committed, and `PROGRESS.md` says
+"Prompt 05 Part A complete".
+
+---
+
+## Part B — The catalog UI
+
+### B1. Card v2 (the owner's direction; `DESIGN_LANGUAGE.md` §5.7)
+
+* The 14 px frame radius; the touch image slide; the swatch image or a labelled chip; the
+  availability line from `stockStatus`; at most 2 badges.
+* Price: tabular numerals, compare-at, and savings only when `pricing.show_savings_badge` allows.
+* The made-to-order line (§5.10) on every made-to-order card.
+* Links prefetch on hover intent only (reuse `hover-prefetch-link`).
+* Component tests: every availability state, 0 to 5+ swatches, no image (typographic panel),
+  hover present versus absent, and the touch track loading its second image only after
+  interaction.
+
+### B2. The category header (PAGE_BLUEPRINTS §4)
+
+* Breadcrumbs.
+* **With a banner**: an art-directed `<picture>` (24:7 from 1024 px up, 4:5 below), with the
+  priority image and the §6.3 scrim rule whenever text sits on the image.
+* **Without a banner**: the typographic cream band (D10).
+* The `h1` in Fraunces, and `shortDescription`.
+* The full `description` (plain text) sits near the bottom of the page, collapsed after about 6
+  lines with a "Read more" toggle (native `<details>`).
+
+### B3. Sub-category tiles
+
+* A 4:5 tile rail from `children`, each tile with its product count ("say the number").
+* The image when present, otherwise the typographic tile.
+* A scroll-snap rail on touch; a rail with arrows on fine pointers (§6.2).
+* SERVICE children render as service tiles (B8).
+
+### B4. The toolbar, applied chips and sort (§5.8)
+
+* A 56 px toolbar, sticky under the header:
+  * a filters toggle or button with the applied count;
+  * "Showing X of Y" from the response;
+  * a native `<select>` for sort, styled as a chip.
+* One removable chip per `appliedFilters` value, plus "Clear all".
+* An `aria-live="polite"` region announces the new count after each change.
+
+### B5. Filters: one server-rendered form, two presentations
+
+* **One `GET` form** holds every facet group (native `<details>` inside a `<fieldset>`/`<legend>`),
+  rendered once on the server:
+  * swatch grids for `SWATCH_COLOR`, labelled chips or swatch images for `SWATCH_IMAGE`;
+  * checkboxes with counts; zero-count values stay in place, `aria-disabled` and focusable;
+  * the price histogram plus two ₹ inputs, bounded by `priceBounds`;
+  * "In stock" and the flags; RATING hidden.
+* A visually hidden "Apply" button makes it work without JavaScript.
+* **≥ 1024**: the form is a 264 px sticky rail, and the toolbar toggle hides or shows it.
+  **< 1024**: the **same markup** becomes a bottom sheet (§5.8: `min(88dvh, 720px)`, `--r-md` top
+  corners, a sticky "Show N products" button). Choose between the native `<dialog>` and a small
+  island for the modal behaviour (focus trap, Esc, backdrop, inert page, focus return), and record
+  the choice. **Never duplicate the facet HTML.**
+* **Enhancement island** (small; measure it):
+  * intercepts changes and calls `router.replace` inside `useTransition`;
+  * toggles are optimistic and results dim (`aria-busy`) while the transition runs;
+  * the price inputs debounce 500 ms and commit on blur or Enter;
+  * the sheet's button label follows the pending count.
+
+### B6. The grid, "Show more" and states (§8)
+
+* `ProductGrid` (2 / 3 / 4 columns), cumulative "Show more" (A5), a skeleton row while appending,
+  and newly appended cards fading in once.
+* **Empty category** (not SERVICE): a calm message, its children, a link to `/products`, and the
+  enquiry CTA when `leadFormKey` is set.
+* **Zero filtered results**: keep the facets visible; "No products match these filters", plus
+  actions to remove the last filter and to clear all.
+* **API failure**: the error-registry message and a retry.
+
+### B7. Category kinds (PAGE_BLUEPRINTS §4)
+
+| Kind | Page |
+| --- | --- |
+| SERVICE | no grid: the header, the description, children as service tiles, then `EnquiryForm(leadFormKey)` with the category as context, plus phone and WhatsApp from settings |
+| INTERIOR_SOLUTION | the grid, plus an enquiry panel when `leadFormKey` is set |
+| MAKE_YOUR_OWN | the grid, plus a "want it your way?" panel (WhatsApp and phone from settings; no claims in code) |
+| STANDARD, ALL, NEW_ARRIVALS, SPECIAL_COLLECTION | the ordinary listing |
+
+Sibling categories appear as text links at the foot of the page (internal linking).
+
+### B8. `/products` and the collections
+
+* `/products`: the listing without a category. The `h1` is UI copy.
+* `/collections`: 4:5 tiles from each collection's `image` (typographic otherwise), with product
+  counts, and nothing for collections outside their window.
+* `/collections/{slug}`: the art-directed banner, the plain-text description, and the full listing
+  with facets (`collectionSlug`).
+
+### B9. Admin → Backend → Storefront proof (real local stack, no mocked JSON)
+
+Use the admin UI where a field exists and the admin API otherwise, and say which.
+
+| Change | What the storefront must show |
+| --- | --- |
+| Rename a category's name **and** slug | the new name everywhere (menu, footer, tiles, `h1`); the **old URL 301s** to the new one |
+| **Move a product** to another category (left over from 03) | it leaves one listing and appears in the other; counts update |
+| **Collection membership** (left over from 03): create a new MANUAL collection called "Proof collection" in the admin, add 3 products, then delete it afterwards | `/collections/{slug}` lists exactly those 3 |
+| Reorder a category's curated products | `sort=CURATED` follows the new order |
+| Make an attribute non-filterable | its facet group disappears |
+| Set a product out of stock | its availability line changes, and "In stock" excludes it |
+| Deactivate a child category | it disappears from tiles, and its URL 404s (effective visibility) |
+| Set a category banner (admin API) | the banner header replaces the typographic band |
+
+Measure the time to appear, after the TTL or right after `/_cw/revalidate`. **Restore everything
+afterwards** and prove it with a `probe:local` diff.
+
+### B10. Visual review (image budget: at most 10 views, 2 per message)
+
+* **Capture** at 1366×900, 1440×900, 1920×1080, 412×915, 390×844 and 375×812:
+  * a landing with a banner, and one without;
+  * a filtered state with chips;
+  * the mobile filter sheet open;
+  * zero results; a SERVICE category;
+  * the collections index and a collection detail;
+  * the touch card track after a swipe;
+  * a 404 on a nested path.
+* **Tile** the captures into contact sheets, write notes to `.artifacts/screens/05/NOTES.md` right
+  after each view, and never reopen an image.
+* **Judge** against `DESIGN_LANGUAGE.md` and REFERENCE_ANALYSIS's 10 principles: calm density,
+  alignment of the rail and the grid, curve consistency, image sharpness at 2×, and the toolbar's
+  hierarchy. Fix genuine issues and list them.
+
+### B11. Performance (production build against the local API, preview tools on)
+
+* **Bundles**: initial JS per new route (≤ `/` + 8 KB), CSS, and the size of the enhancement
+  island and the sheet chunk.
+* **HTML**: the gzip size of a 24-card landing.
+* **Vitals**: LCP on a landing with a banner at 390×844 (4× CPU, 150 ms RTT; target ≤ 2.0 s,
+  hard limit 2.5 s) and at 1440×900; CLS = 0 (including `content-visibility` rows and "Show
+  more").
+* **Filter latency**: time from a toggle to committed results, with performance marks; report the
+  median of 10.
+* **API calls**: server calls per landing render (2 beyond the layout), a warm render (0), and
+  browser calls on a fresh landing visit (0).
+
+### B12. e2e tests (fake API and real stack)
+
+* **Filters**: toggle, a chip removed, clear all, the price inputs, sort. A shared URL opened in a
+  new context shows the same results.
+* **Navigation**:
+  * "Show more" appends without losing the scroll position;
+  * after "Show more", open a product (a 404 is fine until 06), go back, and the full list and
+    scroll are restored;
+  * **filtering works with JavaScript disabled** (a `javaScriptEnabled: false` context).
+* **Keyboard-only** filtering; the mobile sheet's focus trap, Esc and "Show N products".
+* The 301s and 404s from A7 on the real stack; `noindex` on filtered URLs.
+* On every page: no console errors, no hydration warnings, no requests to non-local hosts, and no
+  overflow at all 12 widths.
+
+### Checkpoint B
+
+Everything in §3 is proven.
+
+---
+
+## 3. Definition of done (proven, not asserted)
+
+| Requirement | Proof |
+| --- | --- |
+| Routing, redirects, 404s, open-redirect guard | unit tests plus e2e on both stacks |
+| URL state is canonical, shareable and works without JavaScript | round-trip tests plus the JS-disabled e2e |
+| Facets map correctly to the backend | fixture tests from a real response, plus the real-stack e2e |
+| Instant and calm | filter latency (median), transitions, no layout shift (CLS 0) |
+| Card v2: curves, touch slide, swatch images | component tests plus the visual review |
+| Admin → storefront | the B9 table, restored afterwards |
+| Budgets | JS ≤ `/` + 8 KB per route, HTML ≤ 60 KB gzip, LCP targets |
+| Accessibility | axe clean on a landing, a filtered landing, the open sheet, a collection and a SERVICE page; keyboard walkthrough |
+| Hygiene | `npm run verify` and gates G-A…G-G green; both e2e suites green |
+
+## 4. Final message: the REPORT
+
+End with this block (at most about 140 lines), then the RULES §14 handoff.
+
+```
+REPORT — Prompt 05 (catalog)   [COMPLETE | PARTIAL: stopped after <task>]
+A. Files created and changed (grouped, one line each)
+B. Routes: URL → file → rendering → server calls per render (cold / warm)
+C. URL state: parameters supported, normalisations, the indexability rule
+D. Facet mapping as implemented (fact 1) and anything the real data contradicted
+E. Admin → Backend → Storefront proof: each B9 row → UI or API → result → time to appear → restored (Y/N)
+F. Performance: JS per route (gzip, vs / + 8 KB), island and sheet chunk sizes, HTML gzip, LCP / CLS, filter latency median, RSC bytes per "Show more"
+G. Accessibility: axe per page; keyboard walkthrough; live-region announcements
+H. Tests and gates: command → counts (unit, component, e2e fake, e2e real, JS-disabled, verify, G-A…G-G)
+I. Visual review: captures, sheets viewed (≤ 10), issues → fixed
+J. Decisions recorded (DECISIONS ids) and DESIGN_LANGUAGE amendments
+K. Known gaps and what Prompt 06 (product page) needs
+L. Deviations from this prompt (and why)
+M. Handoff block (RULES §14)
+```

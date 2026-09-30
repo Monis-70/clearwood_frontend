@@ -114,6 +114,30 @@ card, system pages, SEO base, honest home fallback) behind a hard checkpoint aft
 session core moved to Prompt 09, the `%2F` spike to 10 and the `PriceBreakdown` spike to 09. The
 next prompt after 03 is **05 (catalog)**; 02B must run before it.
 
+## 1e. Prompt 03: done and verified by the lead (2026-09-30)
+
+* HEAD `5bb0405`, 22 commits, clean tree. The lead re-ran `npm run verify` independently: exit 0 in
+  32 s; gates G-A…G-G 7/7; 186/186 tests in 22 files; every page within the bundle budget.
+* Accepted deviations: the B16 proof used the admin API (same endpoints as the UI); web vitals
+  measured with `PerformanceObserver` instead of Lighthouse; the home makes 4 reads beyond the
+  layout (13 cold, 0 warm); two proofs (moving a product between categories, collection
+  membership) moved to Prompt 05's B9.
+* Watch items carried into later prompts: `/` ships 141.8 KB of the 150 KB JS budget, so listing
+  routes may add at most 8 KB; HTML of `/` is 346.8 KB raw / 39.9 KB gzip (the mega panel), so a
+  24-card page must stay ≤ 60 KB gzip; the local admin password was echoed once into a terminal
+  (local only, reset it if the transcript is shared), and RULES §10 now forbids printing
+  credentials.
+* Verified by the lead for Prompt 05: the facet key → query parameter mapping
+  (`facet.service.ts:180-300`), the stock status values (`shared/src/enums.ts:593`), and that
+  category and collection descriptions are plain text (admin textareas).
+* New backend request **BC-11** (added to 02B): category images come in tile sizes (tree nodes
+  SMALL/MEDIUM/LARGE, landing children + LARGE); today tree tiles stop at 320 px.
+* New **Prompt 04 (stand-in photography)** replaces the merged old 04: licensed Pexels photos
+  through the official API, uploaded into the **local** admin only, logged in
+  `docs/design/IMAGE_LICENSES.md`, reversible.
+* Owner direction applied in 05: 14 px curved image frames, a 2-slide touch image track on cards,
+  fast optimistic filters, and cumulative server-rendered "Show more".
+
 ## 2. Facts verified while planning (2026-09-28 and 29)
 
 | # | Fact | Evidence | Consequence |

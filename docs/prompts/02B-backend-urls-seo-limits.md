@@ -1,9 +1,11 @@
-# PROMPT 02B — Backend: One URL Scheme, Clean Sitemap, Safe Caching, SSR-Ready Rate Limits (BC-4 to BC-7)
+# PROMPT 02B — Backend: One URL Scheme, Clean Sitemap, Safe Caching, SSR-Ready Rate Limits, Sharp Category Tiles (BC-4 to BC-7, BC-11)
 
-> **Status: READY; run it after 02A.**
+> **Status: READY.** Run it in a backend window whenever convenient, and **before Prompt 09**
+> (BC-7 protects signed-in responses) and before launch (BC-5, BC-6). It doesn't block 04 or 05:
+> backend tests use their own database (`clearwood_test`), so it can run alongside them.
 > Paste this whole file as the first message of a **new** session opened in
 > `C:\Users\mansuri.268\Desktop\clearwood-backend-repo`.
-> Run it after 02A. Branch from `feat/storefront-media-contract`, or from `main` if 02A was merged.
+> Branch from `feat/storefront-media-contract` (02A, @ `cad49c2`), or from `main` if 02A was merged.
 > Running this prompt means the owner **approves these changes**. **No deploy, push or merge.**
 
 You are a senior backend and security engineer on the ClearWood API.
@@ -58,6 +60,23 @@ COMPATIBILITY / TESTS**) before coding.
   * explicit device → no `Vary: User-Agent`;
   * user-agent device → `Vary: User-Agent`;
   * the 304 / ETag behaviour is unchanged.
+
+### BC-11 — Category images big enough to be tiles
+
+* **Problem** (verified in `shared/src/constants.ts` `PUBLIC_IMAGE_RENDITIONS`): tree nodes carry
+  `icon` = THUMB and SMALL (≤ 320 px) and landing children carry `categoryTile` = SMALL and MEDIUM
+  (≤ 640 px). The storefront shows those images as 4:5 tiles (the home "Shop by category" from the
+  tree, and the sub-category row on landings), about 330 CSS px wide on desktop, so they need
+  about 660 px at 2×. Tree tiles are visibly soft today.
+* **Change**: a new label set for tree-node images, `treeTile: ['SMALL', 'MEDIUM', 'LARGE']`, used
+  by `CategoryNode` only; add `LARGE` to `categoryTile`. **Navigation icons keep `icon`**
+  (THUMB, SMALL). No new statements: this only widens the rendition filter of the existing batched
+  media query.
+* **Measure** the `GET /catalog/categories/tree` and landing payloads (raw and gzip) before and
+  after, with and without icons set, and record them in §52. The tree was at its statement ceiling
+  (2 of 2) with icons set; confirm it still is, and that no ceiling moved.
+* **Tests**: a tree node and a landing child with an image expose the new labels; navigation icons
+  are unchanged; the statement counts are unchanged.
 
 ### BC-5 — Rate limits that work behind a server-rendered storefront and carrier NAT (security-sensitive; implement exactly)
 

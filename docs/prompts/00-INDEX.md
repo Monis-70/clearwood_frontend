@@ -31,10 +31,10 @@ as written. Finish with the handoff it specifies.
 | 00 | [00-RULES.md](00-RULES.md): binding rules for every session | — | FINAL | — |
 | 01 | [01-reference-research-design-language.md](01-reference-research-design-language.md) | `frontend_clearwood` | **DONE + verified** (2026-09-29): `docs/design/` × 6, `DECISIONS.md` D1–D10, V1–V7 all green when re-run by the lead | sent to the reviewer |
 | 02A | [02A-backend-media-contract.md](02A-backend-media-contract.md) (BC-1, BC-2, BC-2b=SQUARE, BC-3, BC-10) | `clearwood-backend-repo` | **DONE + verified** (2026-09-29): branch `feat/storefront-media-contract` @ `cad49c2`, 6 commits, not merged; backend suite 1142 pass / 0 fail | lead |
-| 02B | [02B-backend-urls-seo-limits.md](02B-backend-urls-seo-limits.md) (BC-4 to BC-7) | `clearwood-backend-repo` | READY; run any time before Prompt 05 (it can wait until after 03). Same approval rule | lead |
-| 03 | [03-foundation.md](03-foundation.md): foundation (Part A) + brand shell and product card (Part B) | `frontend_clearwood` | **FINAL: run now** | lead + reviewer |
-| 04 | [04-design-system-shell.md](04-design-system-shell.md) | — | MERGED into 03 Part B; don't run | — |
-| 05 | catalog-browse | `frontend_clearwood` | PLANNED | lead + reviewer |
+| 02B | [02B-backend-urls-seo-limits.md](02B-backend-urls-seo-limits.md) (BC-4 to BC-7, BC-11) | `clearwood-backend-repo` | READY; run in a backend window any time before Prompt 09 (it can run alongside 04 or 05: backend tests use their own database). Same approval rule | lead |
+| 03 | [03-foundation.md](03-foundation.md): foundation (Part A) + brand shell and product card (Part B) | `frontend_clearwood` | **DONE + verified** (2026-09-30): HEAD `5bb0405`, 22 commits; the lead re-ran `npm run verify`: 186 tests, 7/7 gates, budgets OK | sent to the reviewer |
+| 04 | [04-stand-in-photography.md](04-stand-in-photography.md): licensed Pexels photos in the **local** admin only | `frontend_clearwood` | **FINAL: run now.** Needs a free Pexels API key in `.env.local` first; running it means the owner approves local stand-in photos | lead |
+| 05 | [05-catalog-browse.md](05-catalog-browse.md): landings, listings, filters, collections | `frontend_clearwood` | **FINAL: run after 04** | lead + reviewer |
 | 06 | product-detail | `frontend_clearwood` | PLANNED | lead + reviewer |
 | 07 | home-cms-content | `frontend_clearwood` | PLANNED | lead + reviewer |
 | 08 | search | `frontend_clearwood` | PLANNED | lead |
@@ -43,8 +43,9 @@ as written. Finish with the handoff it specifies.
 | 11 | checkout-orders | `frontend_clearwood` | PLANNED | lead + reviewer |
 | 12 | hardening-launch | `frontend_clearwood` | PLANNED | lead + reviewer |
 
-**Order**: 01 ✓ → 02A ✓ → **03** → 02B (backend window, before 05) → 05 → 06 → … → 12. Prompt 04
-was merged into 03.
+**Order**: 01 ✓ → 02A ✓ → 03 ✓ → **04** → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12, with 02B in a
+backend window any time before 09. (The old Prompt 04, design system and shell, was merged into 03;
+the 04 slot is now the stand-in photography session.)
 
 ## Before each prompt
 

@@ -276,6 +276,9 @@ running):
   View **at most 10 images per session and 2 per message**. Tile captures into contact sheets,
   write observations to a notes file on disk right after each view, never reopen an image, and
   prefer DOM measurements over pixels.
+* **Credentials are never printed**: capture `stack.ps1 print-login` output (and any API key) into
+  variables in the same command without echoing it, and never write it to a file, log, commit,
+  screenshot or report. (Prompt 03 once echoed the local admin password into terminal output.)
 * **Next dev and CSP**: a strict CSP breaks `next dev` (inline refresh script), so apply CSP per
   mode.
 * **Playwright**:
