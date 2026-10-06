@@ -23,6 +23,7 @@ export function AnnouncementBar({ announcement }: { announcement: Announcement |
     devWarn('announcement: its colours are below 4.5:1 (or not colours); using ink on cream.');
   }
   const href = safeHref(announcement.linkUrl);
+  const frame = announcement.isDismissible ? 'px-12' : 'px-(--cw-gutter)';
   return (
     <>
       <style>{`html[data-announcement-dismissed="${id}"] [data-announcement="${id}"]{display:none}`}</style>
@@ -30,24 +31,22 @@ export function AnnouncementBar({ announcement }: { announcement: Announcement |
         data-announcement={id}
         className={
           readable
-            ? 'relative flex min-h-(--cw-announcement-h) items-center justify-center px-12 py-2 text-small'
-            : 'relative flex min-h-(--cw-announcement-h) items-center justify-center bg-cream px-12 py-2 text-small text-ink'
+            ? `relative flex h-(--cw-announcement-h) items-center justify-center text-small ${frame}`
+            : `relative flex h-(--cw-announcement-h) items-center justify-center bg-cream text-small text-ink ${frame}`
         }
         style={readable ? { backgroundColor: background, color: text } : undefined}
       >
-        <p className="text-center">
-          {announcement.message}
+        {/* One line at every width: the message truncates, the link never does (03B T1). */}
+        <p className="flex max-w-full min-w-0 items-baseline gap-1.5 whitespace-nowrap">
+          <span className="min-w-0 truncate">{announcement.message}</span>
           {href && announcement.linkLabel ? (
-            <>
-              {' '}
-              <Link
-                href={href}
-                prefetch={false}
-                className="font-medium underline underline-offset-4"
-              >
-                {announcement.linkLabel}
-              </Link>
-            </>
+            <Link
+              href={href}
+              prefetch={false}
+              className="shrink-0 font-medium underline underline-offset-4"
+            >
+              {announcement.linkLabel}
+            </Link>
           ) : null}
         </p>
         {announcement.isDismissible ? <AnnouncementDismiss id={id} /> : null}

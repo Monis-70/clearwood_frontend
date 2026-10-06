@@ -12,7 +12,7 @@ export function AnnouncementDismiss({ id }: { id: string }) {
     <IconButton
       label="Dismiss announcement"
       tone="inherit"
-      className="absolute top-1/2 right-1 -translate-y-1/2"
+      className="absolute top-1/2 right-1 z-10 -translate-y-1/2"
       onClick={() => dismissAnnouncement(id)}
     >
       <Icon icon={X} size={20} />

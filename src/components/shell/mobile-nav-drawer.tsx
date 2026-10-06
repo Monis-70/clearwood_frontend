@@ -1,6 +1,16 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, MessageCircle, Phone, Search } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  CircleHelp,
+  Heart,
+  MessageCircle,
+  Phone,
+  Search,
+  Truck,
+  User,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -20,9 +30,17 @@ export interface MobileNavData {
 const ROW =
   'flex min-h-13 w-full items-center justify-between gap-3 px-5 text-left text-body text-ink hover:bg-cream';
 
+const UTILITIES = [
+  { href: '/track-order', label: 'Track order', icon: Truck },
+  { href: '/help', label: 'Help', icon: CircleHelp },
+  { href: '/account', label: 'Account', icon: User },
+  { href: '/wishlist', label: 'Wishlist', icon: Heart },
+] as const;
+
 /**
- * §5.5 mobile drawer (lazy): search → service links → phone/WhatsApp → the category drill-down →
- * lead forms → list menus → TOP_BAR text. One panel per level, each with a back row and a
+ * §5.5 mobile drawer (lazy), catalog first (03B T1): search → the MAIN catalog in order (drill-down
+ * panels for items with children) → a Services group of lead forms → a 2 × 2 utility grid →
+ * phone/WhatsApp → TOP_BAR links. One panel per level, each with a back row and a
  * "View all {name}" row. Links never prefetch.
  */
 export default function MobileNavDrawer({
@@ -38,18 +56,8 @@ export default function MobileNavDrawer({
   const current = trail[trail.length - 1];
   const close = () => onOpenChange(false);
 
-  const drill = data.menu.filter(
-    (item) =>
-      !item.leadFormKey &&
-      (item.children.some((c) => c.children.length > 0) || item.children.length === 0),
-  );
+  const catalog = data.menu.filter((item) => !item.leadFormKey);
   const forms = data.menu.filter((item) => item.leadFormKey);
-  const lists = data.menu.filter(
-    (item) =>
-      !item.leadFormKey &&
-      item.children.length > 0 &&
-      !item.children.some((c) => c.children.length > 0),
-  );
 
   const entryRow = (entry: NavEntry) =>
     entry.children.length > 0 ? (
@@ -131,22 +139,48 @@ export default function MobileNavDrawer({
               />
             </div>
           </form>
-          <ul className="border-b border-line pb-2">
-            {[
-              ['/track-order', 'Track order'],
-              ['/help', 'Help'],
-              ['/account', 'Account'],
-              ['/wishlist', 'Wishlist'],
-            ].map(([href, label]) => (
+          <nav aria-label="Shop">
+            <ul className="border-b border-line pb-2">{catalog.map(entryRow)}</ul>
+            {forms.length > 0 ? (
+              <div className="border-b border-line pt-4 pb-2">
+                <p id="drawer-services" className="px-5 pb-1 eyebrow">
+                  Services
+                </p>
+                <ul aria-labelledby="drawer-services">
+                  {forms.map((item) =>
+                    item.leadFormKey ? (
+                      <li key={item.id}>
+                        <EnquiryButton
+                          formKey={item.leadFormKey}
+                          title={item.label}
+                          className={ROW}
+                        >
+                          {item.label}
+                        </EnquiryButton>
+                      </li>
+                    ) : null,
+                  )}
+                </ul>
+              </div>
+            ) : null}
+          </nav>
+          <ul aria-label="Your account" className="grid grid-cols-2 gap-2 border-b border-line p-5">
+            {UTILITIES.map(({ href, label, icon }) => (
               <li key={href}>
-                <Link href={href ?? '/'} prefetch={false} className={ROW} onClick={close}>
+                <Link
+                  href={href}
+                  prefetch={false}
+                  onClick={close}
+                  className="flex min-h-12 items-center gap-2 rounded-md bg-cream px-3 text-small font-medium text-ink hover:bg-oat"
+                >
+                  <Icon icon={icon} size={20} className="text-ink-soft" />
                   {label}
                 </Link>
               </li>
             ))}
           </ul>
           {data.phoneHref || data.whatsappHref ? (
-            <div className="flex flex-wrap gap-2 border-b border-line px-5 py-4">
+            <div className="flex flex-wrap gap-2 px-5 pt-4">
               {data.phoneHref ? (
                 <a
                   href={data.phoneHref}
@@ -169,31 +203,22 @@ export default function MobileNavDrawer({
               ) : null}
             </div>
           ) : null}
-          <nav aria-label="Shop">
-            <ul className="border-b border-line py-2">{drill.map(entryRow)}</ul>
-            {forms.length > 0 ? (
-              <ul className="border-b border-line py-2">
-                {forms.map((item) =>
-                  item.leadFormKey ? (
-                    <li key={item.id}>
-                      <EnquiryButton formKey={item.leadFormKey} title={item.label} className={ROW}>
-                        {item.label}
-                      </EnquiryButton>
-                    </li>
-                  ) : null,
-                )}
-              </ul>
-            ) : null}
-            {lists.length > 0 ? (
-              <ul className="border-b border-line py-2">{lists.map(entryRow)}</ul>
-            ) : null}
-          </nav>
           {data.topBar.length > 0 ? (
-            <ul className="flex flex-col gap-2 px-5 pt-4 text-small text-ink-soft">
+            <ul className="flex flex-col px-5 pt-3 text-small text-ink-soft">
               {data.topBar.map((item) => (
                 <li key={item.id}>
-                  {item.label}
-                  {item.badge ? ` · ${item.badge}` : ''}
+                  {item.href ? (
+                    <Link
+                      href={item.href}
+                      prefetch={false}
+                      onClick={close}
+                      className="flex min-h-11 items-center underline-offset-4 hover:text-ink hover:underline"
+                    >
+                      {item.label}
+                    </Link>
+                  ) : (
+                    <span className="flex min-h-11 items-center">{item.label}</span>
+                  )}
                 </li>
               ))}
             </ul>
