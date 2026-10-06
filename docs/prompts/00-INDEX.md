@@ -33,8 +33,9 @@ as written. Finish with the handoff it specifies.
 | 02A | [02A-backend-media-contract.md](02A-backend-media-contract.md) (BC-1, BC-2, BC-2b=SQUARE, BC-3, BC-10) | `clearwood-backend-repo` | **DONE + verified** (2026-09-29): branch `feat/storefront-media-contract` @ `cad49c2`, 6 commits, not merged; backend suite 1142 pass / 0 fail | lead |
 | 02B | [02B-backend-urls-seo-limits.md](02B-backend-urls-seo-limits.md) (BC-4 to BC-7, BC-11) | `clearwood-backend-repo` | READY; run in a backend window any time before Prompt 09 (it can run alongside 04 or 05: backend tests use their own database). Same approval rule | lead |
 | 03 | [03-foundation.md](03-foundation.md): foundation (Part A) + brand shell and product card (Part B) | `frontend_clearwood` | **DONE + verified** (2026-09-30): HEAD `5bb0405`, 22 commits; the lead re-ran `npm run verify`: 186 tests, 7/7 gates, budgets OK | sent to the reviewer |
-| 04 | [04-stand-in-photography.md](04-stand-in-photography.md): licensed Pexels photos in the **local** admin only | `frontend_clearwood` | **FINAL: run now.** Needs a free Pexels API key in `.env.local` first; running it means the owner approves local stand-in photos | lead |
-| 05 | [05-catalog-browse.md](05-catalog-browse.md): landings, listings, filters, collections | `frontend_clearwood` | **FINAL: run after 04** | lead + reviewer |
+| 04 | [04-stand-in-photography.md](04-stand-in-photography.md): licensed Pexels photos in the **local** admin only | `frontend_clearwood` | **PARKED** (2026-10-07): blocked at preflight, no Pexels API key (Pexels has paused new keys). Resume when a photo source exists | lead |
+| 03B | [03B-structure-responsive-pass.md](03B-structure-responsive-pass.md): two-pane mega panel, card v2 structure, shorter home, clean dev console | `frontend_clearwood` | **FINAL: run now** | lead + reviewer |
+| 05 | [05-catalog-browse.md](05-catalog-browse.md): landings, listings, filters, collections | `frontend_clearwood` | **FINAL: run after 03B** | lead + reviewer |
 | 06 | product-detail | `frontend_clearwood` | PLANNED | lead + reviewer |
 | 07 | home-cms-content | `frontend_clearwood` | PLANNED | lead + reviewer |
 | 08 | search | `frontend_clearwood` | PLANNED | lead |
@@ -43,9 +44,9 @@ as written. Finish with the handoff it specifies.
 | 11 | checkout-orders | `frontend_clearwood` | PLANNED | lead + reviewer |
 | 12 | hardening-launch | `frontend_clearwood` | PLANNED | lead + reviewer |
 
-**Order**: 01 ✓ → 02A ✓ → 03 ✓ → **04** → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12, with 02B in a
-backend window any time before 09. (The old Prompt 04, design system and shell, was merged into 03;
-the 04 slot is now the stand-in photography session.)
+**Order**: 01 ✓ → 02A ✓ → 03 ✓ → **03B** → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12, with 02B in
+a backend window any time before 09, and 04 (stand-in photos) whenever a photo source exists. (The
+old Prompt 04, design system and shell, was merged into 03.)
 
 ## Before each prompt
 

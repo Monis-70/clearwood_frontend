@@ -299,6 +299,8 @@ running):
   session. Quote the command and the numbers.
 * **UI is not done until seen in a real browser** at the prompt's viewports. Save screenshots in
   `.artifacts/screens/<prompt>/` (git-ignored), and check overflow, layout shift and console errors.
+* **Every UI prompt ends with `npm run e2e:dev`** (from Prompt 03B on): a dev-mode console check.
+  React reports hydration mismatches only in development, so a production-only check misses them.
 * **Admin-connection proof** (whenever a prompt asks): change the data in the **local** admin,
   then show the storefront reflecting it after the TTL or `/_cw/revalidate`, with before/after
   screenshots.

@@ -1,12 +1,13 @@
 # PROMPT 05 — Catalog: Category Landings, Listings, Filters and Collections
 
-> **Status: FINAL. Run it after Prompt 04** (or straight after 03 if you skip stand-in photos: the
-> catalog still works, with flat demo images). Open a **new** chat session in
-> `C:\Users\mansuri.268\Desktop\frontend_clearwood` and paste the launcher from
-> [00-INDEX.md](00-INDEX.md).
+> **Status: FINAL. Run it after Prompt 03B** (the structure and responsiveness pass). Prompt 04
+> (stand-in photos) is parked, so the catalog is built and reviewed with the flat demo images. Open
+> a **new** chat session in `C:\Users\mansuri.268\Desktop\frontend_clearwood` and paste the
+> launcher from [00-INDEX.md](00-INDEX.md).
 >
-> **Prerequisites**: Prompt 03 complete (HEAD `5bb0405` or later, `npm run verify` green, re-run
-> by the lead on 2026-09-30); the local stack up (RULES §9).
+> **Prerequisites**: Prompt 03B complete (card v2 structure, the two-pane mega panel, a clean dev
+> console, visual regression baselines); `npm run verify` and `npm run e2e:dev` green; the local
+> stack up (RULES §9).
 >
 > **Two parts, one hard checkpoint.** Part A (routing, URL state, data) must be complete, green and
 > committed before Part B (the UI) starts. If the session runs short, stop at a green commit, write
@@ -227,17 +228,17 @@ Unit tests for A1–A6, plus fake-API e2e for the routing:
 
 ## Part B — The catalog UI
 
-### B1. Card v2 (`DESIGN_LANGUAGE.md` §5.7, amended)
+### B1. Card v2 in the listing (`DESIGN_LANGUAGE.md` §5.7, as amended by 03B)
 
-* 14 px frames; subgrid rows; the touch track; the swatch image or a labelled chip (at most 4 plus
-  "+N"; out-of-stock values at 40% opacity; not interactive).
-* The availability line from `stockStatus`; at most 2 badges; the made-to-order line (§5.10).
+* **Prompt 03B already delivers the card's structure**: the 14 px frame, subgrid rows, one badge,
+  one status line, the swatch row and the three widths. Reuse it unchanged; don't fork it.
+* **Add here**: the touch image track (§2), and the delegated grid island for hover-intent
+  prefetch.
 * Price: tabular numerals, compare-at, and savings only when `pricing.show_savings_badge` allows.
 * **Focus**: `:focus-visible` draws the clay ring around the **whole card** (2 px, 4 px offset),
   and it triggers the same crossfade as hover.
-* Component tests: every availability state, 0 to 5+ swatches, no image (typographic panel),
-  hover present versus absent, the touch track loading its second image only after interaction,
-  and a long name keeping the row aligned.
+* Component tests for what this prompt adds: the touch track loading its second image only after
+  interaction, and focus behaviour. 03B's card tests and baselines must stay green.
 
 ### B2. The category header band
 

@@ -138,6 +138,26 @@ next prompt after 03 is **05 (catalog)**; 02B must run before it.
 * Owner direction applied in 05: 14 px curved image frames, a 2-slide touch image track on cards,
   fast optimistic filters, and cumulative server-rendered "Show more".
 
+## 1f. Prompt 04 parked, and the lead's design-QA review of the live build (2026-10-07)
+
+* **Prompt 04 stopped at preflight**: no `PEXELS_API_KEY`, and Pexels has paused new API keys.
+  Nothing changed (HEAD `8695c2b`). Options for photos later: an existing Pexels key; Pexels
+  reopening; the owner's own photos (best; Prompt 04 can read a local folder instead); another
+  library after a licence check.
+* **The owner found the catalog menu and the listings cluttered and not properly responsive.**
+  The lead captured the dev build at 1440, 820 and 390 (plus metrics at all 12 widths) and
+  confirmed ten problems, P1–P10 in `03B-structure-responsive-pass.md` §1. The worst are the mega
+  panel (128 links, colliding headings), ragged cards, a 5,915 px phone home page, empty category
+  frames, and a dev console with 3 errors (an image hydration mismatch caused by the pre-paint
+  script, an uncached `getServerSnapshot`, and the dev CSP blocking the ₹ font).
+* **Prompt 03's "no hydration warnings" check was ineffective**: it ran on the production build,
+  where React doesn't report attribute mismatches. RULES §11 now requires `npm run e2e:dev`.
+* **New Prompt 03B** fixes structure before the catalog is built on it: a two-pane mega panel,
+  card v2 structure (subgrid rows, one badge, one status line, width-based density), a shorter home
+  page (rails, hero with the selling points, text cards when tiles lack images), a one-line
+  announcement, the drawer order, and the dev console. Prompt 05 now reuses 03B's card instead of
+  redefining it.
+
 ## 2. Facts verified while planning (2026-09-28 and 29)
 
 | # | Fact | Evidence | Consequence |
