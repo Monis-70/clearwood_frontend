@@ -158,6 +158,16 @@ next prompt after 03 is **05 (catalog)**; 02B must run before it.
   announcement, the drawer order, and the dev console. Prompt 05 now reuses 03B's card instead of
   redefining it.
 
+## 1g. Owner decision: no stand-in photos; build the UI first (2026-10-07)
+
+* The owner will add real photos later, through the admin or by handing them over. Prompt 04 is
+  **not needed**; every UI prompt must look finished with the seed's demo images and with no image.
+* **Owner follow-up before uploading photos**: the admin UI can upload product photos (the
+  product Media tab), but it has **no field** for category tiles and banners, collection images
+  and banners, or wood-finish swatch images, and store photos are a raw "Photo IDs" box. The
+  backend accepts all of them (BC-3). Adding those admin fields is a small admin-repo task to
+  commission when photos are ready; until then those images can only be set through the API.
+
 ## 2. Facts verified while planning (2026-09-28 and 29)
 
 | # | Fact | Evidence | Consequence |

@@ -1,6 +1,10 @@
 # PROMPT 04 — Stand-in Photography for the Local Stack (art-directed, not just downloaded)
 
-> **Status: FINAL. Run this next** (a focused session). Open a **new** chat session in
+> **Status: NOT NEEDED (owner decision, 2026-10-07).** The owner will upload real photos through
+> the admin later, so this session is not part of the plan. Kept only in case stand-ins are wanted
+> again. (The first attempt stopped at preflight: no Pexels API key.)
+>
+> Open a **new** chat session in
 > `C:\Users\mansuri.268\Desktop\frontend_clearwood` and paste the launcher from
 > [00-INDEX.md](00-INDEX.md).
 >

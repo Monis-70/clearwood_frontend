@@ -1,7 +1,8 @@
 # PROMPT 05 — Catalog: Category Landings, Listings, Filters and Collections
 
-> **Status: FINAL. Run it after Prompt 03B** (the structure and responsiveness pass). Prompt 04
-> (stand-in photos) is parked, so the catalog is built and reviewed with the flat demo images. Open
+> **Status: FINAL. Run it after Prompt 03B** (the structure and responsiveness pass). There are no
+> stand-in photos (the owner will upload real ones through the admin later), so the catalog is
+> built and reviewed with the flat demo images and must also look finished with no image. Open
 > a **new** chat session in `C:\Users\mansuri.268\Desktop\frontend_clearwood` and paste the
 > launcher from [00-INDEX.md](00-INDEX.md).
 >
@@ -120,7 +121,7 @@ description" instead of "RICH text") with a changelog line each ("owner and lead
 | 4 | **Category and collection `description` are plain text** (admin textareas, not sanitised by the backend). Render them as paragraphs, never as HTML | `admin_clearwood/src/features/catalog/categories/category-editor.tsx:308` |
 | 5 | The landing carries `category` (kind, leadFormKey, name, description, shortDescription, banner images), `breadcrumbs` (nested `path`: link each to its last segment), `children` (each with productCount and a tile image), `facetDefaults`, `featured[]`, `productCount`, `seo` and `jsonLd`. Child tiles carry SMALL and MEDIUM, and tree icons THUMB and SMALL: soft on large tiles until BC-11 (Prompt 02B) adds bigger sizes. The resolver already picks the best candidate that exists | vendored types; `shared/src/constants.ts` `PUBLIC_IMAGE_RENDITIONS` |
 | 6 | `GET /catalog/resolve?path=` returns `{type, path, entity, redirectTo, statusCode}`, resolves by the **last** segment, and never returns PAGE | backend resolver |
-| 7 | Category and collection banners are `null` in the seed unless Prompt 04 filled them. Without one, the header is a typographic cream band (D10) | Prompt 04 / 03 fact 7 |
+| 7 | Category and collection banners are `null` in the seed. Without one, the header is a typographic cream band (D10) | seed |
 | 8 | Two admin proofs were left over from Prompt 03: **moving a product to another category** and **collection membership**. They belong here | 03 REPORT §M |
 
 ## 5. Routes (all under `src/app/[device]/`; static routes beat the catch-all)

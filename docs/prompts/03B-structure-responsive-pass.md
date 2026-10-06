@@ -4,8 +4,9 @@
 > `C:\Users\mansuri.268\Desktop\frontend_clearwood` and paste the launcher from
 > [00-INDEX.md](00-INDEX.md).
 >
-> Prompt 04 (stand-in photos) is **parked**: no Pexels key is available. Everything here works
-> with the flat demo images. Real photos later need no code change.
+> **No stand-in photos** (owner decision, 2026-10-07): the owner will upload real photos through the
+> admin later. Everything here must look finished with the flat demo images **and** with no image
+> at all; real photos later need no code change.
 >
 > **Scope**: make the existing shell, home page and product card read **calm and structured at
 > every width**. No new features, sections or dependencies.
@@ -141,6 +142,9 @@ This becomes the base Prompt 05 builds on.
   | ≥ 240 px | everything |
 
 * **At 320 px**: 2 columns with a 12 px gap.
+* **No image yet** (products will get photos later through the admin): the card keeps the exact
+  frame and row structure with the D10 panel (oat, monogram, accessible name), so a row mixing cards
+  with and without photos still lines up.
 * **Measured target**: in every row of every grid and rail, the price baselines share one y
   (±1 px) at 1440, 820 and 390.
 
@@ -178,7 +182,7 @@ On the fake API, using Playwright `toHaveScreenshot` (animations disabled, fonts
 * the header and the mega panel open;
 * the drawer open;
 * the home page;
-* a card in each density.
+* a card in each density, with and without an image.
 
 Commit the baselines. They protect this structure in every later prompt.
 
