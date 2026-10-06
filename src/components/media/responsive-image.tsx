@@ -70,6 +70,8 @@ export function ResponsiveImage({
         decoding={priority ? 'sync' : 'async'}
         fetchPriority={priority ? 'high' : undefined}
         data-fade={priority ? undefined : ''}
+        // PRE_PAINT_SCRIPT (src/lib/preferences.ts) adds data-loaded before hydration on purpose.
+        suppressHydrationWarning={!priority}
         className={cn(
           'block h-auto w-full',
           fit === 'cover' ? 'object-cover' : 'object-contain',

@@ -114,8 +114,10 @@ export function resolveImage(
   options: ResolveOptions,
 ): ResolvedImage | null {
   if (!isMedia(reference)) {
-    const what = reference === null || reference === undefined ? 'no image' : 'an id only';
-    devWarn(`${options.slot}: the API sent ${what}; showing the fallback.`);
+    // An empty slot is normal (D10); only an ID without media is a contract gap worth a warning.
+    if (reference !== null && reference !== undefined) {
+      devWarn(`${options.slot}: the API sent an id only; showing the fallback.`);
+    }
     return null;
   }
 

@@ -36,12 +36,15 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
     ".next-e2e/types/**/*.ts",
-    ".next-e2e/dev/types/**/*.ts"
+    ".next-e2e/dev/types/**/*.ts",
+    ".next-dev-e2e/types/**/*.ts",
+    ".next-dev-e2e/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",
     ".next",
     ".next-e2e",
+    ".next-dev-e2e",
     "out",
     "scripts/contracts/backend-inventory.cts"
   ]

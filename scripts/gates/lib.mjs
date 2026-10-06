@@ -29,7 +29,8 @@ export function isTestFile(file) {
     /\.test\.(ts|tsx|mts)$/.test(file) ||
     file.startsWith('src/tests/') ||
     file.startsWith('e2e/') ||
-    file.startsWith('e2e-real/')
+    file.startsWith('e2e-real/') ||
+    file.startsWith('e2e-dev/')
   );
 }
 

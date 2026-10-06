@@ -35,7 +35,8 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 const snapshot = () => items;
-const serverSnapshot = (): ToastItem[] => [];
+const NO_TOASTS: ToastItem[] = [];
+const serverSnapshot = () => NO_TOASTS;
 
 function ToastRow({ item, closeLabel }: { item: ToastItem; closeLabel: string }) {
   useEffect(() => {

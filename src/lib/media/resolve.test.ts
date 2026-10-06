@@ -227,18 +227,25 @@ describe('resolveImage: placeholders', () => {
 
 describe('resolveImage: references without an image', () => {
   it.each([
-    ['null', null, 'no image'],
-    ['undefined', undefined, 'no image'],
-    ['an id string', 'media-123', 'an id only'],
-    ['an id object', { id: 'media-123' }, 'an id only'],
-    ['a mediaId object', { mediaId: 'media-123' }, 'an id only'],
-  ])('returns null for %s and warns once', (label, reference, text) => {
+    ['null', null],
+    ['undefined', undefined],
+  ])('returns null for %s without a warning (an empty slot is normal)', (label, reference) => {
+    const spy = warn();
+    expect(resolveImage(reference, { frame: 1, slot: `empty-${label}` })).toBeNull();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an id string', 'media-123'],
+    ['an id object', { id: 'media-123' }],
+    ['a mediaId object', { mediaId: 'media-123' }],
+  ])('returns null for %s and warns once', (label, reference) => {
     const spy = warn();
     const slot = `ref-${label}`;
     expect(resolveImage(reference, { frame: 1, slot })).toBeNull();
     expect(resolveImage(reference, { frame: 1, slot })).toBeNull();
     expect(spy).toHaveBeenCalledTimes(1);
-    expect(spy.mock.calls[0]?.[0]).toContain(`${slot}: the API sent ${text}`);
+    expect(spy.mock.calls[0]?.[0]).toContain(`${slot}: the API sent an id only`);
   });
 });
 

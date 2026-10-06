@@ -10,14 +10,12 @@ const subscribe = (listener: () => void) => {
     window.removeEventListener('offline', listener);
   };
 };
+const isOffline = () => !navigator.onLine;
+const onServer = () => false;
 
 /** §8 offline: a persistent warning-tinted banner under the header until the connection returns. */
 export function OfflineBanner() {
-  const offline = useSyncExternalStore(
-    subscribe,
-    () => !navigator.onLine,
-    () => false,
-  );
+  const offline = useSyncExternalStore(subscribe, isOffline, onServer);
   if (!offline) return null;
   return (
     <div
