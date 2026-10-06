@@ -30,6 +30,7 @@ export async function DeviceShell({ device, children }: { device: Device; childr
         announcement={shell.announcement}
         topBar={shell.topBar}
         main={shell.main}
+        counts={shell.counts}
         phone={settings.phone}
         whatsapp={settings.whatsapp}
         mobileNav={{

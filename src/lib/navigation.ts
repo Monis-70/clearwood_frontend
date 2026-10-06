@@ -12,6 +12,8 @@ export interface NavEntry {
   /** null for LEAD_FORM items (they open the enquiry dialog) and unusable links. */
   href: string | null;
   leadFormKey: string | null;
+  /** The category this item points at, to join the tree's product count (mega panel). */
+  categorySlug: string | null;
   badge: string | null;
   highlighted: boolean;
   newTab: boolean;
@@ -27,6 +29,7 @@ export function toNavEntries(nodes: readonly NavigationNode[] | null | undefined
       label: node.label,
       href: navItemHref(node),
       leadFormKey: node.type === 'LEAD_FORM' ? node.leadFormKey : null,
+      categorySlug: node.categorySlug,
       badge: node.badgeText,
       highlighted: node.isHighlighted,
       newTab: node.openInNewTab,
@@ -37,9 +40,6 @@ export function toNavEntries(nodes: readonly NavigationNode[] | null | undefined
       (entry) => entry.href !== null || entry.leadFormKey !== null || entry.children.length > 0,
     );
 }
-
-/** §5.4: a mega-panel group shows its first 8 children, then "View all". */
-export const MEGA_GROUP_LIMIT = 8;
 
 export interface MegaColumn {
   column: number;

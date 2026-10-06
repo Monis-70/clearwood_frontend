@@ -1,89 +1,105 @@
+import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 
 import { EnquiryButton } from '@/components/enquiry/enquiry-button';
 import { buttonClasses } from '@/components/ui/button';
-import { megaLayout, MEGA_GROUP_LIMIT, type NavEntry } from '@/lib/navigation';
+import { Icon } from '@/components/ui/icon';
+import { plural } from '@/lib/format';
+import { megaLayout, type NavEntry } from '@/lib/navigation';
 import { cn } from '@/lib/cn';
 
 import { HoverPrefetchLink } from './hover-prefetch-link';
+import { MegaTabs } from './mega-tabs';
 import { NavDisclosure } from './nav-disclosure';
 
 const NAV_ITEM =
   'inline-flex h-11 items-center rounded-pill px-3 text-body font-medium transition-colors duration-(--d-1) hover:text-action';
 
-/** §5.4 panel content, rendered on the server: opening the panel fetches nothing. */
-function MegaPanel({ item, enquiry }: { item: NavEntry; enquiry: NavEntry | null }) {
-  const { pinned, columns } = megaLayout(item);
+/** A group's pane: name (+ the tree's product count), children in balanced columns, "View all". */
+function GroupPane({ group, count }: { group: NavEntry; count: number | null }) {
+  const children = group.children.filter((child) => child.href);
   return (
-    <div className="mx-auto max-h-[min(72vh,620px)] max-w-(--cw-container-wide) overflow-y-auto rounded-b-md bg-porcelain shadow-2">
-      <div className="grid grid-cols-12 gap-x-4 px-6 pt-8 pb-10">
-        <ul className="col-span-2 flex flex-col gap-3">
-          {pinned.map((entry) =>
-            entry.href ? (
-              <li key={entry.id}>
+    <div className="flex flex-col gap-5">
+      <div className="flex items-baseline gap-3">
+        <p className="font-display text-h3 text-ink">{group.label}</p>
+        {count ? (
+          <p className="text-small text-ink-soft tabular">
+            {plural(count, { one: 'product', other: 'products' })}
+          </p>
+        ) : null}
+      </div>
+      {children.length > 0 ? (
+        <ul className="columns-2 gap-x-8 xl:columns-3">
+          {children.map((child) =>
+            child.href ? (
+              <li key={child.id} className="break-inside-avoid">
                 <Link
-                  href={entry.href}
+                  href={child.href}
                   prefetch={false}
-                  className="text-h4 font-semibold text-ink hover:text-action"
+                  className="flex min-h-9 items-center text-body text-ink-soft hover:text-ink"
                 >
-                  {entry.label}
+                  {child.label}
                 </Link>
               </li>
             ) : null,
           )}
         </ul>
-        <div className="col-span-10 grid grid-cols-10 gap-x-4">
-          {columns.map(({ column, groups }) => (
-            <div
-              key={column}
-              className="flex flex-col gap-8"
-              style={{ gridColumn: String(Math.min(column, 10)) }}
+      ) : null}
+      {group.href ? (
+        <Link
+          href={group.href}
+          prefetch={false}
+          className="inline-flex items-center gap-1 self-start text-small font-medium text-action hover:text-action-hover"
+        >
+          View all {group.label}
+          <Icon icon={ChevronRight} size={16} />
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * §5.4 as amended by 03B T2: two panes instead of a wall of links. Left: "All products", then the
+ * groups ordered by `menuColumn` and position (vertical tabs); right: the active group's pane.
+ * Every pane is rendered here on the server, so opening or switching fetches nothing.
+ */
+function MegaPanel({
+  item,
+  enquiry,
+  counts,
+}: {
+  item: NavEntry;
+  enquiry: NavEntry | null;
+  counts: Record<string, number>;
+}) {
+  const { pinned, columns } = megaLayout(item);
+  const groups = columns.flatMap((column) => column.groups);
+  return (
+    <div className="mx-auto max-w-(--cw-container) overflow-hidden rounded-b-md bg-porcelain shadow-2">
+      <MegaTabs
+        label={item.label}
+        lead={pinned.map((entry) =>
+          entry.href ? (
+            <Link
+              key={entry.id}
+              href={entry.href}
+              prefetch={false}
+              className="flex h-10 shrink-0 items-center px-5 text-[15px] font-semibold text-ink hover:text-action"
             >
-              {groups.map((group) => (
-                <div key={group.id}>
-                  {group.href ? (
-                    <Link
-                      href={group.href}
-                      prefetch={false}
-                      className="text-h4 font-semibold text-ink hover:text-action"
-                    >
-                      {group.label}
-                    </Link>
-                  ) : (
-                    <p className="text-h4 font-semibold text-ink">{group.label}</p>
-                  )}
-                  <ul className="mt-3 flex flex-col gap-2">
-                    {group.children.slice(0, MEGA_GROUP_LIMIT).map((child) =>
-                      child.href ? (
-                        <li key={child.id}>
-                          <Link
-                            href={child.href}
-                            prefetch={false}
-                            className="text-small text-ink-soft hover:text-ink"
-                          >
-                            {child.label}
-                          </Link>
-                        </li>
-                      ) : null,
-                    )}
-                    {group.href ? (
-                      <li>
-                        <Link
-                          href={group.href}
-                          prefetch={false}
-                          className="text-small font-medium text-action hover:text-action-hover"
-                        >
-                          View all {group.label}
-                        </Link>
-                      </li>
-                    ) : null}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
+              {entry.label}
+            </Link>
+          ) : null,
+        )}
+        tabs={groups.map((group) => ({ id: group.id, label: group.label }))}
+        panes={groups.map((group) => (
+          <GroupPane
+            key={group.id}
+            group={group}
+            count={group.categorySlug ? (counts[group.categorySlug] ?? null) : null}
+          />
+        ))}
+      />
       {enquiry?.leadFormKey ? (
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line px-8 py-4">
           <p className="text-body text-ink">Can&rsquo;t find it? We build to order.</p>
@@ -136,7 +152,13 @@ function ListPanel({ item }: { item: NavEntry }) {
  * mega panel; an item with plain children opens a small list; LEAD_FORM items are buttons that
  * open the enquiry dialog (they have no URL); the rest are links.
  */
-export function DesktopNav({ items }: { items: NavEntry[] }) {
+export function DesktopNav({
+  items,
+  counts = {},
+}: {
+  items: NavEntry[];
+  counts?: Record<string, number>;
+}) {
   const enquiry = items.find((item) => item.leadFormKey !== null) ?? null;
   return (
     <ul className="flex items-center gap-1">
@@ -163,7 +185,11 @@ export function DesktopNav({ items }: { items: NavEntry[] }) {
               highlighted={item.highlighted}
               placement={mega ? 'mega' : 'list'}
             >
-              {mega ? <MegaPanel item={item} enquiry={enquiry} /> : <ListPanel item={item} />}
+              {mega ? (
+                <MegaPanel item={item} enquiry={enquiry} counts={counts} />
+              ) : (
+                <ListPanel item={item} />
+              )}
             </NavDisclosure>
           );
         }

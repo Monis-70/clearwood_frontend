@@ -56,6 +56,7 @@ export function SiteHeader({
   announcement,
   topBar,
   main,
+  counts = {},
   phone,
   whatsapp,
   mobileNav,
@@ -67,6 +68,8 @@ export function SiteHeader({
   announcement: Announcement | null;
   topBar: NavEntry[];
   main: NavEntry[];
+  /** Category slug → product count (desktop mega panel). */
+  counts?: Record<string, number>;
   phone: string | null;
   whatsapp: string | null;
   mobileNav: MobileNavData;
@@ -85,7 +88,7 @@ export function SiteHeader({
             <Wordmark name={siteName} className="max-lg:mx-auto" />
             {device === 'desktop' ? (
               <nav aria-label="Main" className="hidden min-w-0 flex-1 justify-center lg:flex">
-                <DesktopNav items={main} />
+                <DesktopNav items={main} counts={counts} />
               </nav>
             ) : (
               <div className="hidden flex-1 lg:block" />

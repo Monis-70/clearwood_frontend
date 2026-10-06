@@ -20,9 +20,19 @@ async function newArrivals(page: Page): Promise<Card[]> {
 
 async function scrollThrough(page: Page) {
   await page.evaluate(async () => {
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 60));
     for (let y = 0; y < document.body.scrollHeight; y += 400) {
       window.scrollTo(0, y);
-      await new Promise((resolve) => setTimeout(resolve, 60));
+      await pause();
+    }
+    // Rails scroll sideways (03B): walk each one so its lazy images load too.
+    for (const rail of document.querySelectorAll('ul')) {
+      if (rail.scrollWidth <= rail.clientWidth + 1) continue;
+      rail.scrollIntoView({ block: 'center' });
+      for (let x = 0; x <= rail.scrollWidth; x += rail.clientWidth / 2) {
+        rail.scrollTo({ left: x, behavior: 'instant' });
+        await pause();
+      }
     }
     window.scrollTo(0, 0);
   });
@@ -150,6 +160,15 @@ test.describe('definition of done (real stack)', () => {
       `#${(await trigger.getAttribute('aria-controls'))?.replace(/:/g, '\\:')}`,
     );
     await expect(panel).toBeVisible();
+    // 03B T2: vertical tabs — arrows switch groups, Tab enters the active pane, Esc returns focus.
+    const tabs = panel.getByRole('tab');
+    await tabs.first().focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(tabs.nth(1)).toBeFocused();
+    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(panel.getByRole('tabpanel')).toHaveCount(1);
+    await page.keyboard.press('Tab');
+    await expect(panel.getByRole('tabpanel').getByRole('link').first()).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
     await expect(trigger).toBeFocused();

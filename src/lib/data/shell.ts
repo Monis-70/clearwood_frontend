@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { getCategoryTree } from '@/lib/data/catalog';
 import {
   getBanners,
   getStores,
@@ -25,6 +26,8 @@ export interface ShellData {
   footerSecondary: NavEntry[];
   stores: Store[];
   footerBanner: Banner | null;
+  /** Category slug → product count, for the desktop mega panel (only counts above zero). */
+  counts: Record<string, number>;
 }
 
 async function soft<T>(what: string, read: Promise<T>, fallback: T): Promise<T> {
@@ -44,7 +47,7 @@ async function soft<T>(what: string, read: Promise<T>, fallback: T): Promise<T> 
  * removes its region; it never breaks the page.
  */
 export async function getShellData(device: Device): Promise<ShellData> {
-  const [settings, announcement, main, mobile, topBar, primary, secondary, stores, banners] =
+  const [settings, announcement, main, mobile, topBar, primary, secondary, stores, banners, tree] =
     await Promise.all([
       soft('settings', getSettings(), readSettings(null)),
       soft('announcement', getAnnouncement(device), null),
@@ -55,7 +58,16 @@ export async function getShellData(device: Device): Promise<ShellData> {
       soft('menu FOOTER_SECONDARY', getMenu('FOOTER_SECONDARY'), null),
       soft('stores', getStores(), []),
       soft('footer banner', getBanners('FOOTER', device), []),
+      device === 'desktop' ? soft('category tree', getCategoryTree(), []) : Promise.resolve([]),
     ]);
+  const counts: Record<string, number> = {};
+  const visit = (nodes: typeof tree) => {
+    for (const node of nodes) {
+      if (node.productCountCache > 0) counts[node.slug] = node.productCountCache;
+      visit(node.children);
+    }
+  };
+  visit(tree);
   return {
     settings,
     announcement: settings.announcementEnabled ? announcement : null,
@@ -67,6 +79,7 @@ export async function getShellData(device: Device): Promise<ShellData> {
     footerSecondary: toNavEntries(secondary?.items),
     stores,
     footerBanner: banners.find((banner) => banner.media !== null) ?? null,
+    counts,
   };
 }
 
