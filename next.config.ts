@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
   images: { unoptimized: true },
   devIndicators: false,
   agentRules: false,
+  // Unmatched URLs render app/global-not-found.tsx on the server with a 404 (DECISIONS D21).
+  experimental: { globalNotFound: true },
   async rewrites() {
     return [
       { source: '/api/:path*', destination: `${api}/api/:path*` },
