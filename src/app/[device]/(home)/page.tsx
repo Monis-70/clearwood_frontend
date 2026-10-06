@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
-import { CategoryTile } from '@/components/catalog/category-tile';
+import { CategoryCard, CategoryTile } from '@/components/catalog/category-tile';
 import { EnquiryButton } from '@/components/enquiry/enquiry-button';
 import { Container } from '@/components/layout/container';
 import { Rail } from '@/components/layout/rail';
 import { Section } from '@/components/layout/section';
-import { ProductGrid } from '@/components/product/product-card';
+import { ProductRail } from '@/components/product/product-card';
 import { buttonClasses } from '@/components/ui/button';
 import { getBestSellers, getNewArrivals, getRootCategories } from '@/lib/data/catalog';
 import { getHomeSummary } from '@/lib/data/content';
@@ -17,6 +17,13 @@ import { devWarn } from '@/lib/log';
 import { megaLayout, toNavEntries } from '@/lib/navigation';
 
 const RAIL_SIZE = 8;
+
+/** 03B T4: the headline's size follows its length, so a long one stays within 4 lines on a phone. */
+function headlineSize(text: string): string {
+  if (text.length <= 40) return 'text-display';
+  if (text.length <= 80) return 'text-display-l';
+  return 'text-display-m';
+}
 
 async function soft<T>(what: string, read: Promise<T>, fallback: T): Promise<T> {
   try {
@@ -38,8 +45,9 @@ export async function generateMetadata({ params }: PageProps<'/[device]'>): Prom
 }
 
 /**
- * B13: the PAGE_BLUEPRINTS §3b fallback, only what this foundation can power: the typographic
- * hero, Shop by category, New arrivals, Why us, Best sellers. Every section hides itself when its
+ * B13 as amended by 03B T4: the PAGE_BLUEPRINTS §3b fallback, shorter. A two-column hero carries
+ * the selling points (no separate "Why" section), categories are text cards until every one has
+ * an image, and both product sections are one-row rails. Every section hides itself when its
  * data is empty; nothing is invented. The CMS composition replaces it in Prompt 07.
  */
 export default async function HomePage({ params }: PageProps<'/[device]'>) {
@@ -62,15 +70,22 @@ export default async function HomePage({ params }: PageProps<'/[device]'>) {
     items.find((item) => item.highlighted && item.href && item.children.length === 0) ?? null;
   const monogram = settings.name?.charAt(0) ?? null;
   const headline = home?.description ?? settings.description ?? settings.name;
-  const eyebrow = settings.uspLines[0] ?? null;
+  const usp = settings.uspLines;
+  // New Arrivals has its own rail below and a SERVICE root opens an enquiry: neither is a shelf.
+  const shelves = categories.filter(
+    (category) => category.kind !== 'NEW_ARRIVALS' && category.kind !== 'SERVICE',
+  );
+  const categoriesHaveImages = shelves.every((category) => category.iconMedia !== null);
 
   return (
     <>
       <section aria-labelledby="home-hero" className="bg-bg-alt py-(--cw-section-hero-y)">
-        <Container>
-          <div className="max-w-3xl">
-            {eyebrow ? <p className="mb-(--cw-eyebrow-gap) eyebrow">{eyebrow}</p> : null}
-            <h1 id="home-hero" className="font-display text-display text-ink">
+        <Container className="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-center lg:gap-16">
+          <div>
+            <h1
+              id="home-hero"
+              className={`font-display text-ink ${headline ? headlineSize(headline) : ''}`}
+            >
               {headline}
             </h1>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -94,21 +109,46 @@ export default async function HomePage({ params }: PageProps<'/[device]'>) {
               ) : null}
             </div>
           </div>
+          {usp.length > 0 ? (
+            <ol
+              aria-label={settings.name ? `Why ${settings.name}` : 'Why us'}
+              className="grid grid-cols-2 gap-x-4 gap-y-4 lg:grid-cols-1 lg:gap-y-0 lg:divide-y lg:divide-walnut/25"
+            >
+              {usp.map((line, index) => (
+                <li key={line} className="flex items-baseline gap-2 lg:gap-5 lg:py-4">
+                  <span aria-hidden="true" className="font-display text-h4 text-walnut tabular">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                  <span className="text-small text-ink lg:text-body">{line}</span>
+                </li>
+              ))}
+            </ol>
+          ) : null}
         </Container>
       </section>
 
-      {categories.length > 0 ? (
+      {shelves.length > 0 ? (
         <Section id="home-categories" title="Shop by category" width="wide">
-          <Rail label="Categories">
-            {categories.map((category) => (
-              <li
-                key={category.id}
-                className="w-[46%] shrink-0 snap-start sm:w-[30%] lg:w-[calc((100%-3*var(--cw-grid-gap))/4.5)]"
-              >
-                <CategoryTile category={category} />
-              </li>
-            ))}
-          </Rail>
+          {categoriesHaveImages ? (
+            <Rail label="Categories">
+              {shelves.map((category) => (
+                <li
+                  key={category.id}
+                  className="w-[46%] shrink-0 snap-start sm:w-[30%] lg:w-[calc((100%-3*var(--cw-grid-gap))/4.5)]"
+                >
+                  <CategoryTile category={category} />
+                </li>
+              ))}
+            </Rail>
+          ) : (
+            <ul className="grid grid-cols-2 gap-(--cw-grid-gap) md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+              {shelves.map((category) => (
+                <li key={category.id}>
+                  <CategoryCard category={category} />
+                </li>
+              ))}
+            </ul>
+          )}
         </Section>
       ) : null}
 
@@ -129,7 +169,8 @@ export default async function HomePage({ params }: PageProps<'/[device]'>) {
             ) : null
           }
         >
-          <ProductGrid
+          <ProductRail
+            label="New arrivals"
             cards={newArrivals}
             showSavings={settings.showSavingsBadge}
             monogram={monogram}
@@ -137,24 +178,10 @@ export default async function HomePage({ params }: PageProps<'/[device]'>) {
         </Section>
       ) : null}
 
-      {settings.uspLines.length > 0 ? (
-        <Section id="home-why" band="alt" title={settings.name ? `Why ${settings.name}` : 'Why us'}>
-          <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {settings.uspLines.map((line, index) => (
-              <li key={line} className="flex flex-col gap-3 border-t border-walnut/40 pt-5">
-                <span aria-hidden="true" className="font-display text-h3 text-walnut tabular">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                <p className="text-body text-ink">{line}</p>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ) : null}
-
       {bestSellers.length > 0 ? (
         <Section id="home-best" title="Best sellers" width="wide">
-          <ProductGrid
+          <ProductRail
+            label="Best sellers"
             cards={bestSellers}
             showSavings={settings.showSavingsBadge}
             monogram={monogram}

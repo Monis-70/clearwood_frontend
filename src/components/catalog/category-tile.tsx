@@ -1,10 +1,41 @@
+import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 
 import type { CategoryNode } from '@shared/types/catalog';
 
 import { ResponsiveImage } from '@/components/media/responsive-image';
+import { Icon } from '@/components/ui/icon';
+import { plural } from '@/lib/format';
 import { resolveImage } from '@/lib/media/resolve';
 import { categoryPath } from '@/lib/urls';
+
+/**
+ * 03B T4: the compact text card used when a set of categories lacks images — the name in
+ * Fraunces, the tree's product count when it has one, and an arrow; about 96 px tall.
+ */
+export function CategoryCard({ category }: { category: CategoryNode }) {
+  return (
+    <Link
+      href={categoryPath(category.slug)}
+      prefetch={false}
+      className="group flex h-full min-h-24 items-center justify-between gap-3 rounded-md bg-bg-media px-4 py-3 transition-colors duration-(--d-2) hover:bg-cream"
+    >
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="font-display text-[17px] leading-tight text-ink">{category.name}</span>
+        {category.productCountCache > 0 ? (
+          <span className="text-small text-ink-soft tabular">
+            {plural(category.productCountCache, { one: 'product', other: 'products' })}
+          </span>
+        ) : null}
+      </span>
+      <Icon
+        icon={ArrowRight}
+        size={20}
+        className="shrink-0 text-ink-soft transition-transform duration-(--d-2) group-hover:translate-x-0.5 motion-reduce:transition-none"
+      />
+    </Link>
+  );
+}
 
 /**
  * A 4:5 category tile (§3.1): the category's icon image when the admin set one at that ratio,
