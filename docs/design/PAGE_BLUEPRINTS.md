@@ -196,6 +196,12 @@
 
 ## 3b. Home — fallback (production today: HOME is published with zero blocks)
 
+> **Amended by the design-QA pass, 2026-10-07 (DESIGN_LANGUAGE §15, DECISIONS D21):** the hero is
+> two columns (headline + CTAs | the `site.usp_lines` as a numbered list; a 2 × 2 grid on phones),
+> which replaces the "Why ClearWood" strip; "Shop by category" lists the shelf roots (not
+> NEW_ARRIVALS or SERVICE) as compact text cards until every one has an image; New arrivals and
+> Best sellers are one-row rails (4 / 3 / 2.2 visible).
+
 ```
 ┌──── typographic hero, --cw-cream, no image ──────────────────────────────────┐
 │  MADE IN OUR OWN WORKSHOP                    ← first site.usp_lines entry     │

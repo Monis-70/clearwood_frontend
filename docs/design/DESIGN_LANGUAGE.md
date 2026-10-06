@@ -364,6 +364,9 @@ omitted and its content moves into the mobile drawer.
 
 ### 5.4 Mega panel ("Furnitures")
 
+> **Amended by the design-QA pass, 2026-10-07 (§15, D21):** two panes (vertical tabs + the active
+> group's pane) replace the 12-column layout described below.
+
 WAI-ARIA **disclosure navigation** (buttons with `aria-expanded` + plain link lists, never
 `role="menu"`).
 
@@ -451,6 +454,9 @@ Optional but recommended: **group FOOTER_PRIMARY into two parents with children*
 guide, Stores) — which turns the footer into the Globus-style multi-column map with no code change.
 
 ### 5.7 Product card (DECISIONS D1)
+
+> **Amended by the design-QA pass, 2026-10-07 (§15, D21):** card v2 — six subgrid rows, density
+> by card width, at most one badge, one status line, dot-only swatches.
 
 ```
 ┌─────────────────────────┐   ← 1:1 frame, --r-sm, background --cw-bg-media
@@ -955,3 +961,21 @@ headlines. Prompt 04 asserts this by sampling the gradient's alpha at the text b
 * **Prompt 03 (D17):** §1.2 — `cv11` and `ss01` are not present in the `@fontsource-variable/inter`
   files, so they are not applied; `tabular-nums` (`tnum`) is. The ₹ comes from Inter's own glyph,
   inlined; Latin Extended loads on demand; the two latin files are the only preloads.
+* **Design-QA pass, 2026-10-07 (Prompt 03B, DECISIONS D21):**
+  * §1.2 — display gains **L** `clamp(30px … 48px)` and **M** `clamp(22px … 40px)`; a headline uses
+    XL (≤ 40 characters), L (41–80) or M (longer) so it stays within 4 lines on a phone.
+  * §5.1/§5.3 — the announcement is **one line at every width** (the message truncates, the link
+    never does) and **36 px** below 768; the phone header is 97 px (was up to 140).
+  * §5.4 — the mega panel is **two panes**: "All products" and the groups as vertical tabs on the
+    left (rows 32–40 px so every group fits), the active group's children in 2–3 balanced columns
+    on the right; 1280 max wide, 440–520 px tall; replaces the 12-column, 8-children layout.
+  * §5.5 — drawer order: search → the MAIN catalog → Services (lead forms) → a 2 × 2 utility
+    grid → phone/WhatsApp → TOP_BAR links.
+  * §5.7 — card v2: six rows shared through subgrid (image 1:1 at 14 px radius, eyebrow, two
+    reserved name lines, one price line, one status line, one 20 px swatch row); density by the
+    card's own width (< 168 px: no eyebrow or swatches; < 240 px: no compare-at); at most one
+    badge, never one the price or status row repeats; swatches are dots, never text chips.
+  * §6.3/§6.4 — the fallback hero is two columns (headline + CTAs | numbered selling points),
+    replacing the separate "Why" section; New arrivals and Best sellers are one-row rails.
+  * §12 — a category set without images renders compact text cards (name, count, arrow), never
+    empty 4:5 frames.

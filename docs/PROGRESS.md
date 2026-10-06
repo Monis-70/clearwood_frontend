@@ -4,6 +4,28 @@
 
 ---
 
+## 2026-10-07 — Prompt 03B (structure and responsiveness pass)
+
+**Complete.** `npm run verify` green; e2e fake (smoke + 7 visual baselines), real and dev green.
+
+**Done**
+
+* T0 a clean dev console: `npm run e2e:dev` (red before: getServerSnapshot, the image
+  `data-loaded` hydration mismatch, the catch-all's instant validation, a client-rendered 404);
+  unmatched URLs now get a server-rendered branded 404 (`app/global-not-found.tsx`).
+* T1 one-line announcement (header 97 px at 320–480) and a catalog-first drawer.
+* T2 a two-pane mega panel (vertical tabs): 23 links visible, no wrapped labels or collisions.
+* T3 card v2: six subgrid rows (price baselines aligned), density by card width, one badge, one
+  status line, dot-only swatches; a cards variant of the rail.
+* T4 a shorter home fallback: two-column hero with the selling points, category text cards,
+  one-row rails (3,739 px at 390, 3,359 px at 1440).
+* T5 the 12-width table (no overflow), T6 visual baselines, T7 before/after review.
+* Decisions: D21. Spec amendments: DESIGN_LANGUAGE §15, PAGE_BLUEPRINTS §3b.
+
+**Next step**: Prompt 05 (catalog), building on card v2 and the visual baselines.
+
+---
+
 ## 2026-09-29 — Prompt 03 (foundation + brand shell): Part B complete
 
 **Part B complete.** Checkpoint B met: `npm run verify` green (186 unit tests), fake e2e and real

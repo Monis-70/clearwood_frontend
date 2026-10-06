@@ -579,3 +579,44 @@ returned URL is not a `sources[].url` exactly as sent, or if the source builds a
 * **B16 was driven through the local admin API**, not the admin UI (same endpoints the UI calls;
   scripted for exact before/after evidence). The footer and top-bar data fix (DESIGN_LANGUAGE
   §5.6.1 / D4) was applied the same way and kept.
+
+## D21 — Design-QA pass: structure and responsiveness (Prompt 03B, 2026-10-07)
+
+**Context.** The owner found the catalog menu and the listings cluttered and not responsive; the
+lead measured it (03B §1, P1–P10). Specs that proved wrong are amended (DESIGN_LANGUAGE §15).
+
+**Decisions.**
+
+* **Dev console guard.** `npm run e2e:dev` runs `next dev` (:3301, `.next-dev-e2e`) against the
+  local stack at 1440 and 390 and fails on any console error or warning; it is a required
+  end-of-session check (RULES §11). Next dev replays server `console.warn` in the browser, so the
+  media resolver no longer warns for a plainly empty slot (normal per D10); an ID without media
+  (a contract gap) still warns.
+* **Image fade kept.** `suppressHydrationWarning` on fading `<img>` elements only: the pre-paint
+  script adds `data-loaded` before hydration on purpose. Server snapshots are module constants.
+* **Branded 404, server-rendered.** Under Cache Components a catch-all page calling `notFound()`
+  was served as a client-rendered error shell (`__next_error__`), which also re-created the
+  pre-paint script on the client (a dev error). A root `not-found.tsx` would be embedded in every
+  page's RSC payload (+20 KB gzip measured). Unmatched URLs therefore use
+  `app/global-not-found.tsx` (`experimental.globalNotFound`) with the shared `DeviceShell` in its
+  desktop variant; `[device]/not-found.tsx` stays for `notFound()` inside device pages.
+* **Mega panel.** Vertical tabs, every pane server-rendered and `hidden` when inactive. Rows flex
+  from 40 px down to 32 px so the 14 groups fit the 520 px pane without scrolling (03B asked for
+  40 px rows; 14 × 40 px does not fit 520 px). Product counts come from the tree (one cached read,
+  desktop only); `productCountCache` counts a category's own listing, so most groups show none.
+* **Card v2.** At most one badge: the first the API lists, skipping `SALE` when a compare-at
+  shows the saving and `MADE_TO_ORDER` when the status line says it. Status priority: out of
+  stock > only a few left > made to order > pre-order. The status line stays at every density:
+  availability decides a tap even on a 124 px card.
+* **Home fallback.** "Shop by category" lists the shelf roots: not `NEW_ARRIVALS` (its own rail
+  sits below) and not `SERVICE` (an enquiry, not a shelf). Headline size by length (display XL,
+  L, M). The announcement is 36 px on phones so the header is ≤ 100 px.
+
+**Evidence.** `.artifacts/03b/before.json` and `after.json`; home 5,915 → 3,739 px at 390 and
+4,768 → 3,359 px at 1440; mega 96 → 23 links visible, 7 → 0 wrapped labels, 1–10 → 0
+intersecting text boxes; card price baselines spread 0 px at 1440, 820 and 390 (was up to
+25.6 px); header 140 → 97 px at 320.
+
+**Consequence.** Prompt 05 builds on card v2 (`ProductGrid`, `ProductRail`, `CARD_ROWS`) and on
+the visual baselines in `e2e/visual.spec.ts-snapshots`; Prompt 05's own 404s for unknown slugs
+need the same care (check in the proxy or keep the global page).
