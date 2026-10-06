@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { crc32, deflateSync } from 'node:zlib';
 
-import { announcement, home, menus, settings, tree, version } from './fixtures';
+import { announcement, cards, home, menus, settings, tree, version } from './fixtures';
 
 /**
  * A small, contract-faithful stand-in for the ClearWood API: the same envelopes
@@ -24,9 +25,35 @@ const routes: Record<string, Route> = {
   [`${API}/content/home`]: () => ok(home),
   [`${API}/content/stores`]: () => ok([]),
   [`${API}/content/banners`]: () => ok([]),
-  [`${API}/catalog/new-arrivals`]: () => ok([]),
-  [`${API}/catalog/best-sellers`]: () => ok([]),
+  [`${API}/catalog/new-arrivals`]: () => ok(cards),
+  [`${API}/catalog/best-sellers`]: () => ok([...cards].reverse()),
 };
+
+/** A flat 16 × 16 PNG whose warm tone depends on the path, so fixture images differ but never change. */
+function png(path: string): Buffer {
+  const shade = [...path].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 40;
+  const [r, g, b] = [196 + shade, 178 + shade, 150 + shade];
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const check = Buffer.alloc(4);
+    check.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, check]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(16, 0);
+  header.writeUInt32BE(16, 4);
+  header[8] = 8;
+  header[9] = 2;
+  const row = Buffer.from([0, ...Array.from({ length: 16 }, () => [r, g, b]).flat()]);
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(Buffer.concat(Array.from({ length: 16 }, () => row)))),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
 
 function navigation(pathname: string) {
   const key = pathname.slice(`${API}/navigation/`.length);
@@ -49,6 +76,10 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
   const url = new URL(request.url ?? '/', `http://127.0.0.1:${PORT}`);
   calls.push(`${request.method} ${url.pathname}`);
   if (url.pathname === '/__calls') return send(response, 200, { calls });
+  if (request.method === 'GET' && url.pathname.startsWith('/media/')) {
+    response.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' });
+    return response.end(png(url.pathname));
+  }
   if (request.method !== 'GET') {
     return send(response, 405, {
       success: false,

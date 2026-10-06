@@ -3,6 +3,8 @@ import type {
   NavigationMenuDto,
   NavigationNode,
 } from '../../src/contracts/shared/types/catalog';
+import type { ProductCardDto, ProductImageDto } from '../../src/contracts/shared/types/storefront';
+import { productCard } from '../../src/tests/fixtures/product';
 
 /**
  * Contract-faithful fixtures for the fake API (typed from the vendored DTOs). The content is
@@ -30,6 +32,94 @@ export const version = {
   env: 'test',
   drivers: { db: 'fake', cache: 'fake', storage: 'fake', mail: 'fake', payment: 'fake' },
 };
+
+const MEDIA = 'http://127.0.0.1:7998/media';
+const squareImage = (n: number): ProductImageDto => ({
+  mediaId: `media-${n}`,
+  url: `${MEDIA}/card-${n}-original.png`,
+  alt: `Fixture piece ${n}`,
+  width: 1200,
+  height: 1200,
+  blurhash: null,
+  lqip: null,
+  dominantColorHex: '#EBE3D9',
+  focalPoint: null,
+  sources: (
+    [
+      ['SMALL', 320],
+      ['MEDIUM', 640],
+      ['SQUARE', 800],
+    ] as const
+  ).map(([label, size]) => ({
+    label,
+    format: 'JPEG',
+    width: size,
+    height: size,
+    url: `${MEDIA}/card-${n}-${label.toLowerCase()}.png`,
+  })),
+});
+
+const dot = (id: string, label: string, colorHex: string | null) => ({
+  attributeValueId: id,
+  label,
+  colorHex,
+  swatchMediaId: null,
+  swatchImage: null,
+  isInStock: true,
+});
+
+/**
+ * Eight fixture cards for the rails (03B): every other one has an image, so each density is seen
+ * with and without one, plus a redundant SALE badge, each status and more swatches than fit.
+ */
+export const cards: ProductCardDto[] = [
+  ['Fixture lounge chair', 'Fixture seating', 1_899_900, 2_199_900, 'IN_STOCK', false],
+  [
+    'Fixture dining table with a longer two-line name',
+    'Fixture dining',
+    4_250_000,
+    null,
+    'LOW_STOCK',
+    false,
+  ],
+  ['Fixture bookshelf', 'Fixture storage and display units', 1_299_000, null, 'IN_STOCK', true],
+  ['Fixture bed', 'Fixture bedroom', 5_600_000, 6_100_000, 'OUT_OF_STOCK', false],
+  ['Fixture side table', 'Fixture tables', 699_900, null, 'PREORDER', false],
+  ['Fixture sofa', 'Fixture sofas', 7_450_000, 8_900_000, 'IN_STOCK', true],
+  ['Fixture stool', 'Fixture seating', 349_900, null, 'IN_STOCK', false],
+  ['Fixture wardrobe', 'Fixture storage', 9_990_000, null, 'IN_STOCK', false],
+].map(([name, categoryName, price, compareAt, stockStatus, madeToOrder], index) => ({
+  ...productCard({
+    id: `card-${index + 1}`,
+    slug: `fixture-card-${index + 1}`,
+    name: String(name),
+    primaryCategoryName: String(categoryName),
+    image: index % 2 === 0 ? squareImage(index + 1) : null,
+    pricePaise: Number(price),
+    compareAtPricePaise: compareAt === null ? null : Number(compareAt),
+    savingsPercentBp: compareAt === null ? 0 : 1300,
+    stockStatus: String(stockStatus),
+    isMadeToOrder: Boolean(madeToOrder),
+    leadTimeDays: madeToOrder ? 21 : null,
+    badges:
+      compareAt === null
+        ? [{ code: 'NEW_ARRIVAL', label: 'New', color: null }]
+        : [
+            { code: 'SALE', label: 'Sale', color: null },
+            { code: 'BEST_SELLER', label: 'Bestseller', color: null },
+          ],
+    swatches:
+      index === 0
+        ? [
+            dot('v-1', 'Walnut', '#5B3A29'),
+            dot('v-2', 'Oak', '#C8A27A'),
+            dot('v-3', 'Fixture finish', null),
+            dot('v-4', 'Ebony', '#2B2522'),
+            dot('v-5', 'Ash', '#D9CBB8'),
+          ]
+        : [],
+  }),
+}));
 
 const category = (
   id: string,
@@ -81,11 +171,45 @@ const navItem = (
   ...overrides,
 });
 
+const group = (id: string, label: string, column: number, count: number): NavigationNode =>
+  navItem({
+    id,
+    label,
+    type: 'CATEGORY',
+    categorySlug: id,
+    url: `/c/${id}`,
+    menuColumn: column,
+    position: column,
+    children: Array.from({ length: count }, (_, index) =>
+      navItem({
+        id: `${id}-${index + 1}`,
+        label: `${label} type ${index + 1}`,
+        type: 'CATEGORY',
+        categorySlug: `${id}-${index + 1}`,
+        url: `/c/${id}-${index + 1}`,
+        position: index,
+      }),
+    ),
+  });
+
 export const menus: Record<string, NavigationMenuDto> = {
   MAIN: {
     key: 'MAIN',
     name: 'Main',
     items: [
+      // A mega item (03B T2): a pinned link, then groups with children.
+      navItem({
+        id: 'nav-0',
+        label: 'Fixture Furniture',
+        type: 'URL',
+        position: -1,
+        children: [
+          navItem({ id: 'nav-0-all', label: 'All fixtures', type: 'URL', url: '/fixture-all' }),
+          group('fixture-seating-group', 'Fixture Seating', 1, 6),
+          group('fixture-tables-group', 'Fixture Tables', 2, 4),
+          group('fixture-storage-group', 'Fixture Storage and Display', 3, 11),
+        ],
+      }),
       navItem({
         id: 'nav-1',
         label: 'Fixture Seating',
