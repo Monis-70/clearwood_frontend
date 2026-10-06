@@ -12,6 +12,7 @@ export function Price({
   showSavings = false,
   size = 'body',
   className,
+  compareClassName,
 }: {
   pricePaise: number;
   compareAtPricePaise?: number | null;
@@ -19,6 +20,8 @@ export function Price({
   showSavings?: boolean;
   size?: 'body' | 'lg';
   className?: string;
+  /** e.g. a container query that drops the compare-at first on narrow cards. */
+  compareClassName?: string;
 }) {
   const compareAt =
     compareAtPricePaise !== null && compareAtPricePaise > pricePaise ? compareAtPricePaise : null;
@@ -32,7 +35,7 @@ export function Price({
         {formatINR(pricePaise)}
       </span>
       {compareAt !== null ? (
-        <s className="text-small text-ink-soft">
+        <s className={cn('text-small text-ink-soft', compareClassName)}>
           <span className="sr-only">Was </span>
           {formatINR(compareAt)}
         </s>

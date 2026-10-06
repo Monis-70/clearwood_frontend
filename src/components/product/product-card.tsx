@@ -1,8 +1,9 @@
 import Link from 'next/link';
 
-import type { ProductCardDto, ProductSwatchDto } from '@shared/types/storefront';
+import type { ProductBadgeDto, ProductCardDto, ProductSwatchDto } from '@shared/types/storefront';
 
 import { ProductGridLayout } from '@/components/layout/grid';
+import { Rail } from '@/components/layout/rail';
 import { ResponsiveImage } from '@/components/media/responsive-image';
 import { Badge } from '@/components/ui/badge';
 import { Price } from '@/components/ui/price';
@@ -16,8 +17,9 @@ import { productPath } from '@/lib/urls';
 const TRANSPARENT_PIXEL =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const FINE_POINTER = '(hover: hover) and (pointer: fine)';
-const MAX_BADGES = 2;
 const MAX_SWATCHES = 4;
+/** The six rows every card occupies in its grid or rail row (CSS subgrid aligns them). */
+export const CARD_ROWS = 'row-span-6 grid grid-rows-subgrid gap-y-0';
 
 /**
  * §5.7 hover image with zero JavaScript: every `<source>` carries the fine-pointer media query and
@@ -50,24 +52,39 @@ function HoverImage({ image }: { image: ResolvedImage }) {
   );
 }
 
-function availability(card: ProductCardDto): string | null {
-  if (card.isMadeToOrder || card.stockStatus === 'MADE_TO_ORDER') {
-    return card.leadTimeDays
-      ? `Made to order · ships in ~${plural(card.leadTimeDays, { one: 'day', other: 'days' })}`
-      : 'Made to order';
-  }
-  switch (card.stockStatus) {
-    case 'LOW_STOCK':
-      return 'Only a few left';
-    case 'OUT_OF_STOCK':
-      return 'Out of stock';
-    case 'PREORDER':
-      return 'Available to pre-order';
-    default:
-      return null;
-  }
+export interface Status {
+  kind: 'out-of-stock' | 'low-stock' | 'made-to-order' | 'pre-order';
+  text: string;
 }
 
+/** One status line, one message, by priority (03B T3). */
+export function statusOf(card: ProductCardDto): Status | null {
+  if (card.stockStatus === 'OUT_OF_STOCK') return { kind: 'out-of-stock', text: 'Out of stock' };
+  if (card.stockStatus === 'LOW_STOCK') return { kind: 'low-stock', text: 'Only a few left' };
+  if (card.isMadeToOrder || card.stockStatus === 'MADE_TO_ORDER') {
+    const text = card.leadTimeDays
+      ? `Made to order · ships in ~${plural(card.leadTimeDays, { one: 'day', other: 'days' })}`
+      : 'Made to order';
+    return { kind: 'made-to-order', text };
+  }
+  if (card.stockStatus === 'PREORDER') return { kind: 'pre-order', text: 'Available to pre-order' };
+  return null;
+}
+
+/** At most one badge: the first the API lists that does not repeat the price or status row. */
+export function cardBadge(card: ProductCardDto, status: Status | null): ProductBadgeDto | null {
+  const discounted =
+    card.compareAtPricePaise !== null && card.compareAtPricePaise > card.pricePaise;
+  return (
+    card.badges.find(
+      (badge) =>
+        !(badge.code === 'SALE' && discounted) &&
+        !(badge.code === 'MADE_TO_ORDER' && status?.kind === 'made-to-order'),
+    ) ?? null
+  );
+}
+
+/** A dot: the swatch image, else its colour, else a neutral dot named by its label. Never text. */
 function Swatch({ swatch }: { swatch: ProductSwatchDto }) {
   const label = `${swatch.label}${swatch.isInStock ? '' : ' (out of stock)'}`;
   const image = swatch.swatchImage
@@ -77,30 +94,31 @@ function Swatch({ swatch }: { swatch: ProductSwatchDto }) {
   const faded = swatch.isInStock ? '' : 'opacity-40';
   if (image) {
     return (
-      <li title={label} className={`size-5 overflow-hidden rounded-pill ring-1 ring-line ${faded}`}>
+      <li
+        title={label}
+        className={`size-5 shrink-0 overflow-hidden rounded-pill ring-1 ring-line ${faded}`}
+      >
         <ResponsiveImage image={image} slot="swatch" alt={label} className="size-5" />
       </li>
     );
   }
-  if (hex) {
-    return (
-      <li
-        title={label}
-        className={`size-5 rounded-pill ring-1 ring-line ${faded}`}
-        style={{ backgroundColor: hex }}
-      >
-        <span className="sr-only">{label}</span>
-      </li>
-    );
-  }
-  return <li className={`rounded-pill bg-cream px-2 text-micro text-ink ${faded}`}>{label}</li>;
+  return (
+    <li
+      title={label}
+      className={`size-5 shrink-0 rounded-pill ring-1 ring-line ${hex ? '' : 'bg-sand'} ${faded}`}
+      style={hex ? { backgroundColor: hex } : undefined}
+    >
+      <span className="sr-only">{label}</span>
+    </li>
+  );
 }
 
 /**
- * B10 / §5.7 / D1: a 1:1 oat panel (SQUARE through the resolver), at most two API badges, the
- * category eyebrow, a two-line name, the price with compare-at and allowed savings, the
- * made-to-order line, and up to four swatches. One link, named by the product name. No ratings
- * (the count is 0) and no wishlist heart until Prompt 09.
+ * Card v2 (03B T3, §5.7, D1): six rows in a fixed order — image (1:1, 14 px radius), eyebrow,
+ * name (two lines reserved), price (one line), status (one line), swatches (one 20 px row) —
+ * shared across a grid or rail row through subgrid. Density follows the card's own width:
+ * under 168 px no eyebrow or swatches, under 240 px no compare-at. One link, named by the
+ * product name. No ratings (the count is 0) and no wishlist heart until Prompt 09.
  */
 export function ProductCard({
   card,
@@ -120,19 +138,20 @@ export function ProductCard({
   const hover = image
     ? resolveImage(card.hoverImage, { frame: 1, slot: 'product-card-hover' })
     : null;
-  const note = availability(card);
+  const status = statusOf(card);
+  const badge = cardBadge(card, status);
   const swatches = card.swatches.slice(0, MAX_SWATCHES);
   const more = card.swatches.length - swatches.length;
 
   return (
-    <article className="group/card @container relative flex h-full flex-col">
+    <article data-product-card className={`group/card relative ${CARD_ROWS}`}>
       <Link
         href={productPath(card.slug)}
         prefetch={false}
         aria-labelledby={nameId}
-        className="group flex flex-1 flex-col rounded-sm outline-offset-4"
+        className="group row-span-5 grid grid-rows-subgrid gap-y-0 rounded-md outline-offset-4"
       >
-        <div className="relative aspect-square overflow-hidden rounded-sm bg-bg-media transition-colors duration-(--d-2) group-hover:bg-cream">
+        <div className="relative aspect-square overflow-hidden rounded-md bg-bg-media transition-colors duration-(--d-2) group-hover:bg-cream">
           {image ? (
             <>
               <ResponsiveImage
@@ -155,41 +174,52 @@ export function ProductCard({
               {monogram ?? ''}
             </span>
           )}
-          {card.badges.length > 0 ? (
-            <ul className="absolute top-3 left-3 flex flex-wrap gap-1.5">
-              {card.badges.slice(0, MAX_BADGES).map((badge) => (
-                <li key={badge.code}>
-                  <Badge label={badge.label} color={badge.color} />
-                </li>
-              ))}
-            </ul>
+          {badge ? (
+            <span data-badge className="absolute top-3 left-3">
+              <Badge label={badge.label} color={badge.color} />
+            </span>
           ) : null}
         </div>
-        <div className="flex flex-col gap-1 pt-3">
-          {card.primaryCategoryName ? <p className="eyebrow">{card.primaryCategoryName}</p> : null}
+        <div className="@container min-w-0 pt-3">
+          {card.primaryCategoryName ? (
+            <p className="truncate eyebrow @max-[10.5rem]:hidden">{card.primaryCategoryName}</p>
+          ) : null}
+        </div>
+        <div className="min-w-0 pt-1">
           <h3
             id={nameId}
-            className="line-clamp-2 text-body font-medium text-ink decoration-transparent underline-offset-4 transition-[text-decoration-color] duration-(--d-2) group-hover:underline group-hover:decoration-current"
+            className="line-clamp-2 min-h-[2lh] text-body font-medium text-ink decoration-transparent underline-offset-4 transition-[text-decoration-color] duration-(--d-2) group-hover:underline group-hover:decoration-current"
           >
             {card.name}
           </h3>
+        </div>
+        <div data-card-price className="@container min-w-0 pt-1">
           <Price
             pricePaise={card.pricePaise}
             compareAtPricePaise={card.compareAtPricePaise}
             savingsPercentBp={card.savingsPercentBp}
             showSavings={showSavings}
+            className="flex-nowrap overflow-hidden whitespace-nowrap"
+            compareClassName="@max-[15rem]:hidden"
           />
-          {note ? <p className="line-clamp-1 text-small text-ink-soft">{note}</p> : null}
+        </div>
+        <div className="min-w-0">
+          {status ? <p className="truncate text-small text-ink-soft">{status.text}</p> : null}
         </div>
       </Link>
-      {swatches.length > 0 ? (
-        <ul aria-label="Colours" className="mt-2 flex flex-wrap items-center gap-2">
-          {swatches.map((swatch) => (
-            <Swatch key={swatch.attributeValueId} swatch={swatch} />
-          ))}
-          {more > 0 ? <li className="text-small text-ink-soft">+{more}</li> : null}
-        </ul>
-      ) : null}
+      <div className="@container min-w-0 pt-2">
+        {swatches.length > 0 ? (
+          <ul
+            aria-label="Colours"
+            className="flex h-5 items-center gap-2 overflow-hidden @max-[10.5rem]:hidden"
+          >
+            {swatches.map((swatch) => (
+              <Swatch key={swatch.attributeValueId} swatch={swatch} />
+            ))}
+            {more > 0 ? <li className="text-small text-ink-soft tabular">+{more}</li> : null}
+          </ul>
+        ) : null}
+      </div>
     </article>
   );
 }
@@ -209,7 +239,7 @@ export function ProductGrid({
   return (
     <ProductGridLayout>
       {cards.map((card, index) => (
-        <li key={card.id}>
+        <li key={card.id} className={CARD_ROWS}>
           <ProductCard
             card={card}
             showSavings={showSavings}
@@ -219,5 +249,28 @@ export function ProductGrid({
         </li>
       ))}
     </ProductGridLayout>
+  );
+}
+
+/** One row of cards that scrolls (03B T4): 4 visible on desktop, 3 on tablets, 2.2 on phones. */
+export function ProductRail({
+  label,
+  cards,
+  showSavings,
+  monogram,
+}: {
+  label: string;
+  cards: ProductCardDto[];
+  showSavings: boolean;
+  monogram?: string | null;
+}) {
+  return (
+    <Rail label={label} variant="cards">
+      {cards.map((card) => (
+        <li key={card.id} className={`snap-start ${CARD_ROWS}`}>
+          <ProductCard card={card} showSavings={showSavings} monogram={monogram} />
+        </li>
+      ))}
+    </Rail>
   );
 }

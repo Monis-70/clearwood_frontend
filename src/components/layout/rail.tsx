@@ -5,11 +5,27 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Icon } from '@/components/ui/icon';
 
+/** `tiles`: a flex row (children set their widths). `cards`: one grid row of product cards whose
+ *  six rows align through subgrid, 2.2 visible on phones (a peek), 3 on tablets, 4 from 1024. */
+const LIST = {
+  tiles: 'flex gap-(--cw-grid-gap)',
+  cards:
+    'grid grid-flow-col grid-rows-[repeat(6,auto)] auto-cols-[calc((100%_-_(var(--rail-n)_-_1)_*_var(--cw-grid-gap))_/_var(--rail-n))] gap-x-(--cw-grid-gap) [--rail-n:2.2] md:[--rail-n:3] lg:[--rail-n:4]',
+} as const;
+
 /**
  * §6.2 rail: a scroll-snap list (server-rendered children) with prev/next buttons on fine
  * pointers only. Keyboard users tab through the links; the buttons leave the tab order when inert.
  */
-export function Rail({ label, children }: { label: string; children: ReactNode }) {
+export function Rail({
+  label,
+  variant = 'tiles',
+  children,
+}: {
+  label: string;
+  variant?: keyof typeof LIST;
+  children: ReactNode;
+}) {
   const list = useRef<HTMLUListElement>(null);
   const [edges, setEdges] = useState({ start: true, end: false });
 
@@ -44,7 +60,7 @@ export function Rail({ label, children }: { label: string; children: ReactNode }
       <ul
         ref={list}
         aria-label={label}
-        className="relative flex snap-x snap-mandatory scroll-px-(--cw-gutter) [scrollbar-width:none] gap-(--cw-grid-gap) overflow-x-auto overscroll-x-contain motion-safe:scroll-smooth [&::-webkit-scrollbar]:hidden"
+        className={`relative ${LIST[variant]} snap-x snap-mandatory scroll-px-(--cw-gutter) [scrollbar-width:none] overflow-x-auto overscroll-x-contain motion-safe:scroll-smooth [&::-webkit-scrollbar]:hidden`}
       >
         {children}
       </ul>
