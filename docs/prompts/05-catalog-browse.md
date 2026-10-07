@@ -6,9 +6,14 @@
 > a **new** chat session in `C:\Users\mansuri.268\Desktop\frontend_clearwood` and paste the
 > launcher from [00-INDEX.md](00-INDEX.md).
 >
-> **Prerequisites**: Prompt 03B complete (card v2 structure, the two-pane mega panel, a clean dev
-> console, visual regression baselines); `npm run verify` and `npm run e2e:dev` green; the local
-> stack up (RULES §9).
+> **Prerequisites (verified by the lead on 2026-10-07)**: Prompt 03B is complete at HEAD `1fa70b2`:
+> `npm run verify` green (193 tests, 7/7 gates, `/` 142.8 KB JS gzip) and `npm run e2e:dev` 2/2.
+> The local stack must be up (RULES §9), **including the admin UI** (`.\local-stack\stack.ps1 admin`
+> → `http://localhost:3000`), because the proofs in B9 use it. Restart any `next dev` still running
+> on :3001 from before 03B, since it serves outdated security headers.
+>
+> **No photos exist yet.** Every image slot without data stays in its designed empty state (D10):
+> never a placeholder photo, never an empty frame.
 >
 > **Two parts, one hard checkpoint.** Part A (routing, URL state, data) must be complete, green and
 > committed before Part B (the UI) starts. If the session runs short, stop at a green commit, write
@@ -52,9 +57,9 @@ This is the specification. Everything below it exists to make these rows true.
 3. **Cards stay Server Components.** One small delegated island per grid handles both the touch
    image track and desktop hover-intent prefetch. No per-card islands, and no prefetch on
    viewport entry: a 24-card grid must not trigger 24 page renders.
-4. **Budgets.** Initial JS on listing routes may add **at most 8 KB gzip** over `/` (141.8 KB
-   today, against the 150 KB cap). HTML for a 24-card page stays **≤ 60 KB gzip**. The mobile
-   filter sheet and anything heavy load on demand. No new runtime dependency without a
+4. **Budgets.** Initial JS on listing routes may add **at most 7 KB gzip** over `/` (142.8 KB
+   today), so it stays under the 150 KB cap. HTML for a 24-card page stays **≤ 60 KB gzip**. The
+   mobile filter sheet and anything heavy load on demand. No new runtime dependency without a
    `DECISIONS.md` entry that justifies its bytes.
 5. **Exactly one priority image per page**: the category banner if there is one, otherwise the
    first card.
@@ -99,17 +104,28 @@ description" instead of "RICH text") with a changelog line each ("owner and lead
 3. `docs/design/DESIGN_LANGUAGE.md` §3 (imagery), §4 (motion), §5.7 (card), §5.8 (toolbar and
    filters), §6.2 (rails), §6.3 (scrim), §7 (responsive), §8 (states), §9 (SEO rules);
    `docs/design/PAGE_BLUEPRINTS.md` §4 and §11; `docs/design/ADMIN_CONTROL_MAP.md` (catalog rows);
-   `docs/DECISIONS.md` D1, D2, D5, D10, D11–D20.
-4. **The Prompt 03 code you extend**:
-   * `src/app/[device]/[...rest]/page.tsx` (404 for everything today);
+   `docs/DECISIONS.md` D1, D2, D5, D10, D11–D21.
+4. **The code you extend, as Prompt 03B left it**:
+   * **There is no catch-all route today.** 03B removed `src/app/[device]/[...rest]` and
+     `[device]/not-found.tsx`: the catch-all raised a dev "could not validate `instant`" error,
+     and the 404 rendered only in the browser. Unmatched URLs now reach
+     `src/app/global-not-found.tsx` (`experimental.globalNotFound`), which renders the branded
+     404 on the server through `src/components/shell/{device-shell,not-found-content}.tsx` (D21).
+     **You recreate the catch-all for the resolver** (§5). Read the local Next docs first:
+     `node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/02-route-segment-config/instant.md`
+     and `.../04-functions/not-found.md`. Then prove that **every** `notFound()` the resolver
+     raises renders the branded 404 on the server, with status 404, with JavaScript disabled,
+     and with `npm run e2e:dev` still clean.
    * `src/lib/data/catalog.ts`, `src/lib/api/{server,endpoints,query}.ts`;
-   * `src/components/product/product-card.tsx`, `src/components/catalog/category-tile.tsx`,
-     `src/components/layout/{grid,rail,section}.tsx`;
+   * card v2 from 03B: `src/components/product/product-card.tsx` (`CARD_ROWS`, the three
+     densities), `src/components/layout/{grid,rail,section}.tsx` (including the `ProductRail`
+     cards variant), `src/components/catalog/category-tile.tsx` (the `CategoryCard` text card);
    * `src/lib/media/{resolve,sizes}.ts`, `src/components/media/responsive-image.tsx`;
    * `src/components/shell/header-behaviour.tsx` (it already publishes `--cw-header-collapse`);
    * `src/lib/{urls,seo}.ts`, `src/components/seo/structured-data.tsx`;
    * `proxy.ts` (it already redirects `/c/*`);
-   * `src/components/enquiry/*` (reused by SERVICE categories).
+   * `src/components/enquiry/*` (reused by SERVICE categories);
+   * the visual baselines in `e2e/visual.spec.ts-snapshots` must stay green.
 
 ## 4. Decided facts (verified by the lead; don't rediscover them)
 
@@ -123,6 +139,7 @@ description" instead of "RICH text") with a changelog line each ("owner and lead
 | 6 | `GET /catalog/resolve?path=` returns `{type, path, entity, redirectTo, statusCode}`, resolves by the **last** segment, and never returns PAGE | backend resolver |
 | 7 | Category and collection banners are `null` in the seed. Without one, the header is a typographic cream band (D10) | seed |
 | 8 | Two admin proofs were left over from Prompt 03: **moving a product to another category** and **collection membership**. They belong here | 03 REPORT §M |
+| 9 | **Category counts**: the tree's `productCountCache` counts only products listed **directly** under a category, so parent categories often show 0 or too few. Show a count only when it is greater than 0, and prefer the landing's own `productCount` for the current category. Backend change BC-12 (Prompt 02B) adds counts that include descendants | 03B handoff; `backend/src/repositories/product.repository.ts` (`countByCategory`) |
 
 ## 5. Routes (all under `src/app/[device]/`; static routes beat the catch-all)
 
@@ -325,7 +342,15 @@ Sibling categories appear as text links at the foot of the page (internal linkin
 
 ### B9. Admin → Backend → Storefront proof (real local stack, no mocked JSON)
 
-Use the admin UI where a field exists and the admin API otherwise, and say which.
+**Work like the owner: use the admin UI** at `http://localhost:3000`, driven by Playwright with
+real clicks and typing, for every change that has a field there. Use the local admin API only
+where the UI has no field (the category banner), and say which you used for each row.
+
+* **Login without printing credentials**: in PowerShell, capture them in the same command and
+  never echo them, for example
+  `$o = & { & .\local-stack\stack.ps1 print-login } *>&1 | Out-String`, then parse `$o` into
+  environment variables for the Playwright run and remove `$o`. Clear the variables at the end.
+* After each change, show the storefront page before and after.
 
 | Change | What the storefront must show |
 | --- | --- |
@@ -410,7 +435,7 @@ Everything in §6 is proven.
 | Admin → storefront | the B9 table, restored afterwards |
 | Budgets | JS ≤ `/` + 8 KB per route, HTML ≤ 60 KB gzip, LCP targets, CLS 0 |
 | Accessibility | axe clean on a landing, a filtered landing, the open sheet, a collection and a SERVICE page; the keyboard walkthrough |
-| Hygiene | `npm run verify` and gates G-A…G-G green; both e2e suites and the visual regression green |
+| Hygiene | `npm run verify` and gates G-A…G-G green; the fake e2e, the real e2e, `npm run e2e:dev` and the visual regression green |
 
 ## 7. Final message: the REPORT
 
@@ -426,7 +451,7 @@ E. Facet mapping as implemented (fact 1) and anything the real data contradicted
 F. Admin → Backend → Storefront proof: each B9 row → UI or API → result → time to appear → restored (Y/N)
 G. Performance: JS per route (gzip, vs / + 8 KB), island and chunk sizes, HTML gzip, LCP / CLS, filter latency median, RSC bytes per "Show more"
 H. Accessibility: axe per page; keyboard walkthrough; announcements
-I. Tests and gates: command → counts (unit, component, e2e fake, e2e real, JS-disabled, visual regression, verify, G-A…G-G)
+I. Tests and gates: command → counts (unit, component, e2e fake, e2e real, e2e:dev, JS-disabled, visual regression, verify, G-A…G-G)
 J. Design QA checklist: each check → yes / fixed (what)
 K. Decisions recorded (DECISIONS ids) and DESIGN_LANGUAGE / PAGE_BLUEPRINTS amendments
 L. Known gaps and what Prompt 06 (product page) needs

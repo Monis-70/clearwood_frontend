@@ -168,6 +168,24 @@ next prompt after 03 is **05 (catalog)**; 02B must run before it.
   backend accepts all of them (BC-3). Adding those admin fields is a small admin-repo task to
   commission when photos are ready; until then those images can only be set through the API.
 
+## 1h. Prompt 03B: done and verified by the lead (2026-10-07)
+
+* HEAD `1fa70b2`, 8 commits, clean tree. The lead re-ran `npm run verify` (exit 0 in 29 s; 193/193
+  tests in 25 files; 7/7 gates; `/` 142.8 KB JS gzip, 43.7 KB HTML gzip desktop, 33.9 KB mobile)
+  and `npm run e2e:dev` (2/2 in 39 s).
+* Results: mega panel 23 links visible (was 96), 0 wrapped or overlapping labels; card price lines
+  aligned to 0 px; phone home 3,739 px (was 5,915); phone header 97 px (was 140); the new dev
+  guard found and fixed 2 more defects (the catch-all's `instant` validation error and a
+  client-only 404, now `global-not-found`).
+* Accepted deviations: mega rows 32–40 px to fit 14 groups; the status line stays on the
+  smallest cards; "Shop by category" excludes NEW_ARRIVALS and SERVICE kinds (verified as a
+  kind-based rule in `src/app/[device]/(home)/page.tsx:76`); `experimental.globalNotFound`.
+* Consequences for 05 (edited): the catch-all must be recreated without reintroducing the dev
+  errors, and `notFound()` from the resolver must render the branded server 404; the JS headroom
+  is now 7 KB; category counts are direct-only, so 02B gains **BC-12** (counts including
+  sub-categories); B9 proofs drive the **admin UI** like the owner.
+* Owner decision: no photos yet; every image slot stays in its designed empty state.
+
 ## 2. Facts verified while planning (2026-09-28 and 29)
 
 | # | Fact | Evidence | Consequence |

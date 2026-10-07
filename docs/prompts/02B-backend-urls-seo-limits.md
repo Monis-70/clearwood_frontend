@@ -1,4 +1,4 @@
-# PROMPT 02B — Backend: One URL Scheme, Clean Sitemap, Safe Caching, SSR-Ready Rate Limits, Sharp Category Tiles (BC-4 to BC-7, BC-11)
+# PROMPT 02B — Backend: One URL Scheme, Clean Sitemap, Safe Caching, SSR-Ready Rate Limits, Sharp Category Tiles, True Category Counts (BC-4 to BC-7, BC-11, BC-12)
 
 > **Status: READY.** Run it in a backend window whenever convenient, and **before Prompt 09**
 > (BC-7 protects signed-in responses) and before launch (BC-5, BC-6). It doesn't block 04 or 05:
@@ -77,6 +77,20 @@ COMPATIBILITY / TESTS**) before coding.
   (2 of 2) with icons set; confirm it still is, and that no ceiling moved.
 * **Tests**: a tree node and a landing child with an image expose the new labels; navigation icons
   are unchanged; the statement counts are unchanged.
+
+### BC-12 — Category counts that include sub-categories
+
+* **Problem** (found by storefront Prompt 03B): `productCountCache` counts only products listed
+  **directly** under a category (`backend/src/repositories/product.repository.ts`,
+  `countByCategory`). Parent categories therefore show 0 or too few in the storefront's menu and
+  category cards, although their listing (which includes descendants) has many products.
+* **Change**: expose a `listingCount` on `CategoryNode` (tree) and on landing `children[]`: the
+  number of **distinct** live products the listing would return for that category (itself plus
+  its live descendants, honouring the same visibility rules). Compute it in the same refresh as
+  `productCountCache`, never per request. Keep `productCountCache` unchanged.
+* **Tests**: a product in two sibling categories counts once for the parent; draft, hidden and
+  scheduled products are excluded; a child under an inactive parent is excluded; the count
+  equals the listing's `totalCount` for the same category; statement counts unchanged.
 
 ### BC-5 — Rate limits that work behind a server-rendered storefront and carrier NAT (security-sensitive; implement exactly)
 
