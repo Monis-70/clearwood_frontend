@@ -106,16 +106,20 @@ description" instead of "RICH text") with a changelog line each ("owner and lead
    `docs/design/PAGE_BLUEPRINTS.md` §4 and §11; `docs/design/ADMIN_CONTROL_MAP.md` (catalog rows);
    `docs/DECISIONS.md` D1, D2, D5, D10, D11–D21.
 4. **The code you extend, as Prompt 03B left it**:
-   * **There is no catch-all route today.** 03B removed `src/app/[device]/[...rest]` and
-     `[device]/not-found.tsx`: the catch-all raised a dev "could not validate `instant`" error,
-     and the 404 rendered only in the browser. Unmatched URLs now reach
-     `src/app/global-not-found.tsx` (`experimental.globalNotFound`), which renders the branded
-     404 on the server through `src/components/shell/{device-shell,not-found-content}.tsx` (D21).
-     **You recreate the catch-all for the resolver** (§5). Read the local Next docs first:
-     `node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/02-route-segment-config/instant.md`
-     and `.../04-functions/not-found.md`. Then prove that **every** `notFound()` the resolver
-     raises renders the branded 404 on the server, with status 404, with JavaScript disabled,
-     and with `npm run e2e:dev` still clean.
+   * **There is no catch-all route today.** 03B removed `src/app/[device]/[...rest]`: it raised
+     a dev "could not validate `instant`" error, and its `notFound()` was served as a
+     client-rendered error shell (`__next_error__`), empty without JavaScript (D21). Unmatched
+     URLs now reach `src/app/global-not-found.tsx` (`experimental.globalNotFound`), which renders
+     the branded 404 on the server through `src/components/shell/{device-shell,not-found-content}.tsx`.
+     `src/app/[device]/not-found.tsx` still exists for a `notFound()` thrown inside a device
+     page, but that is exactly the path that went client-side.
+     **You recreate the catch-all for the resolver** (§5). First read the local Next docs in
+     `node_modules/next/dist/docs/01-app/03-api-reference/`:
+     `03-file-conventions/02-route-segment-config/instant.md`, `03-file-conventions/not-found.md`
+     and `04-functions/not-found.md`. D21 names two ways out: decide in `proxy.ts`, or make the
+     in-page `notFound()` render on the server. Pick one and record it in `DECISIONS.md`. Then
+     prove that **every** unknown or retired URL renders the branded 404 on the server, with
+     status 404, with JavaScript disabled, and with `npm run e2e:dev` still clean.
    * `src/lib/data/catalog.ts`, `src/lib/api/{server,endpoints,query}.ts`;
    * card v2 from 03B: `src/components/product/product-card.tsx` (`CARD_ROWS`, the three
      densities), `src/components/layout/{grid,rail,section}.tsx` (including the `ProductRail`
