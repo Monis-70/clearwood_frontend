@@ -6,6 +6,9 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   {
+    // The same files eslint-config-next registers its plugins for; a .cjs file (the PM2 config)
+    // gets ESLint's defaults instead of rules whose plugins it never loads.
+    files: ['**/*.{js,jsx,mjs,ts,tsx,mts,cts}'],
     rules: {
       'no-console': ['error', { allow: ['warn', 'error'] }],
       eqeqeq: ['error', 'smart'],

@@ -1,0 +1,16 @@
+# Bootstrap (HTTP only) for the FIRST certificate: answers Let's Encrypt's webroot challenge for
+# both hosts and nothing else. Replaced by storefront.conf.template once the certificate exists.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name __WWW_HOST__ __APEX_HOST__;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        default_type text/plain;
+    }
+
+    location / {
+        return 503;
+    }
+}
