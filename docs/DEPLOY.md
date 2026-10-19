@@ -9,7 +9,7 @@ Browser ── https://www.clearwoodfurnitures.shop ──► nginx :443 (TLS, L
                                                       ├─ /media/*          → API      127.0.0.1:7180
                                                       ├─ /_next/static/*   → disk     /var/www/clearwood-storefront/shared/static
                                                       ├─ /_cw/*            → 404 (internal only)
-                                                      └─ everything else   → Next.js  127.0.0.1:7190 (PM2 "clearwood-storefront")
+                                                      └─ everything else   → Next.js  localhost:7190 (PM2 "clearwood-storefront")
 https://clearwoodfurnitures.shop and http://*   ──► 301 → https://www.clearwoodfurnitures.shop
 ```
 
@@ -176,7 +176,7 @@ Refresh the storefront's cache right after an admin edit (otherwise it refreshes
 
 ```bash
 SECRET=$(grep '^CLEARWOOD_REVALIDATE_SECRET=' /var/www/clearwood-storefront/shared/.env.production | cut -d= -f2)
-curl -fsS -X POST http://127.0.0.1:7190/_cw/revalidate \
+curl -fsS -X POST http://localhost:7190/_cw/revalidate \
   -H "x-cw-revalidate-secret: $SECRET" -H 'content-type: application/json' \
   -d '{"tags":["settings","nav","catalog","rails","tree","cms","announcement","banners"]}'
 ```
@@ -187,11 +187,15 @@ curl -fsS -X POST http://127.0.0.1:7190/_cw/revalidate \
 sudo ufw allow OpenSSH && sudo ufw allow 'Nginx Full' && sudo ufw enable && sudo ufw status
 ```
 
-Port 7190 needs no rule: the storefront listens on 127.0.0.1 only.
+Port 7190 needs no rule: the storefront listens on localhost only.
 
 ## Troubleshooting
 
 * **502 Bad Gateway**: the app is down. `pm2 logs clearwood-storefront`, then `pm2 restart clearwood-storefront`.
+* **500 from the app with `Failed to proxy http://localhost:…` (ECONNRESET / EPROTO) in the log**:
+  the server must run with `HOSTNAME=localhost` (set in `deploy/ecosystem.config.cjs`); bound to
+  127.0.0.1 or 0.0.0.0, Next proxies its own rewrites as external URLs. Then `pm2 delete
+  clearwood-storefront` and redeploy.
 * **"Node 24 or newer is required"**: install it with nvm (step 1). `deploy.sh` and `rollback.sh`
   load nvm and switch to 24 by themselves (`deploy/scripts/use-node.sh`), and PM2 runs the app
   with that Node. If you change the Node version later: `pm2 delete clearwood-storefront`, then deploy.

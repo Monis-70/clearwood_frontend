@@ -1,9 +1,11 @@
 # ClearWood storefront. Rendered by deploy/scripts/render-nginx.sh; edit the template, not the copy.
 # Canonical host __WWW_HOST__ (equals NEXT_PUBLIC_SITE_URL and the backend SITEMAP_BASE_URL);
-# __APEX_HOST__ redirects to it. The Next server listens on loopback only (127.0.0.1:__APP_PORT__).
+# __APEX_HOST__ redirects to it. The Next server listens on loopback only (localhost:__APP_PORT__).
 
 upstream clearwood_storefront {
-    server 127.0.0.1:__APP_PORT__;
+    # localhost, not 127.0.0.1: Node binds whichever loopback address it resolves first (IPv4 or
+    # IPv6) and nginx tries both.
+    server localhost:__APP_PORT__;
     keepalive 32;
 }
 
@@ -90,7 +92,7 @@ server {
     }
 
     # Diagnostics are off in production and revalidation is for loopback callers
-    # (POST http://127.0.0.1:__APP_PORT__/_cw/revalidate), so nothing here is public.
+    # (POST http://localhost:__APP_PORT__/_cw/revalidate), so nothing here is public.
     location ^~ /_cw/ {
         return 404;
     }

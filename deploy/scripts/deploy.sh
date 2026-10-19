@@ -62,9 +62,9 @@ log "Switching current -> $(basename "$RELEASE")"
 ln -sfn "$RELEASE" "$APP_DIR/current"
 pm2 startOrReload "$ECOSYSTEM" --update-env
 
-log "Health check on http://127.0.0.1:${APP_PORT}/"
+log "Health check on http://localhost:${APP_PORT}/"
 for _ in $(seq 1 30); do
-  if curl -fsS -o /dev/null "http://127.0.0.1:${APP_PORT}/"; then
+  if curl -fsS -o /dev/null "http://localhost:${APP_PORT}/"; then
     pm2 save
     log "Pruning old releases (keeping ${KEEP_RELEASES})"
     ls -1dt "$APP_DIR"/releases/*/ | tail -n +"$((KEEP_RELEASES + 1))" | xargs -r rm -rf

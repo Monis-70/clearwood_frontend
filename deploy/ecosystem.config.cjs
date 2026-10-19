@@ -18,7 +18,9 @@ module.exports = {
       env: {
         NODE_ENV: 'production',
         PORT: process.env.APP_PORT || '7190',
-        HOSTNAME: '127.0.0.1',
+        // Not 127.0.0.1: Next compares its rewrite targets (src/proxy.ts) with this name, and any
+        // other value turns them into proxied external URLs (500 with ECONNRESET/EPROTO).
+        HOSTNAME: 'localhost',
       },
       max_memory_restart: '768M',
       kill_timeout: 10000,
