@@ -9,6 +9,8 @@ module.exports = {
       name: 'clearwood-storefront',
       cwd: `${APP_DIR}/current/.next/standalone`,
       script: 'server.js',
+      // Node 24 from deploy/scripts/use-node.sh; the system Node may be older (the API's).
+      interpreter: process.env.NODE_BIN || 'node',
       // Secrets and origins; PORT and HOSTNAME below win because --env-file never overrides.
       node_args: `--env-file=${APP_DIR}/shared/.env.production`,
       exec_mode: 'fork',

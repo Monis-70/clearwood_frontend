@@ -12,6 +12,9 @@ API_PORT="${API_PORT:-7180}"
 KEEP_RELEASES="${KEEP_RELEASES:-5}"
 export APP_DIR APP_PORT
 
+# shellcheck source=deploy/scripts/use-node.sh
+source "$(dirname "${BASH_SOURCE[0]}")/use-node.sh"
+
 ENV_FILE="$APP_DIR/shared/.env.production"
 RELEASE="$APP_DIR/releases/$(date -u +%Y%m%dT%H%M%SZ)"
 PREVIOUS="$(readlink -f "$APP_DIR/current" 2>/dev/null || true)"
@@ -21,10 +24,6 @@ log() { printf '\n==> %s\n' "$*"; }
 
 if [[ ! -f "$ENV_FILE" ]]; then
   echo "Missing $ENV_FILE (copy deploy/env.production.example and fill it in)." >&2
-  exit 1
-fi
-if ! node -e 'process.exit(+process.versions.node.split(".")[0] >= 24 ? 0 : 1)'; then
-  echo "Node 24 or newer is required (found $(node -v))." >&2
   exit 1
 fi
 if ! curl -fsS -o /dev/null "http://127.0.0.1:${API_PORT}/ready"; then

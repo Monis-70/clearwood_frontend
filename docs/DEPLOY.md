@@ -32,7 +32,7 @@ A dedicated non-root user is preferable; root works.
 ## 1. Check the server (once)
 
 ```bash
-node -v                                    # needs v24 or newer
+node -v                                    # the system Node (the API's); the storefront needs 24+ (see below)
 pm2 -v && nginx -v && git --version
 pm2 ls                                     # the API is online
 curl -fsS http://127.0.0.1:7180/ready && echo "API OK"
@@ -43,10 +43,13 @@ free -h                                    # the build needs about 2 GB of RAM +
 Install only what is missing:
 
 ```bash
-# Node 24 (NodeSource). If the API runs on an older Node, confirm it supports 24 first.
-curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
-sudo apt-get install -y nodejs git nginx certbot
-sudo npm install -g pm2
+# Node 24 NEXT TO the system Node, so the API keeps running on its own version (nvm, per user).
+curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+source ~/.nvm/nvm.sh && nvm install 24
+node -v     # v24.x here only; `deactivate`/a new shell shows the system Node again
+
+sudo apt-get install -y git nginx certbot
+sudo npm install -g pm2     # only if pm2 is missing
 
 # Less than 4 GB of RAM: add 2 GB of swap for the build.
 sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
@@ -189,6 +192,10 @@ Port 7190 needs no rule: the storefront listens on 127.0.0.1 only.
 ## Troubleshooting
 
 * **502 Bad Gateway**: the app is down. `pm2 logs clearwood-storefront`, then `pm2 restart clearwood-storefront`.
+* **"Node 24 or newer is required"**: install it with nvm (step 1). `deploy.sh` and `rollback.sh`
+  load nvm and switch to 24 by themselves (`deploy/scripts/use-node.sh`), and PM2 runs the app
+  with that Node. If you change the Node version later: `pm2 delete clearwood-storefront`, then deploy.
+* **502 Bad Gateway** right after step 7's nginx switch: the app is not running yet; finish the first deploy.
 * **Build killed (out of memory)**: add swap (step 1) or `BUILD_NODE_OPTIONS=--max-old-space-size=3072`.
 * **Unstyled pages or ChunkLoadError**: `ls /var/www/clearwood-storefront/shared/static`; the path
   must be readable by nginx (`server-setup.sh` sets it).

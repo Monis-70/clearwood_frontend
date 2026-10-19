@@ -5,6 +5,9 @@ set -Eeuo pipefail
 
 APP_DIR="${APP_DIR:-/var/www/clearwood-storefront}"
 export APP_DIR
+
+# shellcheck source=deploy/scripts/use-node.sh
+source "$(dirname "${BASH_SOURCE[0]}")/use-node.sh"
 CURRENT="$(readlink -f "$APP_DIR/current")"
 
 if [[ -n "${1:-}" ]]; then
