@@ -1,0 +1,78 @@
+import { render } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import type { CategoryNode } from '@shared/types/catalog';
+
+import { SIZES } from '@/lib/media/sizes';
+import { cardImage, source } from '@/tests/fixtures/media';
+
+import { CategoryTile } from './category-tile';
+
+const category = (iconMedia: CategoryNode['iconMedia']): CategoryNode => ({
+  id: 'category-1',
+  name: 'Fixture shelf',
+  slug: 'fixture-shelf',
+  path: 'fixture-shelf',
+  depth: 0,
+  position: 0,
+  kind: 'STANDARD',
+  leadFormKey: null,
+  parentId: null,
+  isActive: true,
+  showInMenu: true,
+  menuColumn: null,
+  isFeatured: false,
+  shortDescription: null,
+  iconMediaId: iconMedia?.mediaId ?? null,
+  iconMedia,
+  productCountCache: 0,
+  children: [],
+});
+
+/** A 4:5 upload with every rendition width the API may send for it. */
+const tileImage = (labels: Array<[string, number]>) =>
+  cardImage({
+    width: 1200,
+    height: 1500,
+    sources: labels.flatMap(([label, width]) => [
+      source(label, 'JPEG', width, width * 1.25),
+      source(label, 'WEBP', width, width * 1.25),
+    ]),
+  });
+
+const widthsOf = (srcset: string | null) =>
+  (srcset ?? '').split(', ').map((candidate) => Number(candidate.split(' ')[1]?.replace('w', '')));
+
+describe('CategoryTile image sharpness', () => {
+  it('offers every rendition width the payload has, so a 2x desktop gets a >= 640w candidate', () => {
+    const { container } = render(
+      <CategoryTile
+        category={category(
+          tileImage([
+            ['THUMB', 160],
+            ['SMALL', 320],
+            ['MEDIUM', 640],
+            ['LARGE', 1024],
+          ]),
+        )}
+      />,
+    );
+    const img = container.querySelector('img');
+    const webp = container.querySelector('source[type="image/webp"]');
+    expect(widthsOf(img?.getAttribute('srcset') ?? null)).toEqual([160, 320, 640, 1024]);
+    expect(widthsOf(webp?.getAttribute('srcset') ?? null)).toEqual([160, 320, 640, 1024]);
+    expect(Math.max(...widthsOf(img?.getAttribute('srcset') ?? null))).toBeGreaterThanOrEqual(640);
+    expect(img).toHaveAttribute('sizes', SIZES.tile);
+  });
+
+  it('offers what the category tree sends today (THUMB and SMALL) and never the original', () => {
+    const media = tileImage([
+      ['THUMB', 160],
+      ['SMALL', 320],
+    ]);
+    const { container } = render(<CategoryTile category={category(media)} />);
+    const srcset = container.querySelector('img')?.getAttribute('srcset') ?? '';
+    expect(widthsOf(srcset)).toEqual([160, 320]);
+    expect(srcset).not.toContain(media.url);
+  });
+});

@@ -8,8 +8,11 @@
 export const SIZES = {
   /** Product card: 2 / 3 / 4 columns, never wider than 322 px (D1). */
   card: '(min-width: 1280px) 322px, (min-width: 1024px) 304px, (min-width: 768px) 244px, 46vw',
-  /** Category / room / collection tile (4:5). */
-  tile: '(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 46vw',
+  /**
+   * Category tile (4:5) in the home rail: 46 % of the wide container on phones, 30 % from 640,
+   * 4.5 visible from 1024 (`(100 % − 3 gaps) / 4.5`), 286 px at the 1360 px container.
+   */
+  tile: '(min-width: 1440px) 287px, (min-width: 1024px) calc(22.3vw - 30px), (min-width: 640px) 30vw, 44vw',
   /** Hero and full-bleed banners. */
   hero: '100vw',
   /** PDP hero image (58 % column from 1024). */
