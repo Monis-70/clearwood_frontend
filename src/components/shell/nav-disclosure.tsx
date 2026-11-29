@@ -1,13 +1,24 @@
 'use client';
 
 import { ChevronDown } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type LiHTMLAttributes,
+  type ReactNode,
+} from 'react';
 
 import { Icon } from '@/components/ui/icon';
 import { clsx as cn } from 'clsx';
 
 const OPEN_DELAY = 150;
 const CLOSE_GRACE = 300;
+
+/** Data attributes for the item's `<li>` (the priority+ row marks its items with them). */
+export type NavItemData = { [key: `data-${string}`]: string | number | boolean | undefined };
 
 /**
  * §5.4 disclosure navigation (not `role="menu"`): a button with `aria-expanded` that shows a
@@ -18,12 +29,17 @@ export function NavDisclosure({
   label,
   highlighted = false,
   placement = 'mega',
+  align = 'start',
+  itemData,
   children,
 }: {
   label: string;
   highlighted?: boolean;
   /** `mega`: full width under the header bar; `list`: a small panel under the trigger. */
   placement?: 'mega' | 'list';
+  /** A `list` panel's edge: under the trigger's start, or its end (the last item, "More"). */
+  align?: 'start' | 'end';
+  itemData?: NavItemData;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -65,7 +81,8 @@ export function NavDisclosure({
   return (
     <li
       ref={rootRef}
-      className={cn(placement === 'list' && 'relative')}
+      {...(itemData as LiHTMLAttributes<HTMLLIElement>)}
+      className={cn('shrink-0', placement === 'list' && 'relative')}
       onPointerEnter={(event) => {
         if (event.pointerType === 'mouse' && finePointer()) later(true, OPEN_DELAY);
       }}
@@ -83,7 +100,7 @@ export function NavDisclosure({
           setOpen((value) => !value);
         }}
         className={cn(
-          'inline-flex h-11 items-center gap-1 rounded-pill px-3 text-body font-medium transition-colors duration-(--d-1) hover:text-action',
+          'inline-flex h-11 items-center gap-1 rounded-pill px-3 text-body font-medium whitespace-nowrap transition-colors duration-(--d-1) hover:text-action',
           highlighted ? 'text-walnut' : 'text-ink',
           open && 'text-action',
         )}
@@ -102,7 +119,7 @@ export function NavDisclosure({
           'z-40 animate-[cw-panel-in_var(--d-2)_var(--ease-out)]',
           placement === 'mega'
             ? 'absolute inset-x-0 top-full px-(--cw-gutter)'
-            : 'absolute top-full left-0 pt-2',
+            : cn('absolute top-full pt-2', align === 'end' ? 'right-0' : 'left-0'),
         )}
       >
         {children}

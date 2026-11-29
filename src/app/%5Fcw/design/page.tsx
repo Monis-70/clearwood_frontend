@@ -12,6 +12,7 @@ import { Checkbox, Radio, Select, TextArea, TextField } from '@/components/ui/fi
 import { Price } from '@/components/ui/price';
 import { getNewArrivals } from '@/lib/data/catalog';
 import { getShellData, shopLinks } from '@/lib/data/shell';
+import type { NavEntry } from '@/lib/navigation';
 
 export const metadata: Metadata = {
   title: 'Design system',
@@ -51,6 +52,15 @@ const TYPE = [
   ['micro', 'text-micro font-semibold uppercase'],
 ] as const;
 const SPACING = [2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 120, 160];
+const NAV_SPECIMENS = [6, 7, 9] as const;
+
+/** `count` top-level items from the live menu, repeated in order (fresh ids for React keys). */
+function navSpecimen(main: NavEntry[], count: number): NavEntry[] {
+  return Array.from({ length: count }, (_, index) => {
+    const item = main[index % main.length] as NavEntry;
+    return { ...item, id: `${item.id}-specimen-${index}` };
+  });
+}
 
 function Board({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -284,6 +294,36 @@ export default async function DesignPage() {
           </div>
         </div>
       </Board>
+
+      {desktop.main.length > 0 ? (
+        <Board title="Main navigation — 6, 7 and 9 items (priority+)">
+          <p className="mb-6 max-w-(--cw-prose) text-small text-ink-soft">
+            The live MAIN items, repeated in order to reach each count. Labels never wrap; what does
+            not fit at this width moves into More (D25).
+          </p>
+          <div className="flex flex-col gap-8">
+            {NAV_SPECIMENS.map((count) => (
+              <div
+                key={count}
+                data-nav-specimen={count}
+                className="overflow-hidden rounded-md ring-1 ring-line [&_[data-site-header]]:static"
+              >
+                <SiteHeader
+                  id={`design-nav-${count}`}
+                  device="desktop"
+                  siteName={settings.name}
+                  announcement={null}
+                  topBar={[]}
+                  main={navSpecimen(desktop.main, count)}
+                  phone={null}
+                  whatsapp={null}
+                  mobileNav={mobileNav(desktop)}
+                />
+              </div>
+            ))}
+          </div>
+        </Board>
+      ) : null}
 
       <Board title="Footer">
         <div className="overflow-hidden rounded-md ring-1 ring-line">

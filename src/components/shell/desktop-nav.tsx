@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 
 import { EnquiryButton } from '@/components/enquiry/enquiry-button';
+import { AdminLink } from '@/components/ui/admin-link';
 import { buttonClasses } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { plural } from '@/lib/format';
@@ -11,9 +12,13 @@ import { cn } from '@/lib/cn';
 import { HoverPrefetchLink } from './hover-prefetch-link';
 import { MegaTabs } from './mega-tabs';
 import { NavDisclosure } from './nav-disclosure';
+import { NAV_FIT_SCRIPT, navFitCss } from './nav-fit';
 
 const NAV_ITEM =
-  'inline-flex h-11 items-center rounded-pill px-3 text-body font-medium transition-colors duration-(--d-1) hover:text-action';
+  'inline-flex h-11 items-center rounded-pill px-3 text-body font-medium whitespace-nowrap transition-colors duration-(--d-1) hover:text-action';
+
+const MORE_ROW =
+  'flex min-h-11 w-full items-center gap-2 rounded-sm px-3 text-left text-small text-ink hover:bg-cream';
 
 /** A group's pane: name (+ the tree's product count), children in balanced columns, "View all". */
 function GroupPane({ group, count }: { group: NavEntry; count: number | null }) {
@@ -148,9 +153,63 @@ function ListPanel({ item }: { item: NavEntry }) {
 }
 
 /**
+ * "More" (D25): every top-level item in order, as a vertical list; the row's CSS hides the ones
+ * still visible in the row, so the panel holds exactly the items that did not fit. An item with
+ * children lists them one level deep (a group's own page, then its links).
+ */
+function MorePanel({ items }: { items: NavEntry[] }) {
+  return (
+    <ul
+      data-nav-overflow
+      className="flex max-h-[min(70vh,36rem)] w-72 flex-col gap-1 overflow-y-auto rounded-md bg-porcelain p-3 shadow-2"
+    >
+      {items.map((item) => (
+        <li key={item.id}>
+          {item.leadFormKey ? (
+            <EnquiryButton formKey={item.leadFormKey} title={item.label} className={MORE_ROW}>
+              {item.label}
+            </EnquiryButton>
+          ) : item.href ? (
+            <AdminLink
+              href={item.href}
+              className={cn(
+                MORE_ROW,
+                item.children.length > 0 && 'font-medium',
+                item.highlighted && 'text-walnut',
+              )}
+            >
+              {item.label}
+              {item.badge ? (
+                <span className="text-micro font-semibold text-walnut uppercase">{item.badge}</span>
+              ) : null}
+            </AdminLink>
+          ) : (
+            <p className="px-3 pt-2 pb-1 text-small font-medium text-ink">{item.label}</p>
+          )}
+          {item.children.length > 0 ? (
+            <ul aria-label={item.label} className="mb-1 ml-3 border-l border-line pl-1">
+              {item.children.map((child) =>
+                child.href ? (
+                  <li key={child.id}>
+                    <AdminLink href={child.href} className={cn(MORE_ROW, 'text-ink-soft')}>
+                      {child.label}
+                    </AdminLink>
+                  </li>
+                ) : null,
+              )}
+            </ul>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
  * Desktop primary navigation (≥ 1024) from MAIN: an item whose children have children opens the
  * mega panel; an item with plain children opens a small list; LEAD_FORM items are buttons that
- * open the enquiry dialog (they have no URL); the rest are links.
+ * open the enquiry dialog (they have no URL); the rest are links. Labels never wrap: what does
+ * not fit moves into "More", measured before the first paint (nav-fit.ts, D25).
  */
 export function DesktopNav({
   items,
@@ -160,55 +219,66 @@ export function DesktopNav({
   counts?: Record<string, number>;
 }) {
   const enquiry = items.find((item) => item.leadFormKey !== null) ?? null;
+  const shown = items.filter(
+    (item) => item.leadFormKey !== null || item.children.length > 0 || item.href !== null,
+  );
   return (
-    <ul className="flex items-center gap-1">
-      {items.map((item) => {
-        if (item.leadFormKey) {
-          return (
-            <li key={item.id}>
-              <EnquiryButton
-                formKey={item.leadFormKey}
-                title={item.label}
-                className={cn(NAV_ITEM, 'text-ink')}
+    <>
+      <style dangerouslySetInnerHTML={{ __html: navFitCss(shown.length) }} />
+      <ul data-nav-row suppressHydrationWarning className="flex items-center gap-1">
+        {shown.map((item) => {
+          if (item.leadFormKey) {
+            return (
+              <li key={item.id} data-nav-item="" className="shrink-0">
+                <EnquiryButton
+                  formKey={item.leadFormKey}
+                  title={item.label}
+                  className={cn(NAV_ITEM, 'text-ink')}
+                >
+                  {item.label}
+                </EnquiryButton>
+              </li>
+            );
+          }
+          if (item.children.length > 0) {
+            const mega = item.children.some((child) => child.children.length > 0);
+            return (
+              <NavDisclosure
+                key={item.id}
+                label={item.label}
+                highlighted={item.highlighted}
+                placement={mega ? 'mega' : 'list'}
+                itemData={{ 'data-nav-item': '' }}
+              >
+                {mega ? (
+                  <MegaPanel item={item} enquiry={enquiry} counts={counts} />
+                ) : (
+                  <ListPanel item={item} />
+                )}
+              </NavDisclosure>
+            );
+          }
+          return item.href ? (
+            <li key={item.id} data-nav-item="" className="shrink-0">
+              <HoverPrefetchLink
+                href={item.href}
+                className={cn(NAV_ITEM, item.highlighted ? 'text-walnut' : 'text-ink')}
               >
                 {item.label}
-              </EnquiryButton>
+                {item.badge ? (
+                  <span className="ml-2 rounded-pill bg-cream px-2 py-0.5 text-micro font-semibold text-walnut uppercase">
+                    {item.badge}
+                  </span>
+                ) : null}
+              </HoverPrefetchLink>
             </li>
-          );
-        }
-        if (item.children.length > 0) {
-          const mega = item.children.some((child) => child.children.length > 0);
-          return (
-            <NavDisclosure
-              key={item.id}
-              label={item.label}
-              highlighted={item.highlighted}
-              placement={mega ? 'mega' : 'list'}
-            >
-              {mega ? (
-                <MegaPanel item={item} enquiry={enquiry} counts={counts} />
-              ) : (
-                <ListPanel item={item} />
-              )}
-            </NavDisclosure>
-          );
-        }
-        return item.href ? (
-          <li key={item.id}>
-            <HoverPrefetchLink
-              href={item.href}
-              className={cn(NAV_ITEM, item.highlighted ? 'text-walnut' : 'text-ink')}
-            >
-              {item.label}
-              {item.badge ? (
-                <span className="ml-2 rounded-pill bg-cream px-2 py-0.5 text-micro font-semibold text-walnut uppercase">
-                  {item.badge}
-                </span>
-              ) : null}
-            </HoverPrefetchLink>
-          </li>
-        ) : null;
-      })}
-    </ul>
+          ) : null;
+        })}
+        <NavDisclosure label="More" placement="list" align="end" itemData={{ 'data-nav-more': '' }}>
+          <MorePanel items={shown} />
+        </NavDisclosure>
+      </ul>
+      <script dangerouslySetInnerHTML={{ __html: NAV_FIT_SCRIPT }} />
+    </>
   );
 }
