@@ -735,3 +735,51 @@ carries the 6/7/9 specimens for future checks.
 * **Admin-only route** `GET /admin/catalog/categories/{id}/attributes/resolved` (backend bc3c7a2)
   is not for the storefront: excluded from the pinned inventory (admin prefix) and refused by
   `coverage:check` if declared, pinned by `scripts/coverage/check.test.ts`.
+
+## D27 — Catalog routes are decided in the proxy (Prompt 05, 2026-11-30)
+
+**Context.** D21: a page that streams cannot turn into a 404 (Next sends 200 for streamed
+responses; `notFound()` then becomes a client-rendered error shell). Every root slug may be a
+category, a renamed slug, a product, a CMS page or nothing.
+
+**Decision.** `src/proxy.ts` resolves every path whose first segment is not a storefront route
+(`RESERVED_SEGMENTS`) with the backend resolver (`/catalog/resolve`, by the last segment) BEFORE
+rendering: a live category is rewritten to the internal `/{device}/c/{slug}` page; a nested path,
+a product slug at the root and a renamed slug answer 301 (the query is kept; `redirectTo` only
+when `safeRedirectPath` accepts it); anything else keeps a path no route matches, so
+`global-not-found` renders the branded 404 on the server. `/collections/{slug}` is checked the
+same way; the no-JavaScript rupee fields get a 307 to the canonical paise URL. Answers are cached
+60 s on `globalThis` (`src/lib/catalog/path-cache.ts`) and cleared by `/_cw/revalidate` when
+`catalog` is revalidated (one process, D15). Failures are never cached and fail open (a
+one-segment path tries the landing, which shows a retry). CMS pages (`kind: 'page'`) are wired by
+Prompt 07; until then they are 404s.
+
+**Evidence.** `proxy.test.ts` (9), `resolve-root.test.ts` (16), `e2e/catalog.spec.ts`; curl on
+the local stack: `/sofas/fabric-sofas` 301, `/trikon-nesting-tables` 301 → `/products/…`,
+`/no-such-thing`, `/a/b/no-such-thing`, `/collections/no-such` 404, rupees 307.
+
+**Consequence.** One resolver call per distinct path per minute, from 127.0.0.1 (BC-5 matters
+before launch). Prompt 06 adds `/products/{slug}` the same way.
+
+## D28 — Listing choices (Prompt 05, 2026-11-30)
+
+* **Blocking pages, no `loading.tsx`.** With a Suspense fallback the content streams in a hidden
+  segment that only JavaScript reveals: without JavaScript a shopper saw the skeleton forever
+  (caught by the no-JavaScript e2e). The listing pages set `instant = false` and render the whole
+  document at once; 404s and 301s are already decided in the proxy.
+* **Page size from the admin** (`catalog.default_page_size`, RULES §3), not 24 in code. Pages
+  1…N render in one request (`limit = size × N`) while that stays within the API's 100; beyond
+  it `?page=N` renders alone with "Show previous". Without the setting, pages render one by one.
+* **One form, two presentations.** The sheet below 1024 opens by `#filters` (`:target`) without
+  JavaScript and by `data-open` with it (Esc, backdrop, focus return, scroll lock); no
+  `<dialog>`, no duplicated facet HTML. The desktop Apply button is visually hidden until focused.
+* **The enhancer carries no zod**: it builds the canonical query from `FormData` with the same
+  rules as `listing-params.ts` (budget: listing routes measured at 144.3 KB vs `/` 143.0 KB).
+* **Sub-categories**: 4:5 tiles only when a child has an image (DESIGN_LANGUAGE §12); otherwise
+  the compact chip rail at every width, which keeps the first product row in view.
+* **Frames**: tiles and the header band use `--r-md` (14 px) (owner direction, 2026-09-30).
+
+**Not built in this session (Prompt 05 PARTIAL)**: the touch image track and the delegated
+hover-prefetch island (B1), the sticky toolbar following `--cw-header-collapse` (B4), the B9
+admin-UI proofs, the B10 full capture set, the B11 vitals, the visual-regression baselines for
+listing states (B12).

@@ -990,3 +990,14 @@ headlines. Prompt 04 asserts this by sampling the gradient's alpha at the text b
     shows up to **3** stores, flagship first, then "+N more showrooms".
   * §5.17 — success shows a plain confirmation plus the shop phone and hours, **never** the
     receipt's `reference` (a database id).
+* **Prompt 05, owner and lead decision, 2026-09-30 (built 2026-11-30, DECISIONS D27–D28):**
+  * §1.4 — product, category and collection image frames and the listing header band use
+    `--r-md` (14 px); chips, badges and swatches stay pill-shaped; inputs `--r-sm`.
+  * §3.1 — on listing pages the category banner is a **band**, not a hero: ≤ 320 px tall on
+    desktop, 200 px on phones (cover crop around the focal point, the mobile banner on phones),
+    the h1 on an ink scrim; without a banner, the cream typographic band.
+  * §5.7 — the listing grid reuses card v2 unchanged (subgrid rows, one badge, one status line).
+  * §5.8 — pagination is a cumulative "Show N more · M left" link (pages 1…N rendered together
+    on the server, the admin's page size); beyond the API's 100-item limit a page renders alone
+    with "Show previous". Filters: one GET form, a sticky 264 px rail from 1024, a bottom sheet
+    (`min(88dvh, 720px)`, `--r-md` top corners, sticky "Show N products") below.

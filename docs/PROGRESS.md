@@ -4,6 +4,39 @@
 
 ---
 
+## 2026-11-30 — Prompt 05 (catalog browse): PARTIAL (Part A complete, Part B core)
+
+**Partial.** `npm run verify` green (254 tests, 7/7 gates, listing routes 144.3 KB JS vs `/`
+143.0 KB, CSS 12.2 KB); `npm run e2e` 20/20 (visual baselines unchanged); `npm run e2e:dev` 4/4.
+
+**Done**
+
+* A1 the proxy decides catalog routes before rendering (D27): live category → internal
+  `/{device}/c/{slug}`; nested path, product slug at the root, renamed slug → 301; unknown paths
+  and collections → the server-rendered 404; rupee fields → 307 to paise. Open-redirect guard.
+* A2 canonical listing URL state (round-trip tested); A3 the facet model (tested on a captured
+  real response); A4 data readers; A5 cumulative pages from the admin's page size; A6 SEO
+  (canonical, noindex on filtered/sorted/paged, JSON-LD absolute + BreadcrumbList).
+* B (core): `/{slug}`, `/products`, `/collections`, `/collections/{slug}`; header band,
+  sub-category tiles/chips, toolbar, chips, one GET filter form (rail ≥ 1024, sheet below),
+  cumulative "Show more", empty/zero/failure states, SERVICE / INTERIOR_SOLUTION /
+  MAKE_YOUR_OWN panels, description, related categories, the enhancement island.
+* Measured on a production build against the local API: filter commit median 81 ms (10
+  toggles); fresh landing 0 browser API calls, CLS 0.0007; phone first card at 563 px of 844, one
+  priority image; desktop first row 93 % visible; 24-card `/products` HTML 60.5 KB gzip (budget
+  60 KB: 0.5 KB over).
+
+**Next step** (resume `docs/prompts/05-catalog-browse.md` here): B1 the touch image track and the
+delegated hover-prefetch island; B4 the sticky toolbar following `--cw-header-collapse`; trim the
+listing HTML under 60 KB gzip (the facet form is the bulk); B9 admin-UI proofs (rename + 301,
+move product, "Proof collection", curated order, non-filterable attribute, out of stock,
+deactivate child, category banner), restored and diffed with `probe:local`; B10 the capture set
+at the six widths; B11 LCP/CLS at 390 (4× CPU, 150 ms RTT); B12 listing visual baselines (1440,
+390: listing, filtered, sheet, zero results, SERVICE) and the remaining §1 rows (Show more
+focus/scroll, back-navigation restore). Then Prompts 06 and 07 (not started).
+
+---
+
 ## 2026-11-30 — Fix-up session (lead's list 0–8), before Prompt 05
 
 **Complete.** `npm run verify` green (219 tests, 7/7 gates, `/` 143.0 KB JS); `npm run e2e`

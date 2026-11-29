@@ -226,6 +226,12 @@ Every rail hides itself when its endpoint returns zero items. Nothing is invente
 
 ## 4. Category / listing — `/{categorySlug}`
 
+> **Amended by Prompt 05 (owner and lead decision, 2026-09-30; built 2026-11-30, DECISIONS
+> D27–D28):** below 768 px (and at every width when no sub-category has an image) the
+> sub-categories are a compact, scroll-snapped chip rail (a 40 px round thumbnail when an image
+> exists, the name and the count), never empty 4:5 frames; the category description is **plain
+> text** (an admin textarea), rendered as paragraphs, collapsed after about six lines.
+
 ### 4.1 Desktop 1440
 
 ```
@@ -252,7 +258,7 @@ Home › Sofas                                                   ← breadcrumbs
 │ Avail. ▾ │                                                                   │
 │ Flags ▾  │                                                                   │
 └──────────┴───────────────────────────────────────────────────────────────────┘
-┌──── category description (RICH text from the API) ───────────────────────────┐
+┌──── category description (plain text from the API, collapsed after ~6 lines) ┐
 ┌──── FAQ accordion — /content/faqs?categorySlug= ─────────────────────────────┐
 ┌──── sibling categories as text links (internal linking) ─────────────────────┐
 ```
