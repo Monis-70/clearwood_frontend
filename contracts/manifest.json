@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "backend": {
-    "commit": "cad49c21fef48634cf76a87c70b1b9d1fe3c3d04",
-    "shortCommit": "cad49c2",
-    "branch": "feat/storefront-media-contract",
-    "merged": false,
+    "commit": "7a87ffbfee87f8da22b13c62c77c0d007e0b807c",
+    "shortCommit": "7a87ffb",
+    "branch": "main",
+    "merged": true,
     "dirty": false,
     "dirtyFiles": []
   },
@@ -20,7 +20,7 @@
       "schemas/cart.ts": "a0dd8a05a66987d1bbe414ef766809de8f5e78972294a55e1f698882b2c73cae",
       "schemas/catalog.ts": "d638a826edd864255a1e98c3a8814f2b558ffa02389605daf661076e98e6f87b",
       "schemas/catalogAdmin.ts": "ded23f565b4e9513d081215f5e41bcc53248f214a64be9cdc90bc10ce3941cbc",
-      "schemas/cms.ts": "28189c4b7f53e438aab9a42f8b5253da2197c0ee3f2a1a535329001185d24a06",
+      "schemas/cms.ts": "54b61814cbcc928a6491d15dd125a557e9788c7542725a8e9eadddeb69af5a44",
       "schemas/common.ts": "8c5d4529dbe03bdad725cf82eb45e7cfd59029bf2fcc95c64206e01361e28333",
       "schemas/enquiry.ts": "d8fe6b1165c2004d1bd923319150cf71dc37abc4eeacb218c8358a068977ab9a",
       "schemas/fulfilment.ts": "1ea4fa11d6ef6f3781b6712fb69fdd72e7c41ed3a916edb976854ca5091eb5e9",
@@ -45,6 +45,6 @@
     "file": "contracts/route-inventory.json",
     "sha256": "c3e10d94dbaf5275c9ec04fe7ee2c8960b0b62818cd8438254efdfcc9854fb6b",
     "routes": 119,
-    "excludedAdminRoutes": 318
+    "excludedAdminRoutes": 319
   }
 }
