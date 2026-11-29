@@ -1,0 +1,90 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+
+import { CatalogHeader, PlainDescription } from '@/components/catalog/catalog-header';
+import { ListingView } from '@/components/catalog/listing';
+import { Container } from '@/components/layout/container';
+import {
+  isIndexable,
+  listingQuery,
+  pageWindow,
+  parseListingParams,
+} from '@/lib/catalog/listing-params';
+import { getCollection } from '@/lib/data/catalog';
+import { getSettings } from '@/lib/data/settings';
+import { collectionPath } from '@/lib/urls';
+
+/** Blocks on its runtime data rather than streaming, so it works without JavaScript (D28). */
+export const instant = false;
+
+async function load(slug: string, search: Record<string, string | string[] | undefined>) {
+  const { params } = parseListingParams(search);
+  const settings = await getSettings();
+  const window = pageWindow(params.page, settings.catalogPageSize);
+  const data = await getCollection(slug, listingQuery(params, {}, window));
+  return { params, settings, window, data };
+}
+
+export async function generateMetadata({
+  params,
+  searchParams,
+}: PageProps<'/[device]/collections/[slug]'>): Promise<Metadata> {
+  const { slug } = await params;
+  const { params: listing, data } = await load(slug, await searchParams);
+  if (!data) return {};
+  return {
+    title: data.collection.name,
+    description: data.collection.description ?? undefined,
+    alternates: { canonical: collectionPath(data.collection.slug) },
+    ...(isIndexable(listing) ? {} : { robots: { index: false, follow: true } }),
+  };
+}
+
+/** B8: a collection's band, its plain-text description and its full listing with facets. */
+export default async function CollectionPage({
+  params,
+  searchParams,
+}: PageProps<'/[device]/collections/[slug]'>) {
+  const { slug } = await params;
+  const { params: listingParams, settings, window, data } = await load(slug, await searchParams);
+  // The proxy already 404s unknown collections (D27); this covers one removed a moment ago.
+  if (!data) notFound();
+  const { collection, listing } = data;
+  const basePath = collectionPath(collection.slug);
+
+  return (
+    <>
+      <CatalogHeader
+        crumbs={[
+          { name: 'Home', path: '/' },
+          { name: 'Collections', path: '/collections' },
+          { name: collection.name, path: basePath },
+        ]}
+        eyebrow="Collection"
+        title={collection.name}
+        count={listing.list.totalCount}
+        shortDescription={null}
+        banner={collection.banner}
+        mobileBanner={collection.mobileBanner}
+      />
+      <Container width="wide" className="pb-(--cw-section-y)">
+        <ListingView
+          basePath={basePath}
+          params={listingParams}
+          list={listing.list}
+          pageSize={settings.catalogPageSize}
+          cumulative={window.cumulative}
+          showSavings={settings.showSavingsBadge}
+          monogram={settings.name?.charAt(0) ?? null}
+          priorityFirst={!collection.banner}
+          emptyState={
+            <p className="rounded-md bg-cream p-8 text-body text-ink-soft">
+              This collection is being refreshed. Please check back soon.
+            </p>
+          }
+        />
+      </Container>
+      <PlainDescription title={collection.name} text={collection.description} />
+    </>
+  );
+}

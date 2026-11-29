@@ -360,6 +360,81 @@
   }
 }
 
+/*
+ * Prompt 05 B5: ONE filter form, two presentations. Below 1024 it is a bottom sheet, opened by
+ * `#filters` without JavaScript (:target) or by the listing enhancer (data-open); from 1024 it
+ * is a sticky 264 px rail and its Apply button is only for keyboard and no-JavaScript users.
+ */
+@media (max-width: 1023.98px) {
+  .cw-filters {
+    display: none;
+  }
+
+  .cw-filters:target,
+  .cw-filters[data-open] {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgb(30 26 22 / 0.45);
+    animation: cw-fade-in var(--d-2) var(--ease-out);
+  }
+
+  .cw-filters-panel {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: min(88dvh, 720px);
+    border-radius: var(--r-md) var(--r-md) 0 0;
+    background: var(--cw-porcelain);
+    box-shadow: var(--cw-shadow-2);
+    animation: cw-sheet-up var(--d-3) var(--ease-out);
+  }
+
+  .cw-filters-panel form {
+    min-height: 0;
+    flex: 1;
+  }
+
+  .cw-filters-footer {
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+    padding-block: 12px calc(12px + env(safe-area-inset-bottom));
+    background: var(--cw-porcelain);
+  }
+}
+
+@media (min-width: 1024px) {
+  .cw-filters {
+    position: sticky;
+    top: calc(var(--cw-header-h) + 24px);
+    align-self: start;
+    max-height: calc(100dvh - var(--cw-header-h) - 48px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .cw-filters-footer:not(:focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* Results dim while a new URL renders (§4: opacity only). */
+[data-results] {
+  transition: opacity var(--d-2) var(--ease-out);
+}
+
+[data-results][aria-busy='true'] {
+  opacity: 0.55;
+}
+
 /* Prices, quantities, counts and dimensions (§1.2). */
 @utility tabular {
   font-variant-numeric: tabular-nums;

@@ -1,7 +1,19 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { crc32, deflateSync } from 'node:zlib';
 
-import { announcement, cards, home, menus, settings, tree, version } from './fixtures';
+import {
+  announcement,
+  cards,
+  collections,
+  home,
+  landing,
+  listing,
+  menus,
+  resolve,
+  settings,
+  tree,
+  version,
+} from './fixtures';
 
 /**
  * A small, contract-faithful stand-in for the ClearWood API: the same envelopes
@@ -27,7 +39,25 @@ const routes: Record<string, Route> = {
   [`${API}/content/banners`]: () => ok([]),
   [`${API}/catalog/new-arrivals`]: () => ok(cards),
   [`${API}/catalog/best-sellers`]: () => ok([...cards].reverse()),
+  [`${API}/catalog/resolve`]: (url) => ok(resolve(url.searchParams.get('path') ?? '/')),
+  [`${API}/catalog/products`]: () => ok(listing),
+  [`${API}/catalog/collections`]: () => ok(collections),
 };
+
+/** Routes with a slug in the path (Prompt 05). */
+function dynamicRoute(pathname: string): { status: number; data: unknown } | null {
+  const landingSlug = /^\/api\/v1\/catalog\/categories\/([^/]+)\/landing$/.exec(pathname)?.[1];
+  if (landingSlug) {
+    const data = landing(decodeURIComponent(landingSlug));
+    return data ? ok(data) : null;
+  }
+  const collectionSlug = /^\/api\/v1\/catalog\/collections\/([^/]+)$/.exec(pathname)?.[1];
+  if (collectionSlug) {
+    const collection = collections.find((item) => item.slug === collectionSlug);
+    return collection ? ok({ collection, products: listing }) : null;
+  }
+  return null;
+}
 
 /** A flat 16 × 16 PNG whose warm tone depends on the path, so fixture images differ but never change. */
 function png(path: string): Buffer {
@@ -95,7 +125,7 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
     ? route(url)
     : url.pathname.startsWith(`${API}/navigation/`)
       ? navigation(url.pathname)
-      : null;
+      : dynamicRoute(url.pathname);
   if (!answer) {
     return send(response, 404, {
       success: false,

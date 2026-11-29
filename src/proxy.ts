@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { parseListingParams } from '@/lib/catalog/listing-params';
 import { collectionExists, resolvePath } from '@/lib/catalog/path-cache';
 import { decideRoot, RESERVED_SEGMENTS } from '@/lib/catalog/resolve-root';
 import { previewToolsEnabled } from '@/lib/config/env';
@@ -100,6 +101,19 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   }
 
   if (passesThrough(pathname)) return NextResponse.next();
+
+  // The no-JavaScript price form sends rupees; the canonical listing URL is in paise (A2).
+  const search = request.nextUrl.searchParams;
+  if (search.has('priceMinRupees') || search.has('priceMaxRupees')) {
+    const input: Record<string, string[]> = {};
+    for (const key of new Set(search.keys())) input[key] = search.getAll(key);
+    const { redirect } = parseListingParams(input);
+    if (redirect !== null) {
+      const target = request.nextUrl.clone();
+      target.search = redirect;
+      return NextResponse.redirect(target, 307);
+    }
+  }
 
   const device = deviceFromUserAgent(request.headers.get('user-agent'));
   // Diagnostics answer only where preview tools are on; elsewhere they are the branded 404.

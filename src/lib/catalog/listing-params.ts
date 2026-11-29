@@ -163,12 +163,14 @@ export function withChange(params: ListingParams, change: Partial<ListingParams>
 /** Whether pages 1…N render together, and the API request that does it (A5). */
 export function pageWindow(
   page: number,
-  pageSize: number,
+  pageSize: number | null,
 ): {
   cumulative: boolean;
   apiPage: number;
-  limit: number;
+  limit?: number;
 } {
+  // Without the admin's page size, each page renders alone at the API's own default size.
+  if (pageSize === null) return { cumulative: page === 1, apiPage: page };
   const maxPages = Math.max(
     1,
     Math.min(MAX_CUMULATIVE_PAGES, Math.floor(API_MAX_LIMIT / pageSize)),
@@ -182,7 +184,7 @@ export function pageWindow(
 export function listingQuery(
   params: ListingParams,
   scope: { categorySlug?: string },
-  window: { apiPage: number; limit: number },
+  window: { apiPage: number; limit?: number },
 ): QueryParams {
   return {
     ...scope,

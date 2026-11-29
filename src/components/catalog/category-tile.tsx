@@ -37,26 +37,40 @@ export function CategoryCard({ category }: { category: CategoryNode }) {
   );
 }
 
+/** What a tile needs: a tree node, a landing child or a collection. */
+export interface TileSubject {
+  slug: string;
+  name: string;
+  iconMedia: CategoryNode['iconMedia'];
+  shortDescription?: string | null;
+  /** Shown under the name when above zero. */
+  count?: number;
+  href?: string;
+}
+
 /**
  * A 4:5 category tile (§3.1): the category's icon image (cropped to 4:5 when it was uploaded at
  * another ratio, D22), otherwise the typographic tile — the name in Fraunces on oat with a walnut
  * hairline (§8, D10).
  */
-export function CategoryTile({ category }: { category: CategoryNode }) {
+export function CategoryTile({ category }: { category: TileSubject }) {
   const image = resolveImage(category.iconMedia, {
     frame: 4 / 5,
     slot: 'category-tile',
     alt: '',
     crop: true,
   });
+  const href = category.href ?? categoryPath(category.slug);
+  const count =
+    category.count && category.count > 0 ? (
+      <span className="text-small text-ink-soft tabular">
+        {plural(category.count, { one: 'product', other: 'products' })}
+      </span>
+    ) : null;
   if (image) {
     return (
-      <Link
-        href={categoryPath(category.slug)}
-        prefetch={false}
-        className="group flex flex-col gap-3"
-      >
-        <span className="relative block aspect-[4/5] overflow-hidden rounded-sm bg-bg-media">
+      <Link href={href} prefetch={false} className="group flex flex-col gap-3">
+        <span className="relative block aspect-[4/5] overflow-hidden rounded-md bg-bg-media">
           <ResponsiveImage
             image={image}
             slot="tile"
@@ -64,18 +78,22 @@ export function CategoryTile({ category }: { category: CategoryNode }) {
             className="absolute inset-0 size-full transition-transform duration-(--d-4) ease-out group-hover:scale-[1.03] motion-reduce:transition-none"
           />
         </span>
-        <span className="font-display text-h3 text-ink">{category.name}</span>
+        <span className="flex flex-col gap-1">
+          <span className="font-display text-h3 text-ink">{category.name}</span>
+          {count}
+        </span>
       </Link>
     );
   }
   return (
     <Link
-      href={categoryPath(category.slug)}
+      href={href}
       prefetch={false}
-      className="group relative flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-sm bg-bg-media p-5 transition-colors duration-(--d-2) hover:bg-cream"
+      className="group relative flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-md bg-bg-media p-5 transition-colors duration-(--d-2) hover:bg-cream"
     >
       <span aria-hidden="true" className="absolute inset-x-5 top-5 h-px bg-walnut/60" />
       <span className="font-display text-h3 text-ink">{category.name}</span>
+      {count}
       {category.shortDescription ? (
         <span className="mt-2 line-clamp-3 text-small text-ink-soft">
           {category.shortDescription}

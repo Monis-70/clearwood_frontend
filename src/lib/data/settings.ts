@@ -30,6 +30,8 @@ export interface SiteSettings {
   /** `pricing.show_savings_badge`: whether a card may show "16% off". */
   showSavingsBadge: boolean;
   freeShippingThresholdPaise: number | null;
+  /** `catalog.default_page_size`: products per listing page (the admin's setting, 1–100). */
+  catalogPageSize: number | null;
 }
 
 export const SOCIAL_NETWORKS = [
@@ -56,6 +58,9 @@ const first = (...values: unknown[]): string | null => {
 
 const paise = (value: unknown): number | null =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+
+const pageSize = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 100 ? value : null;
 
 export function readSettings(input: unknown): SiteSettings {
   const parsed = raw.safeParse(input);
@@ -84,6 +89,7 @@ export function readSettings(input: unknown): SiteSettings {
     newsletterEnabled: map['site.newsletter_enabled'] === true,
     showSavingsBadge: map['pricing.show_savings_badge'] === true,
     freeShippingThresholdPaise: paise(map['pricing.free_shipping_threshold_paise']),
+    catalogPageSize: pageSize(map['catalog.default_page_size']),
   };
 }
 

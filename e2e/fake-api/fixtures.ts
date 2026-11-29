@@ -3,7 +3,14 @@ import type {
   NavigationMenuDto,
   NavigationNode,
 } from '../../src/contracts/shared/types/catalog';
-import type { ProductCardDto, ProductImageDto } from '../../src/contracts/shared/types/storefront';
+import type {
+  CategoryLandingDto,
+  CollectionDto,
+  ProductCardDto,
+  ProductImageDto,
+  ProductListDto,
+  ResolveResultDto,
+} from '../../src/contracts/shared/types/storefront';
 import { productCard } from '../../src/tests/fixtures/product';
 
 /**
@@ -272,3 +279,130 @@ export const home = {
   pricingBasis: 'DEFAULT',
   blocks: [],
 };
+
+/* -------------------------------------------------- Prompt 05: catalog routing and listings */
+
+/** The backend resolver: by the LAST segment (product, then category, then collection). */
+export function resolve(path: string): ResolveResultDto {
+  const last = path.split('/').filter(Boolean).pop() ?? '';
+  const base = { path, entity: null, redirectTo: null, statusCode: 200 };
+  if (last === 'old-fixture-seating') {
+    return { ...base, type: 'CATEGORY', redirectTo: '/fixture-seating', statusCode: 301 };
+  }
+  const node = tree.find((item) => item.slug === last);
+  if (node) {
+    return {
+      ...base,
+      type: 'CATEGORY',
+      entity: { id: node.id, slug: node.slug, name: node.name, type: 'CATEGORY' },
+    };
+  }
+  const card = cards.find((item) => item.slug === last);
+  if (card) {
+    return {
+      ...base,
+      type: 'PRODUCT',
+      entity: { id: card.id, slug: card.slug, name: card.name, type: 'PRODUCT' },
+    };
+  }
+  return { ...base, type: 'NOT_FOUND', statusCode: 404 };
+}
+
+const seo = (title: string, canonicalPath: string) => ({
+  title,
+  description: `${title} fixture listing.`,
+  keywords: null,
+  canonicalPath,
+});
+
+export function landing(slug: string): CategoryLandingDto | null {
+  const node = tree.find((item) => item.slug === slug);
+  if (!node) return null;
+  return {
+    category: {
+      id: node.id,
+      slug: node.slug,
+      name: node.name,
+      path: node.path,
+      depth: 0,
+      kind: 'STANDARD',
+      leadFormKey: null,
+      description: `${node.name} fixture description.\n\nA second paragraph.`,
+      shortDescription: node.shortDescription,
+      bannerMediaId: null,
+      mobileBannerMediaId: null,
+      bannerMedia: null,
+      mobileBannerMedia: null,
+    },
+    breadcrumbs: [{ slug: node.slug, name: node.name, path: `/${node.slug}` }],
+    children: [],
+    facetDefaults: [],
+    featured: [],
+    productCount: cards.length,
+    seo: seo(node.name, `/${node.slug}`),
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: node.name,
+        url: `/${node.slug}`,
+      },
+    ],
+  };
+}
+
+export const listing: ProductListDto = {
+  items: cards,
+  facets: [
+    {
+      key: 'availability',
+      kind: 'AVAILABILITY',
+      label: 'Availability',
+      attributeId: null,
+      inputType: null,
+      values: [
+        {
+          value: 'IN_STOCK',
+          label: 'In stock',
+          count: cards.filter((card) => card.inStock).length,
+          disabled: false,
+          selected: false,
+          colorHex: null,
+          swatchMediaId: null,
+          swatchImage: null,
+        },
+      ],
+    },
+  ],
+  appliedFilters: [],
+  availableSorts: [
+    { value: 'POPULARITY', label: 'Most popular', available: true },
+    { value: 'PRICE_ASC', label: 'Price: low to high', available: true },
+  ],
+  sort: 'POPULARITY',
+  pricingBasis: 'DEFAULT_GROUP',
+  priceBounds: { minPaise: 0, maxPaise: 0 },
+  nextCursor: null,
+  query: null,
+  totalCount: cards.length,
+};
+
+export const collections: CollectionDto[] = [
+  {
+    id: 'col-1',
+    slug: 'fixture-edit',
+    name: 'Fixture edit',
+    type: 'MANUAL',
+    description: 'Fixture collection description.',
+    imageMediaId: null,
+    bannerMediaId: null,
+    mobileBannerMediaId: null,
+    image: null,
+    banner: null,
+    mobileBanner: null,
+    productCount: cards.length,
+    startsAt: null,
+    endsAt: null,
+    lastEvaluatedAt: null,
+  },
+];

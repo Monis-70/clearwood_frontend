@@ -31,6 +31,20 @@ export function absoluteUrl(path: string): string {
   return new URL(path, site).toString();
 }
 
+/** The backend's JSON-LD with every site-relative `url`, `@id` and `item` made absolute. */
+export function absoluteJsonLd<T>(value: T): T {
+  if (Array.isArray(value)) return value.map((item) => absoluteJsonLd(item)) as T;
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [
+      key,
+      typeof item === 'string' && ['url', '@id', 'item'].includes(key) && /^\/(?!\/)/.test(item)
+        ? absoluteUrl(item)
+        : absoluteJsonLd(item),
+    ]),
+  ) as T;
+}
+
 const SAFE_HREF = /^(?:\/(?!\/)|https?:\/\/|mailto:|tel:)/i;
 
 /** Admin-entered links: site-relative, http(s), mailto or tel only. Anything else is dropped. */
