@@ -417,9 +417,9 @@ Desktop grid: `--cw-container-wide`, **12 columns**, block padding 72 px / 40 px
 | Brand | 3 | wordmark, the USP lines as a short list, one sentence of story | `site.usp_lines`; story from the `about-us` page excerpt or `seo.default_description` |
 | Shop | 2 | the MAIN "Furnitures" group headings (root categories), then "All Products" and "New Arrivals" | `GET /navigation/MAIN` |
 | FOOTER_PRIMARY columns | 2 each | **a top-level item with children becomes a column with that item as its heading; a flat menu becomes one column headed by the menu's `name`** | `GET /navigation/FOOTER_PRIMARY` |
-| Visit us | 2 | up to 2 stores: name, city, "Opening hours", a maps link | `GET /content/stores` |
+| Visit us | 2 | up to 3 stores (flagship first, then the API's order): name, city, a maps link; then "+N more showrooms", linked once a store page exists (amended 2026-11-30, D23) | `GET /content/stores` |
 | Contact | 3 | phone, WhatsApp, email, address, business hours, GSTIN display, then the configured socials as 24 px icons on a 44 px hit area | `GET /settings/public` |
-| Image panel | full width, above the columns | one 3:2 image + optional caption | `GET /content/banners?placement=FOOTER` → `media` (**after BC-3**; the row collapses to zero height until then) |
+| Image panel | full width, above the columns | the FOOTER banner: one 3:2 image, headline, subheadline and button, each only when set; with text, image 7/12 + text 5/12 (stacked on phones) in the banner's colours when AA (amended 2026-11-30, D23) | `GET /content/banners?placement=FOOTER` |
 | Legal strip | full width | `© {year} {site.name}` · the FOOTER_SECONDARY items · GSTIN | `GET /navigation/FOOTER_SECONDARY`, settings |
 
 * Today FOOTER_PRIMARY is **flat with 5 items** and FOOTER_SECONDARY is **flat with 5 items**
@@ -680,8 +680,10 @@ Fields (exactly the API's, `shared/src/schemas/enquiry.ts`): **name** (required)
 (bulk/partner forms only) · message · the hidden honeypot **`website`**. Optional numeric fields
 `quantity` and `budgetPaise` are shown only on `bulk-order` and `contract-work`. `categorySlug` and
 `productSlug` are filled from context, invisibly.
-A consent line under the submit button links `/privacy-policy`. Success replaces the form with the
-returned `reference`. 422 maps to fields; 429 gets "We've had a lot of enquiries in the last
+A consent line under the submit button links `/privacy-policy`. Success replaces the form with
+"Thank you — our workshop will contact you soon." and, when the settings have them, the shop phone
+(a `tel:` link) and opening hours; the returned `reference` is a database id and is never shown
+(amended 2026-11-30, D26). 422 maps to fields; 429 gets "We've had a lot of enquiries in the last
 minute — please try again shortly."
 **There is no file upload**, because `POST /enquiries` has no such field.
 
@@ -979,3 +981,12 @@ headlines. Prompt 04 asserts this by sampling the gradient's alpha at the text b
     replacing the separate "Why" section; New arrivals and Best sellers are one-row rails.
   * §12 — a category set without images renders compact text cards (name, count, arrow), never
     empty 4:5 frames.
+* **Fix-up session, 2026-11-30 (DECISIONS D23–D26):**
+  * §5.3 — primary nav labels **never wrap**; items that do not fit move, from the end, into a
+    **More** disclosure at the end of the row (priority+, measured before first paint).
+  * §5.6 — the image panel is the whole FOOTER banner: image (3:2), headline, subheadline and
+    button, each only when set; with any text the image takes 7 of 12 columns and the text sits
+    beside it (below it on phones) in the banner's colours when AA, else ink on oat. **Visit us**
+    shows up to **3** stores, flagship first, then "+N more showrooms".
+  * §5.17 — success shows a plain confirmation plus the shop phone and hours, **never** the
+    receipt's `reference` (a database id).

@@ -4,6 +4,35 @@
 
 ---
 
+## 2026-11-30 — Fix-up session (lead's list 0–8), before Prompt 05
+
+**Complete.** `npm run verify` green (219 tests, 7/7 gates, `/` 143.0 KB JS); `npm run e2e`
+13/13 (visual baselines unchanged); `npm run e2e:dev` 4/4; `npm run e2e:real` 10/12 (the 2
+failures come from local QA data: the newest arrival is a square upload without a hover image).
+
+**Done**
+
+* 0 The previous session's 9 files reviewed and committed as 4 commits (D22 crop + tiles, the
+  production review, `verify-production.sh`).
+* 1 Contracts pinned at backend `7a87ffb` (main): `linkUrlSchema` (tel:/mailto:); the admin-only
+  resolved-attributes route is pinned as not-for-storefront. tel:/mailto: menu items, banner
+  buttons and announcement links open in place (`AdminLink`, `isDeviceHref`), tested.
+* 2 `UMBRELLA_TAGS` + `endpoints.test.ts`: every cached endpoint carries catalog/nav/cms/settings;
+  DEPLOY.md step 4 documents `STOREFRONT_REVALIDATE_URL=http://localhost:7190/_cw/revalidate`.
+* 3–4 The whole FOOTER banner (subheadline, button, AA colours) and up to 3 showrooms (D23).
+* 5 Priority+ main navigation: labels never wrap, overflow in "More" (D25); verified at
+  1024/1280/1440 with 6/7/9 items in `e2e-dev/nav-overflow.spec.ts`.
+* 6 Enquiry confirmation without the raw id, with the shop phone and hours (D26).
+* 7 Tile `sizes` match the rail; a test proves every width is offered (D24). Home tiles stay at
+  320w until backend BC-11.
+* Local API restarted on `7a87ffb` (same QA launcher, `STOREFRONT_REVALIDATE_URL` → :3001),
+  `cwlocal:` keys flushed. Admin proof: a tel: banner button reached the storefront on the first
+  request after the save; a MySQL-only change (no push) stayed cached until revalidated.
+
+**Next step**: Prompt 05 (catalog browse), `docs/prompts/05-catalog-browse.md`.
+
+---
+
 ## 2026-10-07 — Prompt 03B (structure and responsiveness pass)
 
 **Complete.** `npm run verify` green; e2e fake (smoke + 7 visual baselines), real and dev green.

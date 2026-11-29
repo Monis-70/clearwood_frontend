@@ -648,3 +648,90 @@ banner were all absent from `/`. After: all three render in Edge (tile 283 × 35
 **Consequence.** A photo tile carries its name below the image and a typographic tile inside it,
 so a mixed rail has uneven captions: a design-QA item for Prompts 05/07, together with an admin
 hint that names each slot's ratio and an upload crop step.
+
+## D23 — The whole FOOTER banner, and up to three showrooms (fix-up, 2026-11-30)
+
+**Context.** The footer rendered a FOOTER banner's image and headline only, although the admin
+also sets a subheadline, a button (label, URL, style) and colours; at full width a 3:2 image was
+about 900 px tall at 1440 (PRODUCTION_REVIEW §5.1). "Visit us" showed `stores.slice(0, 2)`, and
+`getStores()` re-sorted the API's flagship-first order by `position`, so a flagship with a higher
+position could be hidden.
+
+**Decision.**
+
+* The banner renders image, headline, subheadline and button, each only when set; a text-only
+  banner renders without an image (the first banner with any content is used). With any text the
+  image takes 7 of 12 columns and the text sits beside it (stacked below 768), which also caps the
+  panel at about 530 px tall at 1440. An image-only banner keeps the full-width 3:2 frame.
+* Button: `ctaLabel` + `safeHref(ctaUrl)`; `PRIMARY | SECONDARY | LINK` → the `primary |
+  secondary | tertiary` button variants (`null` → primary). With a button, the image links to the
+  same place, `aria-hidden` and out of the tab order (the button is the one named link).
+* Colours: `readableColours()` — the announcement's rule (both hex, ≥ 4.5:1) — else ink on oat.
+  On admin colours the button uses `buttonClasses({ tone: 'panel' })`: primary filled with the
+  text colour and labelled in the background colour, secondary and link in the text colour, so
+  every variant inherits the pair's AA contrast whatever the admin picks.
+* Stores: flagship first, then the API's order (no re-sort), at most three, then "+N more
+  showrooms" as text; it links to `STORES_PATH` once Prompt 07 builds the store page.
+
+**Evidence.** `footer.test.tsx` (9 tests incl. axe); the local QA banner (`#1E1A16` / `#FFFFFF`,
+PRIMARY → `/contact-us`) renders in its colours; 4 local stores → 3 + "+1 more showroom".
+
+**Consequence.** Prompt 07 reuses `bannerCta()`, `readableColours()` and the `panel` tone for the
+other banner placements; it sets `STORES_PATH`.
+
+## D24 — Category tile sharpness (fix-up, 2026-11-30)
+
+**Context.** Home tiles looked soft on 2× desktop screens; their `srcset` held only 160w and
+320w. The resolver already offers every rendition at the frame's ratio: the category tree simply
+sends THUMB and SMALL (`PUBLIC_IMAGE_RENDITIONS.icon`); landing children send SMALL and MEDIUM.
+The tile's `sizes` said `25vw` from 1024 (480 px at 1920) for a tile that is 286 px at most.
+
+**Decision.** `sizes.tile` follows the home rail (46 % / 30 % / 4.5 visible, 287 px at the
+1360 px container). No `sizes` entry uses `var()` any more (a `sizes` attribute cannot read
+custom properties; the footer slots were silently `100vw`). `category-tile.test.tsx` proves a
+≥ 640w candidate is offered whenever the payload has one.
+
+**Evidence.** Test: THUMB/SMALL/MEDIUM/LARGE → `160w, 320w, 640w, 1024w` in both formats.
+
+**Consequence.** Home tiles stay at 320w until backend **BC-11** (`treeTile: SMALL, MEDIUM,
+LARGE`, 02B) — nothing in the storefront changes when it lands. Landing sub-category tiles
+(Prompt 05) get MEDIUM (640w) today.
+
+## D25 — Priority+ main navigation (fix-up, 2026-11-30)
+
+**Context.** With 7 MAIN items the desktop labels wrapped onto two lines at 1024–1440.
+
+**Decision.** Labels are `whitespace-nowrap` and items `shrink-0`. An inline script placed right
+after the list (CSP already allows inline scripts, D16) measures before the first paint, on every
+resize (ResizeObserver on the `<nav>`) and once the fonts load, and writes `data-visible` on the
+list (`suppressHydrationWarning` there only). CSS generated for the item count hides items past
+k and shows a **More** disclosure (NavDisclosure, list panel aligned to its end) whose list holds
+every item but shows only the moved ones, one level of children deep. Without the script all
+items show and More stays hidden. Items move from the end, so the admin's order decides priority.
+
+**Evidence.** Live header: 3 / 5 / 6 of 7 items in the row at 1024 / 1280 / 1440;
+`/_cw/design` specimens of 6, 7 and 9 items: `e2e-dev/nav-overflow.spec.ts` (no wrapped label,
+the row inside the nav, More = exactly the moved items, Enter / Tab / Escape) under the console
+guard; `desktop-nav.test.tsx` runs the shipped measuring source on given geometry.
+
+**Consequence.** No React state or extra client JS; each desktop page carries about 1.1 KB of
+inline script and 1.3 KB of generated CSS (7 items), before compression. The design board
+carries the 6/7/9 specimens for future checks.
+
+## D26 — Admin links, backend refresh, enquiry confirmation (fix-up, 2026-11-30)
+
+* **tel: and mailto:** (backend `linkUrlSchema`, 7a87ffb) are accepted by `safeHref` as before
+  (no wider allowlist). `isDeviceHref` marks them: never `target=_blank` (the admin's new-tab flag
+  is dropped for them in `toNavEntries`), never prefetched. `AdminLink` renders admin hrefs: site
+  paths via `next/link` (no prefetch), anything else as a plain anchor.
+* **Backend-driven refresh** (backend e591889): the API posts `{tags}` from exactly `catalog`,
+  `nav`, `cms`, `settings` to `POST /_cw/revalidate`. `UMBRELLA_TAGS` documents the set and
+  `endpoints.test.ts` fails for any cached endpoint without one of them. Production:
+  `STOREFRONT_REVALIDATE_URL=http://localhost:7190/_cw/revalidate`, secret equal to
+  `CLEARWOOD_REVALIDATE_SECRET`, one storefront process (DEPLOY.md step 4).
+* **Enquiry confirmation**: "Thank you — our workshop will contact you soon." plus the shop phone
+  and hours from the settings; the receipt's `reference` (a database id) is never shown. The phone
+  and hours reach the lazy dialog through `EnquiryContactProvider`, set once by `DeviceShell`.
+* **Admin-only route** `GET /admin/catalog/categories/{id}/attributes/resolved` (backend bc3c7a2)
+  is not for the storefront: excluded from the pinned inventory (admin prefix) and refused by
+  `coverage:check` if declared, pinned by `scripts/coverage/check.test.ts`.
