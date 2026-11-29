@@ -1,5 +1,12 @@
+import { http, HttpResponse } from 'msw';
 import { NextRequest } from 'next/server';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { ResolveResultDto } from '@shared/types/storefront';
+
+import { clearPathCache } from '@/lib/catalog/path-cache';
+import { TEST_API } from '@/tests/handlers';
+import { server } from '@/tests/msw';
 
 import { proxy } from './proxy';
 
@@ -15,22 +22,104 @@ const rewrittenTo = (response: Response) => {
   return target ? new URL(target).pathname : null;
 };
 
+const answer = (overrides: Partial<ResolveResultDto>): ResolveResultDto => ({
+  type: 'NOT_FOUND',
+  path: '/',
+  entity: null,
+  redirectTo: null,
+  statusCode: 404,
+  ...overrides,
+});
+
+const entity = (slug: string, type: 'CATEGORY' | 'PRODUCT') => ({
+  id: slug,
+  slug,
+  name: slug,
+  type,
+});
+
+/** The backend resolver, answering by the LAST segment like the real one. */
+const RESOLVER: Record<string, ResolveResultDto> = {
+  sofas: answer({ type: 'CATEGORY', entity: entity('sofas', 'CATEGORY') }),
+  'fabric-sofas': answer({ type: 'CATEGORY', entity: entity('fabric-sofas', 'CATEGORY') }),
+  'teak-bed': answer({ type: 'PRODUCT', entity: entity('teak-bed', 'PRODUCT') }),
+  'old-sofas': answer({ type: 'CATEGORY', redirectTo: '/sofas', statusCode: 301 }),
+  evil: answer({ type: 'CATEGORY', redirectTo: '//evil.example/x', statusCode: 301 }),
+};
+
+let resolverCalls = 0;
+beforeEach(() => {
+  clearPathCache();
+  resolverCalls = 0;
+  server.use(
+    http.get(`${TEST_API}/catalog/resolve`, ({ request }) => {
+      resolverCalls += 1;
+      const path = new URL(request.url).searchParams.get('path') ?? '';
+      const last = path.split('/').filter(Boolean).pop() ?? '';
+      if (last === 'broken') return new HttpResponse(null, { status: 503 });
+      return HttpResponse.json({ success: true, data: RESOLVER[last] ?? answer({ path }) });
+    }),
+    http.get(`${TEST_API}/catalog/collections/:slug`, ({ params }) =>
+      params.slug === 'festive'
+        ? HttpResponse.json({ success: true, data: { collection: {}, products: {} } })
+        : HttpResponse.json({ success: false, error: { code: 'NOT_FOUND' } }, { status: 404 }),
+    ),
+  );
+});
+
 describe('proxy', () => {
-  it('rewrites pages to the device segment from the user agent', () => {
-    expect(rewrittenTo(run('/'))).toBe('/desktop');
-    expect(rewrittenTo(run('/sofas'))).toBe('/desktop/sofas');
-    expect(rewrittenTo(run('/', MOBILE_UA))).toBe('/mobile');
-    expect(rewrittenTo(run('/products/teak-bed?variant=2', MOBILE_UA))).toBe(
+  it('rewrites pages to the device segment from the user agent', async () => {
+    expect(rewrittenTo(await run('/'))).toBe('/desktop');
+    expect(rewrittenTo(await run('/', MOBILE_UA))).toBe('/mobile');
+    expect(rewrittenTo(await run('/products/teak-bed?variant=2', MOBILE_UA))).toBe(
       '/mobile/products/teak-bed',
     );
   });
 
-  it('keeps the query string on a rewrite', () => {
-    const target = run('/sofas?sort=newest').headers.get('x-middleware-rewrite');
-    expect(target && new URL(target).search).toBe('?sort=newest');
+  it('serves a live category from the internal landing route, keeping the query', async () => {
+    const response = await run('/sofas?sort=NEWEST');
+    expect(rewrittenTo(response)).toBe('/desktop/c/sofas');
+    expect(new URL(response.headers.get('x-middleware-rewrite') ?? '').search).toBe('?sort=NEWEST');
+    expect(rewrittenTo(await run('/sofas', MOBILE_UA))).toBe('/mobile/c/sofas');
   });
 
-  it('301s /c/{slug} to the canonical category path (last segment)', () => {
+  it('301s nested paths, product slugs at the root and renamed slugs, keeping filters', async () => {
+    for (const [path, location] of [
+      ['/sofas/fabric-sofas', 'http://localhost:3001/fabric-sofas'],
+      ['/teak-bed', 'http://localhost:3001/products/teak-bed'],
+      ['/old-sofas?inStockOnly=true', 'http://localhost:3001/sofas?inStockOnly=true'],
+    ]) {
+      const response = await run(path ?? '');
+      expect(response.status, path).toBe(301);
+      expect(response.headers.get('location')).toBe(location);
+    }
+  });
+
+  it('leaves unknown paths and unsafe redirect targets unmatched: the server-rendered 404', async () => {
+    expect(rewrittenTo(await run('/no-such-thing'))).toBe('/desktop/no-such-thing');
+    expect(rewrittenTo(await run('/a/b/no-such-thing'))).toBe('/desktop/a/b/no-such-thing');
+    const unsafe = await run('/evil');
+    expect(unsafe.status).not.toBe(301);
+    expect(rewrittenTo(unsafe)).toBe('/desktop/evil');
+  });
+
+  it('asks the resolver once per path per minute, and tries the landing when it is down', async () => {
+    await run('/sofas');
+    await run('/sofas?page=2');
+    expect(resolverCalls).toBe(1);
+    expect(rewrittenTo(await run('/broken'))).toBe('/desktop/c/broken');
+    expect(rewrittenTo(await run('/x/broken'))).toBe('/desktop/x/broken');
+  });
+
+  it('never resolves reserved first segments, and 404s an unknown collection', async () => {
+    expect(rewrittenTo(await run('/products'))).toBe('/desktop/products');
+    expect(rewrittenTo(await run('/collections'))).toBe('/desktop/collections');
+    expect(rewrittenTo(await run('/collections/festive'))).toBe('/desktop/collections/festive');
+    expect(rewrittenTo(await run('/collections/gone'))).toBe('/desktop/collections/gone/-');
+    expect(resolverCalls).toBe(0);
+  });
+
+  it('301s /c/{slug} to the canonical category path (last segment)', async () => {
     for (const [path, location] of [
       ['/c/sofas', 'http://localhost:3001/sofas'],
       ['/c/furniture/sofas', 'http://localhost:3001/sofas'],
@@ -38,13 +127,13 @@ describe('proxy', () => {
       ['/c', 'http://localhost:3001/'],
       ['/c/%E0%A4%A', 'http://localhost:3001/'],
     ]) {
-      const response = run(path ?? '');
+      const response = await run(path ?? '');
       expect(response.status).toBe(301);
       expect(response.headers.get('location')).toBe(location);
     }
   });
 
-  it('passes API-owned and file paths through untouched', () => {
+  it('passes API-owned and file paths through untouched', async () => {
     for (const path of [
       '/health',
       '/ready',
@@ -54,19 +143,19 @@ describe('proxy', () => {
       '/favicon.ico',
       '/icon.png',
     ]) {
-      const response = run(path);
+      const response = await run(path);
       expect(rewrittenTo(response)).toBeNull();
       expect(response.headers.get('x-middleware-next')).toBe('1');
     }
   });
 
-  it('serves diagnostics only with preview tools, but always serves /_cw/revalidate', () => {
-    expect(run('/_cw/status').headers.get('x-middleware-next')).toBe('1');
+  it('serves diagnostics only with preview tools, but always serves /_cw/revalidate', async () => {
+    expect((await run('/_cw/status')).headers.get('x-middleware-next')).toBe('1');
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('CLEARWOOD_PREVIEW_TOOLS', '');
-    expect(rewrittenTo(run('/_cw/status'))).toBe('/desktop/_cw/status');
-    expect(run('/_cw/revalidate').headers.get('x-middleware-next')).toBe('1');
+    expect(rewrittenTo(await run('/_cw/status'))).toBe('/desktop/_cw/status');
+    expect((await run('/_cw/revalidate')).headers.get('x-middleware-next')).toBe('1');
     vi.stubEnv('CLEARWOOD_PREVIEW_TOOLS', '1');
-    expect(run('/_cw/status').headers.get('x-middleware-next')).toBe('1');
+    expect((await run('/_cw/status')).headers.get('x-middleware-next')).toBe('1');
   });
 });

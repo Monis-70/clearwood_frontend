@@ -4,6 +4,7 @@ import { revalidateTag } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 
+import { clearPathCache } from '@/lib/catalog/path-cache';
 import { config } from '@/lib/config';
 
 /**
@@ -50,5 +51,7 @@ export async function POST(request: NextRequest) {
   const tags = [...new Set(parsed.data.tags)];
   // Expire now: the next request renders fresh data instead of serving stale content once more.
   for (const tag of tags) revalidateTag(tag, { expire: 0 });
+  // The proxy's view of catalog paths (renamed or removed slugs) follows the same signal.
+  if (tags.includes('catalog')) clearPathCache();
   return NextResponse.json({ revalidated: tags }, { headers: noStore });
 }

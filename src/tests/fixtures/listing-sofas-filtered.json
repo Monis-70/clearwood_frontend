@@ -1,0 +1,799 @@
+{
+  "capturedFrom": "GET /api/v1/catalog/products (local stack, backend 7a87ffb, 2026-11-30)",
+  "query": "categorySlug=sofas&limit=2&attributeValueIds=cmuhdg2uz000lr9gk0q5m6rka&inStockOnly=true&priceMin=2000000",
+  "data": {
+    "facets": [
+      {
+        "key": "COLOUR",
+        "kind": "ATTRIBUTE",
+        "label": "Colour",
+        "attributeId": "cmuhdg2uo000jr9gkfl6mm4oi",
+        "inputType": "SWATCH_COLOR",
+        "values": [
+          {
+            "value": "cmuhdg2uz000lr9gk0q5m6rka",
+            "label": "Beige",
+            "count": 6,
+            "disabled": false,
+            "selected": true,
+            "colorHex": "#D9CBB3",
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg2va000nr9gksdwg15yy",
+            "label": "Ivory",
+            "count": 2,
+            "disabled": false,
+            "selected": false,
+            "colorHex": "#F3EDE3",
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg2vi000pr9gkkcxmaqgz",
+            "label": "Charcoal",
+            "count": 8,
+            "disabled": false,
+            "selected": false,
+            "colorHex": "#36383B",
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg2vq000rr9gkqbetm3hc",
+            "label": "Grey",
+            "count": 4,
+            "disabled": false,
+            "selected": false,
+            "colorHex": "#9AA0A6",
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg2vz000tr9gky793wrok",
+            "label": "Walnut Brown",
+            "count": 2,
+            "disabled": false,
+            "selected": false,
+            "colorHex": "#6B4A33",
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg2w8000vr9gke8h3k9hi",
+            "label": "Tan",
+            "count": 3,
+            "disabled": false,
+            "selected": false,
+            "colorHex": "#B5743F",
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg2wi000xr9gka4y7da7h",
+            "label": "Rust",
+            "count": 2,
+            "disabled": false,
+            "selected": false,
+            "colorHex": "#B4613A",
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg2wq000zr9gkvgxeire9",
+            "label": "Olive",
+            "count": 4,
+            "disabled": false,
+            "selected": false,
+            "colorHex": "#7E8C77",
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg2wy0011r9gkkd6ir4sx",
+            "label": "Navy",
+            "count": 3,
+            "disabled": false,
+            "selected": false,
+            "colorHex": "#2C3E55",
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg2x80013r9gkzc2d94kn",
+            "label": "Mustard",
+            "count": 1,
+            "disabled": false,
+            "selected": false,
+            "colorHex": "#C9932F",
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg2xf0015r9gk9adegeke",
+            "label": "Wine",
+            "count": 2,
+            "disabled": false,
+            "selected": false,
+            "colorHex": "#7A2E3A",
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg2xo0017r9gkk5dlzi1w",
+            "label": "Off-White",
+            "count": 2,
+            "disabled": false,
+            "selected": false,
+            "colorHex": "#FAF7F2",
+            "swatchMediaId": null,
+            "swatchImage": null
+          }
+        ]
+      },
+      {
+        "key": "FABRIC",
+        "kind": "ATTRIBUTE",
+        "label": "Fabric",
+        "attributeId": "cmuhdg2xv0019r9gk9xnaplqw",
+        "inputType": "SELECT",
+        "values": [
+          {
+            "value": "cmuhdg2y3001br9gk8lo5cg94",
+            "label": "Cotton",
+            "count": 2,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg2yb001dr9gk656s0dh1",
+            "label": "Linen",
+            "count": 1,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg2yk001fr9gk9esefdh2",
+            "label": "Velvet",
+            "count": 2,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg2ys001hr9gk6pg807nu",
+            "label": "Chenille",
+            "count": 1,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg2z1001jr9gkg6z02ogf",
+            "label": "Jacquard",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg2z8001lr9gku2agt6cy",
+            "label": "Suede",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg2zf001nr9gk06qzb7je",
+            "label": "Boucle",
+            "count": 1,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg2zo001pr9gk0iqfrd16",
+            "label": "Leatherette",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg2zv001rr9gk09k0x8tb",
+            "label": "Genuine Leather",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg302001tr9gkpm99tpd8",
+            "label": "Polyester Blend",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg309001vr9gkmh3nzzun",
+            "label": "Outdoor Weave",
+            "count": 2,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          }
+        ]
+      },
+      {
+        "key": "SEATER",
+        "kind": "ATTRIBUTE",
+        "label": "Seating capacity",
+        "attributeId": "cmuhdg33b002pr9gkrpvgkzww",
+        "inputType": "SELECT",
+        "values": [
+          {
+            "value": "cmuhdg33i002rr9gk30em2kbp",
+            "label": "1 Seater",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg33q002tr9gklp8mb2lm",
+            "label": "2 Seater",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg33x002vr9gkr38lws41",
+            "label": "3 Seater",
+            "count": 1,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg346002xr9gk93ixy5pj",
+            "label": "4 Seater",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg34d002zr9gk0vzeu375",
+            "label": "5 Seater",
+            "count": 1,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg34k0031r9gk2lr29bsc",
+            "label": "6 Seater",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg34s0033r9gkvl17ixrc",
+            "label": "7 Seater",
+            "count": 1,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg34y0035r9gkgwayla3h",
+            "label": "8 Seater",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg3560037r9gkg19j251h",
+            "label": "9 Seater",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg35c0039r9gks9oznaj8",
+            "label": "3+1+1",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg35k003br9gkppu7ptqa",
+            "label": "L-Shaped",
+            "count": 1,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg35p003dr9gkvsq8x2mj",
+            "label": "U-Shaped",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          }
+        ]
+      },
+      {
+        "key": "FILLING",
+        "kind": "ATTRIBUTE",
+        "label": "Filling",
+        "attributeId": "cmuhdg3bf004tr9gkbpmvznat",
+        "inputType": "SELECT",
+        "values": [
+          {
+            "value": "cmuhdg3bn004vr9gkp9o35gyg",
+            "label": "HR Foam",
+            "count": 4,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg3bt004xr9gks1ny2k2w",
+            "label": "Memory Foam",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg3c2004zr9gkre8d3zeh",
+            "label": "Duck Feather",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg3c90051r9gkvna2k0qg",
+            "label": "Fibre",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg3cj0053r9gkhxjqy2pn",
+            "label": "Coir",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg3cq0055r9gkzsu6rjhe",
+            "label": "Bonnell Spring",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg3cy0057r9gknpsg6ak8",
+            "label": "Pocket Spring",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          }
+        ]
+      },
+      {
+        "key": "ARM_STYLE",
+        "kind": "ATTRIBUTE",
+        "label": "Arm style",
+        "attributeId": "cmuhdg3d50059r9gka53ablml",
+        "inputType": "SELECT",
+        "values": [
+          {
+            "value": "cmuhdg3dc005br9gkj90bplmi",
+            "label": "Track Arm",
+            "count": 2,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg3dj005dr9gko41u0omi",
+            "label": "Rolled Arm",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg3dp005fr9gki7aqgpnw",
+            "label": "Flared Arm",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg3dy005hr9gk9m3jhw94",
+            "label": "Sloped Arm",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg3e6005jr9gkhorw81nc",
+            "label": "Armless",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdg3ef005lr9gke31byclr",
+            "label": "Wooden Arm",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          }
+        ]
+      },
+      {
+        "key": "brand",
+        "kind": "BRAND",
+        "label": "Brand",
+        "attributeId": null,
+        "inputType": null,
+        "values": [
+          {
+            "value": "cmuhdkjsq08cjr9gk8lio5xz4",
+            "label": "ClearWood",
+            "count": 5,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "cmuhdkkbb08ddr9gkhk7oofsc",
+            "label": "ClearWood Outdoor",
+            "count": 1,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          }
+        ]
+      },
+      {
+        "key": "price",
+        "kind": "PRICE",
+        "label": "Price",
+        "attributeId": null,
+        "inputType": null,
+        "values": [],
+        "minPaise": 3299900,
+        "maxPaise": 9099870,
+        "buckets": [
+          {
+            "fromPaise": 3299900,
+            "toPaise": 3879896,
+            "count": 1
+          },
+          {
+            "fromPaise": 3879897,
+            "toPaise": 4459893,
+            "count": 2
+          },
+          {
+            "fromPaise": 6199885,
+            "toPaise": 6779881,
+            "count": 1
+          },
+          {
+            "fromPaise": 7359879,
+            "toPaise": 7939875,
+            "count": 1
+          },
+          {
+            "fromPaise": 8519873,
+            "toPaise": 9099870,
+            "count": 1
+          }
+        ]
+      },
+      {
+        "key": "availability",
+        "kind": "AVAILABILITY",
+        "label": "Availability",
+        "attributeId": null,
+        "inputType": null,
+        "values": [
+          {
+            "value": "IN_STOCK",
+            "label": "In stock",
+            "count": 6,
+            "disabled": false,
+            "selected": true,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "OUT_OF_STOCK",
+            "label": "Out of stock",
+            "count": 0,
+            "disabled": true,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          }
+        ]
+      },
+      {
+        "key": "rating",
+        "kind": "RATING",
+        "label": "Customer rating",
+        "attributeId": null,
+        "inputType": null,
+        "values": [
+          {
+            "value": "4",
+            "label": "4 stars & up",
+            "count": 6,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "3",
+            "label": "3 stars & up",
+            "count": 6,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "2",
+            "label": "2 stars & up",
+            "count": 6,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "1",
+            "label": "1 stars & up",
+            "count": 6,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          }
+        ]
+      },
+      {
+        "key": "flags",
+        "kind": "FLAG",
+        "label": "Other",
+        "attributeId": null,
+        "inputType": null,
+        "values": [
+          {
+            "value": "madeToOrder",
+            "label": "Made to order",
+            "count": 1,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "customizable",
+            "label": "Customisable",
+            "count": 1,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          },
+          {
+            "value": "onSale",
+            "label": "On sale",
+            "count": 2,
+            "disabled": false,
+            "selected": false,
+            "colorHex": null,
+            "swatchMediaId": null,
+            "swatchImage": null
+          }
+        ]
+      }
+    ],
+    "appliedFilters": [
+      {
+        "key": "categorySlug",
+        "values": ["sofas"],
+        "label": "Category"
+      },
+      {
+        "key": "attributeValueIds",
+        "values": ["cmuhdg2uz000lr9gk0q5m6rka"],
+        "label": "Options"
+      },
+      {
+        "key": "price",
+        "values": ["2000000", ""],
+        "label": "Price"
+      },
+      {
+        "key": "inStockOnly",
+        "values": ["true"],
+        "label": "In stock"
+      }
+    ],
+    "availableSorts": [
+      {
+        "value": "RELEVANCE",
+        "label": "Most relevant",
+        "available": false
+      },
+      {
+        "value": "PRICE_ASC",
+        "label": "Price: low to high",
+        "available": true
+      },
+      {
+        "value": "PRICE_DESC",
+        "label": "Price: high to low",
+        "available": true
+      },
+      {
+        "value": "NEWEST",
+        "label": "Newest first",
+        "available": true
+      },
+      {
+        "value": "POPULARITY",
+        "label": "Most popular",
+        "available": true
+      },
+      {
+        "value": "BEST_SELLING",
+        "label": "Best selling",
+        "available": true
+      },
+      {
+        "value": "RATING",
+        "label": "Top rated",
+        "available": true
+      },
+      {
+        "value": "NAME_ASC",
+        "label": "Name: A to Z",
+        "available": true
+      },
+      {
+        "value": "CURATED",
+        "label": "Recommended",
+        "available": true
+      }
+    ],
+    "sort": "POPULARITY",
+    "priceBounds": {
+      "minPaise": 3299900,
+      "maxPaise": 13999900
+    },
+    "totalCount": 6,
+    "pricingBasis": "DEFAULT_GROUP"
+  },
+  "meta": {
+    "page": 1,
+    "limit": 2,
+    "total": 6,
+    "totalPages": 3,
+    "hasNext": true
+  }
+}
