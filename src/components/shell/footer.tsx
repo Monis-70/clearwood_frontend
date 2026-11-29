@@ -1,15 +1,23 @@
 import { cacheLife } from 'next/cache';
 import { Clock, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { Container } from '@/components/layout/container';
 import { ResponsiveImage } from '@/components/media/responsive-image';
+import { AdminLink } from '@/components/ui/admin-link';
+import { buttonClasses } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
+import { bannerCta } from '@/lib/banner';
+import { cn } from '@/lib/cn';
+import { readableColours } from '@/lib/color';
 import type { Banner, Store } from '@/lib/data/content';
 import type { SiteSettings, SocialNetwork } from '@/lib/data/settings';
+import { plural } from '@/lib/format';
+import { devWarn } from '@/lib/log';
 import { resolveImage } from '@/lib/media/resolve';
 import type { NavEntry } from '@/lib/navigation';
+import { STORES_PATH } from '@/lib/urls';
 
 import { telHref, whatsappHref } from './utility-bar';
 import { Wordmark } from './wordmark';
@@ -74,15 +82,13 @@ function LinkList({ links }: { links: NavEntry[] }) {
       {links.map((link) =>
         link.href ? (
           <li key={link.id}>
-            <Link
+            <AdminLink
               href={link.href}
-              prefetch={false}
-              target={link.newTab ? '_blank' : undefined}
-              rel={link.newTab ? 'noopener noreferrer' : undefined}
+              newTab={link.newTab}
               className="inline-flex min-h-11 items-center text-small text-ink-soft transition-colors duration-(--d-1) hover:text-ink md:min-h-9"
             >
               {link.label}
-            </Link>
+            </AdminLink>
           </li>
         ) : null,
       )}
@@ -91,7 +97,7 @@ function LinkList({ links }: { links: NavEntry[] }) {
 }
 
 /** A link column: an accordion on phones, an open column from 768 (§5.6, zero JavaScript). */
-function FooterColumn({ column }: { column: Column }) {
+export function FooterColumn({ column }: { column: Column }) {
   return (
     <div className={column.links.length > 8 ? 'lg:col-span-2' : undefined}>
       <details className="group border-b border-line md:hidden">
@@ -128,6 +134,167 @@ function ContactRow({ icon, children }: { icon: typeof Phone; children: ReactNod
 }
 
 /**
+ * The FOOTER banner above the columns (§5.6 as amended, DECISIONS D23): the 3:2 image, then its
+ * headline, subheadline and button, each only when the admin set it. With any text, the image
+ * takes 7 of 12 columns and the text sits beside it (below it on phones) in the banner's own
+ * colours when that pair is AA, else on oat. With a button, the image links to the same place
+ * (hidden from assistive technology and the tab order: the button is the one named link).
+ */
+export function FooterBanner({ banner }: { banner: Banner }) {
+  const headline = banner.headline?.trim() || null;
+  const subheadline = banner.subheadline?.trim() || null;
+  const cta = bannerCta(banner);
+  const hasText = Boolean(headline || subheadline || cta);
+  const image = resolveImage(banner.media, {
+    frame: 3 / 2,
+    slot: 'footer-panel',
+    alt: banner.altText ?? '',
+    crop: true,
+  });
+  if (!image && !hasText) return null;
+
+  const colours = readableColours(banner.backgroundHex, banner.textHex);
+  if (!colours && (banner.backgroundHex || banner.textHex)) {
+    devWarn('footer banner: its colours are below 4.5:1 (or not colours); using ink on oat.');
+  }
+  const panelStyle = colours
+    ? ({
+        backgroundColor: colours.background,
+        color: colours.text,
+        '--cw-panel-bg': colours.background,
+        '--cw-panel-fg': colours.text,
+      } as CSSProperties)
+    : undefined;
+
+  const picture = image ? (
+    <span className="relative block aspect-[3/2] overflow-hidden bg-bg-media">
+      <ResponsiveImage
+        image={image}
+        slot={hasText ? 'footerPanelSplit' : 'footerPanel'}
+        className="absolute inset-0 size-full"
+      />
+    </span>
+  ) : null;
+
+  return (
+    <Container width="wide" className="pt-10">
+      <div
+        data-footer-banner
+        className={cn(
+          'overflow-hidden rounded-sm',
+          image && hasText && 'grid md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]',
+        )}
+      >
+        {picture && cta ? (
+          <AdminLink href={cta.href} tabIndex={-1} aria-hidden="true" className="block">
+            {picture}
+          </AdminLink>
+        ) : (
+          picture
+        )}
+        {hasText ? (
+          <div
+            className={cn(
+              'flex flex-col justify-center gap-4 p-6 md:p-10',
+              !colours && 'bg-oat text-ink',
+            )}
+            style={panelStyle}
+          >
+            {headline ? <p className="font-display text-h2">{headline}</p> : null}
+            {subheadline ? (
+              <p className={cn('max-w-(--cw-prose) text-body', !colours && 'text-ink-soft')}>
+                {subheadline}
+              </p>
+            ) : null}
+            {cta ? (
+              <AdminLink
+                href={cta.href}
+                className={buttonClasses({
+                  variant: cta.variant,
+                  size: 'compact',
+                  tone: colours ? 'panel' : 'default',
+                  className: 'self-start',
+                })}
+              >
+                {cta.label}
+              </AdminLink>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </Container>
+  );
+}
+
+export const FOOTER_STORE_LIMIT = 3;
+
+/** The flagship first, then the API's order; at most three, and how many more there are. */
+export function footerStores(stores: readonly Store[]): { visible: Store[]; more: number } {
+  const ordered = [
+    ...stores.filter((store) => store.isFlagship),
+    ...stores.filter((store) => !store.isFlagship),
+  ];
+  return {
+    visible: ordered.slice(0, FOOTER_STORE_LIMIT),
+    more: Math.max(0, ordered.length - FOOTER_STORE_LIMIT),
+  };
+}
+
+/**
+ * "Visit us" (§5.6 as amended, D23): up to three stores, then "+N more showrooms", which links
+ * to the store list only once that page exists (`STORES_PATH`).
+ */
+export function FooterStores({
+  stores,
+  moreHref = STORES_PATH,
+}: {
+  stores: readonly Store[];
+  moreHref?: string | null;
+}) {
+  const { visible, more } = footerStores(stores);
+  if (visible.length === 0) return null;
+  const moreLabel = `+${plural(more, { one: 'more showroom', other: 'more showrooms' })}`;
+  return (
+    <div>
+      <h2 className="mb-3 text-small font-semibold tracking-[0.06em] text-ink uppercase">
+        Visit us
+      </h2>
+      <ul className="flex flex-col gap-4">
+        {visible.map((store) => (
+          <li key={store.id} className="text-small text-ink-soft">
+            <p className="font-medium text-ink">{store.name}</p>
+            {store.city ? <p>{store.city}</p> : null}
+            {store.mapsUrl ? (
+              <a
+                href={store.mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center text-action underline underline-offset-4 md:min-h-9"
+              >
+                Directions
+              </a>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {more > 0 ? (
+        moreHref ? (
+          <Link
+            href={moreHref}
+            prefetch={false}
+            className="mt-3 inline-flex min-h-11 items-center text-small font-medium text-action underline underline-offset-4 md:min-h-9"
+          >
+            {moreLabel}
+          </Link>
+        ) : (
+          <p className="mt-3 text-small text-ink-soft">{moreLabel}</p>
+        )
+      ) : null}
+    </div>
+  );
+}
+
+/**
  * §5.6 / D4 / PAGE_BLUEPRINTS §2, entirely data-driven: brand, Shop (MAIN groups), FOOTER_PRIMARY
  * columns, Visit us (stores), Contact (settings), the optional image panel (FOOTER banner) and the
  * legal strip (FOOTER_SECONDARY). Every region disappears when its data does.
@@ -154,37 +321,14 @@ export async function SiteFooter({
     ...(shop.length > 0 ? [{ id: 'footer-shop', title: 'Shop', links: shop }] : []),
     ...footerColumns(primaryName, primary),
   ];
-  const panel = banner
-    ? resolveImage(banner.media, {
-        frame: 3 / 2,
-        slot: 'footer-panel',
-        alt: banner.altText ?? '',
-        crop: true,
-      })
-    : null;
-  const visible = stores.slice(0, 2);
+  const hasStores = stores.length > 0;
   const middle =
     columns.reduce((tracks, column) => tracks + (column.links.length > 8 ? 2 : 1), 0) +
-    (visible.length > 0 ? 1 : 0);
+    (hasStores ? 1 : 0);
 
   return (
     <footer className="mt-auto border-t border-line bg-cream">
-      {panel ? (
-        <Container width="wide" className="pt-10">
-          <figure className="overflow-hidden rounded-sm">
-            <span className="relative block aspect-[3/2] overflow-hidden">
-              <ResponsiveImage
-                image={panel}
-                slot="footerPanel"
-                className="absolute inset-0 size-full"
-              />
-            </span>
-            {banner?.headline ? (
-              <figcaption className="mt-3 text-small text-ink-soft">{banner.headline}</figcaption>
-            ) : null}
-          </figure>
-        </Container>
-      ) : null}
+      {banner ? <FooterBanner banner={banner} /> : null}
       <Container
         width="wide"
         className="grid gap-x-10 gap-y-8 py-12 md:grid-cols-2 lg:grid-cols-(--cw-footer-grid) lg:py-18"
@@ -215,31 +359,7 @@ export async function SiteFooter({
           <FooterColumn key={column.id} column={column} />
         ))}
 
-        {visible.length > 0 ? (
-          <div>
-            <h2 className="mb-3 text-small font-semibold tracking-[0.06em] text-ink uppercase">
-              Visit us
-            </h2>
-            <ul className="flex flex-col gap-4">
-              {visible.map((store) => (
-                <li key={store.id} className="text-small text-ink-soft">
-                  <p className="font-medium text-ink">{store.name}</p>
-                  {store.city ? <p>{store.city}</p> : null}
-                  {store.mapsUrl ? (
-                    <a
-                      href={store.mapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-11 items-center text-action underline underline-offset-4 md:min-h-9"
-                    >
-                      Directions
-                    </a>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
+        {hasStores ? <FooterStores stores={stores} /> : null}
 
         <div className="md:col-span-2 lg:col-span-1">
           <h2 className="mb-3 text-small font-semibold tracking-[0.06em] text-ink uppercase">

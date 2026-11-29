@@ -21,6 +21,18 @@ const VARIANT: Record<ButtonVariant, string> = {
     'border border-danger text-danger hover:bg-danger/8 aria-disabled:hover:bg-transparent',
 };
 
+/**
+ * On a panel in the admin's own colours (a banner whose pair passed AA), which sets
+ * `--cw-panel-bg` and `--cw-panel-fg`: the buttons are drawn in those two colours, so they stay
+ * readable on any background the admin picks.
+ */
+const ON_PANEL: Partial<Record<ButtonVariant, string>> = {
+  primary: 'bg-(--cw-panel-fg) text-(--cw-panel-bg) hover:opacity-90',
+  secondary: 'border border-current text-current hover:bg-current/10',
+  tertiary:
+    'rounded-none px-0 text-current underline decoration-1 underline-offset-4 hover:decoration-2',
+};
+
 const SIZE: Record<ButtonSize, string> = {
   default: 'min-h-13 px-6 text-body',
   compact: 'min-h-11 px-5 text-body',
@@ -31,15 +43,18 @@ const SIZE: Record<ButtonSize, string> = {
 export function buttonClasses({
   variant = 'primary',
   size = 'default',
+  tone = 'default',
   className,
 }: {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  /** `panel`: on an admin-coloured panel (see ON_PANEL); other variants ignore it. */
+  tone?: 'default' | 'panel';
   className?: string;
 } = {}): string {
   return cn(
     BASE,
-    VARIANT[variant],
+    (tone === 'panel' ? ON_PANEL[variant] : undefined) ?? VARIANT[variant],
     variant === 'tertiary' ? 'min-h-11 text-body' : SIZE[size],
     className,
   );

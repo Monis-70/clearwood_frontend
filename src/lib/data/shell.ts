@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { hasBannerContent } from '@/lib/banner';
 import { getCategoryTree } from '@/lib/data/catalog';
 import {
   getBanners,
@@ -78,7 +79,8 @@ export async function getShellData(device: Device): Promise<ShellData> {
     footerPrimary: toNavEntries(primary?.items),
     footerSecondary: toNavEntries(secondary?.items),
     stores,
-    footerBanner: banners.find((banner) => banner.media !== null) ?? null,
+    // The first banner with anything to show; a text-only banner renders without an image.
+    footerBanner: banners.find(hasBannerContent) ?? null,
     counts,
   };
 }

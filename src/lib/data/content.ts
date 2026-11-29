@@ -74,6 +74,9 @@ const bannerSchema = z.object({
   subheadline: z.string().nullable(),
   ctaLabel: z.string().nullable(),
   ctaUrl: z.string().nullable(),
+  ctaStyle: z.enum(['PRIMARY', 'SECONDARY', 'LINK']).nullable().catch(null),
+  backgroundHex: z.string().nullable().catch(null),
+  textHex: z.string().nullable().catch(null),
 });
 export type Banner = z.infer<typeof bannerSchema>;
 
@@ -99,12 +102,12 @@ export async function getAnnouncement(device: Device): Promise<Announcement | nu
   return parsed(announcementSchema, data, 'announcement');
 }
 
+/** In the API's order: the flagship first, then by the admin's position. */
 export async function getStores(): Promise<Store[]> {
   const { data } = await serverGet<unknown[]>(contentRoutes.stores);
   return (Array.isArray(data) ? data : [])
     .map((row) => parsed(storeSchema, row, 'store'))
     .filter((store): store is z.infer<typeof storeSchema> => store !== null)
-    .sort((a, b) => a.position - b.position)
     .map(({ openingHoursJson, ...store }) => ({
       ...store,
       openingHours: hoursSchema.parse(safeJson(openingHoursJson)),
