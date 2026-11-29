@@ -46,8 +46,8 @@ export async function generateMetadata({ params }: PageProps<'/[device]'>): Prom
 
 /**
  * B13 as amended by 03B T4: the PAGE_BLUEPRINTS §3b fallback, shorter. A two-column hero carries
- * the selling points (no separate "Why" section), categories are text cards until every one has
- * an image, and both product sections are one-row rails. Every section hides itself when its
+ * the selling points (no separate "Why" section), categories are text cards until one has an image
+ * (D22), and both product sections are one-row rails. Every section hides itself when its
  * data is empty; nothing is invented. The CMS composition replaces it in Prompt 07.
  */
 export default async function HomePage({ params }: PageProps<'/[device]'>) {
@@ -75,7 +75,8 @@ export default async function HomePage({ params }: PageProps<'/[device]'>) {
   const shelves = categories.filter(
     (category) => category.kind !== 'NEW_ARRIVALS' && category.kind !== 'SERVICE',
   );
-  const categoriesHaveImages = shelves.every((category) => category.iconMedia !== null);
+  // Tiles as soon as one category has an image; the others keep their typographic tile (D22).
+  const someCategoryHasImage = shelves.some((category) => category.iconMedia !== null);
 
   return (
     <>
@@ -129,7 +130,7 @@ export default async function HomePage({ params }: PageProps<'/[device]'>) {
 
       {shelves.length > 0 ? (
         <Section id="home-categories" title="Shop by category" width="wide">
-          {categoriesHaveImages ? (
+          {someCategoryHasImage ? (
             <Rail label="Categories">
               {shelves.map((category) => (
                 <li

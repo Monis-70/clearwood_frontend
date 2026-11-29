@@ -199,7 +199,8 @@
 > **Amended by the design-QA pass, 2026-10-07 (DESIGN_LANGUAGE §15, DECISIONS D21):** the hero is
 > two columns (headline + CTAs | the `site.usp_lines` as a numbered list; a 2 × 2 grid on phones),
 > which replaces the "Why ClearWood" strip; "Shop by category" lists the shelf roots (not
-> NEW_ARRIVALS or SERVICE) as compact text cards until every one has an image; New arrivals and
+> NEW_ARRIVALS or SERVICE) as compact text cards until one has an image (then 4:5 tiles, each
+> without an image keeping its typographic tile: DECISIONS D22, 2026-11-12); New arrivals and
 > Best sellers are one-row rails (4 / 3 / 2.2 visible).
 
 ```

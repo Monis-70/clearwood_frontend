@@ -155,7 +155,12 @@ export async function SiteFooter({
     ...footerColumns(primaryName, primary),
   ];
   const panel = banner
-    ? resolveImage(banner.media, { frame: 3 / 2, slot: 'footer-panel', alt: banner.altText ?? '' })
+    ? resolveImage(banner.media, {
+        frame: 3 / 2,
+        slot: 'footer-panel',
+        alt: banner.altText ?? '',
+        crop: true,
+      })
     : null;
   const visible = stores.slice(0, 2);
   const middle =
@@ -167,7 +172,13 @@ export async function SiteFooter({
       {panel ? (
         <Container width="wide" className="pt-10">
           <figure className="overflow-hidden rounded-sm">
-            <ResponsiveImage image={panel} slot="footerPanel" />
+            <span className="relative block aspect-[3/2] overflow-hidden">
+              <ResponsiveImage
+                image={panel}
+                slot="footerPanel"
+                className="absolute inset-0 size-full"
+              />
+            </span>
             {banner?.headline ? (
               <figcaption className="mt-3 text-small text-ink-soft">{banner.headline}</figcaption>
             ) : null}

@@ -620,3 +620,31 @@ intersecting text boxes; card price baselines spread 0 px at 1440, 820 and 390 (
 **Consequence.** Prompt 05 builds on card v2 (`ProductGrid`, `ProductRail`, `CARD_ROWS`) and on
 the visual baselines in `e2e/visual.spec.ts-snapshots`; Prompt 05's own 404s for unknown slugs
 need the same care (check in the proxy or keep the global page).
+
+## D22 — What the owner uploads is shown (production review, 2026-11-12)
+
+**Context.** Owner requirement: an image uploaded in the admin must be visible on the storefront.
+Measured on the local stack against a production build (docs/PRODUCTION_REVIEW.md §2): with one
+of 15 shelf categories given a 4:5 image, the home kept its text cards (they switched to tiles only
+when every shelf had an image); a 4:3 category image and a 16:9 footer banner were hidden, because
+D18 offers only renditions at the slot's exact ratio.
+
+**Decision.**
+
+* "Shop by category" shows 4:5 tiles as soon as one shelf has an image; the others keep the
+  typographic tile (D10).
+* `resolveImage(…, { crop: true })`: when no rendition has the frame's ratio, the renditions at
+  the image's own ratio are offered and the slot crops them (`object-fit: cover`, focal point).
+  Still never the original upload; still `null` for an ID without media or an image without
+  renditions. The category tile and the footer panel (now a 3:2 frame) opt in; product cards keep
+  the exact SQUARE rendition. D18 stands for every slot that does not opt in.
+* The development warning stays, so MEDIA_BRIEF's ratio is still asked for: a cropped fallback is
+  softer than an exact rendition (the tree carries tile renditions up to SMALL until BC-11).
+
+**Evidence.** Before: the 4:5 image of one category, a 4:3 category image and a 16:9 footer
+banner were all absent from `/`. After: all three render in Edge (tile 283 × 354, panel
+1345 × 897), every change undone; `npm run verify` green (195 tests, 7/7 gates, `/` 142.8 KB JS).
+
+**Consequence.** A photo tile carries its name below the image and a typographic tile inside it,
+so a mixed rail has uneven captions: a design-QA item for Prompts 05/07, together with an admin
+hint that names each slot's ratio and an upload crop step.

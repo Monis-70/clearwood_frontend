@@ -38,11 +38,17 @@ export function CategoryCard({ category }: { category: CategoryNode }) {
 }
 
 /**
- * A 4:5 category tile (§3.1): the category's icon image when the admin set one at that ratio,
- * otherwise the typographic tile — the name in Fraunces on oat with a walnut hairline (§8, D10).
+ * A 4:5 category tile (§3.1): the category's icon image (cropped to 4:5 when it was uploaded at
+ * another ratio, D22), otherwise the typographic tile — the name in Fraunces on oat with a walnut
+ * hairline (§8, D10).
  */
 export function CategoryTile({ category }: { category: CategoryNode }) {
-  const image = resolveImage(category.iconMedia, { frame: 4 / 5, slot: 'category-tile', alt: '' });
+  const image = resolveImage(category.iconMedia, {
+    frame: 4 / 5,
+    slot: 'category-tile',
+    alt: '',
+    crop: true,
+  });
   if (image) {
     return (
       <Link
