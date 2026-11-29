@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -16,6 +16,8 @@ import { browserRequest } from '@/lib/api/browser';
 import { contentRoutes } from '@/lib/api/endpoints';
 import { describeError } from '@/lib/api/errors';
 import { toPaise } from '@shared/money';
+
+import { useEnquiryContact } from './enquiry-contact';
 
 export interface EnquiryContext {
   categorySlug?: string;
@@ -94,8 +96,55 @@ const FIELD_MESSAGES: Partial<Record<Field, string>> = {
 };
 
 /**
+ * What a shopper sees once the enquiry is in: a plain confirmation, then the shop's phone and
+ * hours from the settings when they exist. The receipt's `reference` is a database id, so it is
+ * never shown (it means nothing to a shopper and nothing they could quote).
+ */
+function EnquirySent() {
+  const { phone, phoneHref, hours } = useEnquiryContact();
+  const heading = useRef<HTMLParagraphElement>(null);
+  // The form (and its focused button) is gone: move focus to the confirmation.
+  useEffect(() => heading.current?.focus(), []);
+  return (
+    <div role="status" className="flex flex-col gap-4">
+      <p ref={heading} tabIndex={-1} className="text-body-lg text-ink outline-none">
+        Thank you — our workshop will contact you soon.
+      </p>
+      {phone || hours ? (
+        <div className="flex flex-col gap-2 text-body text-ink-soft">
+          <p>Need us sooner?</p>
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
+            {phone ? (
+              <>
+                <dt className="text-ink">Phone</dt>
+                <dd>
+                  {phoneHref ? (
+                    <a href={phoneHref} className={`${textLinkClasses} tabular`}>
+                      {phone}
+                    </a>
+                  ) : (
+                    <span className="tabular">{phone}</span>
+                  )}
+                </dd>
+              </>
+            ) : null}
+            {hours ? (
+              <>
+                <dt className="text-ink">Hours</dt>
+                <dd>{hours}</dd>
+              </>
+            ) : null}
+          </dl>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
  * B9 / §5.17: the one enquiry form. Fields are exactly the API's; the honeypot `website` is
- * invisible to people; success shows the reference; a 422 maps to fields; a 429 is explained.
+ * invisible to people; success shows a confirmation with the shop's phone and hours (never the
+ * receipt's id); a 422 maps to fields; a 429 is explained.
  * Loaded lazily with its dialog (react-hook-form and zod never reach the initial bundle).
  */
 export default function EnquiryDialog({
@@ -167,13 +216,7 @@ export default function EnquiryDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={title} closeLabel="Close">
       {receipt ? (
-        <div role="status" className="flex flex-col gap-3">
-          <p className="text-body-lg text-ink">Thank you — we have your enquiry.</p>
-          <p className="text-body text-ink-soft">
-            Your reference is <strong className="text-ink tabular">{receipt.reference}</strong>. Our
-            workshop will get back to you soon.
-          </p>
-        </div>
+        <EnquirySent />
       ) : (
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
           {problem ? (

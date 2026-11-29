@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { EnquiryContactProvider } from '@/components/enquiry/enquiry-contact';
 import { LiveRegion, SkipLink } from '@/components/layout/a11y';
 import { JsonLd } from '@/components/seo/structured-data';
 import { Toaster } from '@/components/ui/toast';
@@ -22,42 +23,50 @@ export async function DeviceShell({ device, children }: { device: Device; childr
   const { settings } = shell;
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <SkipLink label="Skip to content" />
-      <SiteHeader
-        device={device}
-        siteName={settings.name}
-        announcement={shell.announcement}
-        topBar={shell.topBar}
-        main={shell.main}
-        counts={shell.counts}
-        phone={settings.phone}
-        whatsapp={settings.whatsapp}
-        mobileNav={{
-          menu: shell.mobile,
-          topBar: shell.topBar,
-          phone: settings.phone,
-          phoneHref: settings.phone ? telHref(settings.phone) : null,
-          whatsappHref: settings.whatsapp ? whatsappHref(settings.whatsapp) : null,
-        }}
-      />
-      <main id="main" tabIndex={-1} className="flex-1 outline-none">
-        <OfflineBanner />
-        {children}
-      </main>
-      <SiteFooter
-        settings={settings}
-        shop={shopLinks(shell.main)}
-        primaryName={shell.footerPrimaryName}
-        primary={shell.footerPrimary}
-        legal={shell.footerSecondary}
-        stores={shell.stores}
-        banner={shell.footerBanner}
-      />
-      <WhatsAppButton number={settings.whatsapp} siteName={settings.name} />
-      <LiveRegion />
-      <Toaster closeLabel="Dismiss" />
-      <JsonLd data={siteStructuredData(settings)} />
-    </div>
+    <EnquiryContactProvider
+      value={{
+        phone: settings.phone,
+        phoneHref: settings.phone ? telHref(settings.phone) : null,
+        hours: settings.businessHours,
+      }}
+    >
+      <div className="flex min-h-dvh flex-col">
+        <SkipLink label="Skip to content" />
+        <SiteHeader
+          device={device}
+          siteName={settings.name}
+          announcement={shell.announcement}
+          topBar={shell.topBar}
+          main={shell.main}
+          counts={shell.counts}
+          phone={settings.phone}
+          whatsapp={settings.whatsapp}
+          mobileNav={{
+            menu: shell.mobile,
+            topBar: shell.topBar,
+            phone: settings.phone,
+            phoneHref: settings.phone ? telHref(settings.phone) : null,
+            whatsappHref: settings.whatsapp ? whatsappHref(settings.whatsapp) : null,
+          }}
+        />
+        <main id="main" tabIndex={-1} className="flex-1 outline-none">
+          <OfflineBanner />
+          {children}
+        </main>
+        <SiteFooter
+          settings={settings}
+          shop={shopLinks(shell.main)}
+          primaryName={shell.footerPrimaryName}
+          primary={shell.footerPrimary}
+          legal={shell.footerSecondary}
+          stores={shell.stores}
+          banner={shell.footerBanner}
+        />
+        <WhatsAppButton number={settings.whatsapp} siteName={settings.name} />
+        <LiveRegion />
+        <Toaster closeLabel="Dismiss" />
+        <JsonLd data={siteStructuredData(settings)} />
+      </div>
+    </EnquiryContactProvider>
   );
 }
