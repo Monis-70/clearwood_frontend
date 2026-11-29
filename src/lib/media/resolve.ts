@@ -52,6 +52,11 @@ export interface ResolveOptions {
   alt?: string;
   /** Inline the LQIP: only for the page's LCP or hero image. */
   lqip?: boolean;
+  /**
+   * When no rendition has the frame's ratio, offer the image's own-ratio renditions for the slot
+   * to crop (object-fit: cover) instead of hiding the upload (D22).
+   */
+  crop?: boolean;
 }
 
 export const RATIO_TOLERANCE = 0.02;
@@ -132,16 +137,22 @@ export function resolveImage(
     return null;
   }
 
-  const ratio =
-    options.frame === 'natural'
-      ? naturalRatio(
-          reference,
-          usable.map((entry) => entry.candidate),
-        )
-      : options.frame;
-  const matching = usable
-    .filter((entry) => fits(entry.candidate, ratio))
-    .sort((a, b) => a.candidate.width - b.candidate.width);
+  const candidates = usable.map((entry) => entry.candidate);
+  const ratio = options.frame === 'natural' ? naturalRatio(reference, candidates) : options.frame;
+  const atRatio = (target: number) =>
+    usable
+      .filter((entry) => fits(entry.candidate, target))
+      .sort((a, b) => a.candidate.width - b.candidate.width);
+  let matching = atRatio(ratio);
+  if (matching.length === 0 && options.crop) {
+    const own = naturalRatio(reference, candidates);
+    matching = atRatio(own);
+    if (matching.length > 0) {
+      devWarn(
+        `${options.slot}: no rendition matches the ${ratio.toFixed(3)} frame; cropping the ${own.toFixed(3)} image to it. Upload the image at the slot's ratio (MEDIA_BRIEF).`,
+      );
+    }
+  }
   if (matching.length === 0) {
     devWarn(
       `${options.slot}: no rendition matches the ${ratio.toFixed(3)} frame; showing the fallback. Upload the image at the slot's ratio (MEDIA_BRIEF).`,

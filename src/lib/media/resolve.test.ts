@@ -70,6 +70,34 @@ describe('resolveImage: frames', () => {
     expect(spy.mock.calls[0]?.[0]).toContain('no rendition matches the 1.000 frame');
   });
 
+  it('with crop, offers the image’s own-ratio renditions when none has the frame’s ratio', () => {
+    const spy = warn();
+    const media = cardImage();
+    const image = resolveImage(media, { frame: 4 / 5, slot: 'tile', crop: true }) as ResolvedImage;
+    expect(image.sources.map((set) => set.candidates.map((c) => [c.width, c.height]))).toEqual([
+      [
+        [320, 240],
+        [640, 480],
+      ],
+      [
+        [320, 240],
+        [640, 480],
+      ],
+    ]);
+    expect(image.src).toBe(media.sources[2]?.url);
+    expect(urlsOf(image)).not.toContain(media.url);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0]?.[0]).toContain('cropping the 1.333 image');
+  });
+
+  it('with crop, still returns null when no rendition has the image’s own ratio either', () => {
+    const spy = warn();
+    const media = cardImage({ sources: [source('SQUARE', 'WEBP', 800, 800)] });
+    expect(resolveImage(media, { frame: 4 / 5, slot: 'tile-square-only', crop: true })).toBeNull();
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0]?.[0]).toContain('no rendition matches the 0.800 frame');
+  });
+
   it('keeps the image’s own ratio for natural frames, grouping AVIF, WebP, then JPEG', () => {
     const media = cmsMedia();
     const image = resolveImage(media, { frame: 'natural', slot: 'hero' }) as ResolvedImage;
