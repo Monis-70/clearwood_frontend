@@ -44,6 +44,20 @@ export function isExternalHref(href: string): boolean {
 }
 
 /**
+ * `tel:` and `mailto:` open the phone or mail app: never in a new tab (that would only leave a
+ * blank tab behind) and never prefetched.
+ */
+export function isDeviceHref(href: string): boolean {
+  return /^(?:tel|mailto):/i.test(href);
+}
+
+/**
+ * The store list page, once it exists (Prompt 07). Until then nothing links to it and the footer
+ * names the other showrooms as text.
+ */
+export const STORES_PATH: string | null = null;
+
+/**
  * Where a navigation item goes. CATEGORY and COLLECTION links are built from their slugs;
  * LEAD_FORM has no href (it opens the enquiry dialog for `leadFormKey`); URL and PAGE use the
  * admin's `url` when it is a safe link.

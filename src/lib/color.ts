@@ -25,3 +25,18 @@ export function contrastRatio(a: string | null | undefined, b: string | null | u
 
 /** Admin-chosen colours are honoured only when text on them stays readable (§5.1, §5.13). */
 export const AA_TEXT = 4.5;
+
+/**
+ * An admin record's background and text colours, normalised, when the pair reaches AA (4.5:1);
+ * otherwise null and the slot keeps its own tokens. One rule for the announcement bar and banners.
+ */
+export function readableColours(
+  background: string | null | undefined,
+  text: string | null | undefined,
+): { background: string; text: string } | null {
+  const bg = normaliseHex(background);
+  const fg = normaliseHex(text);
+  return bg !== null && fg !== null && contrastRatio(fg, bg) >= AA_TEXT
+    ? { background: bg, text: fg }
+    : null;
+}

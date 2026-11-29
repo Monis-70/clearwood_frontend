@@ -1,6 +1,5 @@
-import Link from 'next/link';
-
-import { AA_TEXT, contrastRatio, normaliseHex } from '@/lib/color';
+import { AdminLink } from '@/components/ui/admin-link';
+import { readableColours } from '@/lib/color';
 import type { Announcement } from '@/lib/data/content';
 import { devWarn } from '@/lib/log';
 import { safeHref } from '@/lib/urls';
@@ -15,10 +14,8 @@ import { AnnouncementDismiss } from './announcement-dismiss';
 export function AnnouncementBar({ announcement }: { announcement: Announcement | null }) {
   if (!announcement) return null;
   const id = announcement.id.replace(/[^A-Za-z0-9_-]/g, '');
-  const background = normaliseHex(announcement.backgroundHex);
-  const text = normaliseHex(announcement.textHex);
-  const readable =
-    background !== null && text !== null && contrastRatio(text, background) >= AA_TEXT;
+  const colours = readableColours(announcement.backgroundHex, announcement.textHex);
+  const readable = colours !== null;
   if (!readable && (announcement.backgroundHex || announcement.textHex)) {
     devWarn('announcement: its colours are below 4.5:1 (or not colours); using ink on cream.');
   }
@@ -34,19 +31,15 @@ export function AnnouncementBar({ announcement }: { announcement: Announcement |
             ? `relative flex h-(--cw-announcement-h) items-center justify-center text-small ${frame}`
             : `relative flex h-(--cw-announcement-h) items-center justify-center bg-cream text-small text-ink ${frame}`
         }
-        style={readable ? { backgroundColor: background, color: text } : undefined}
+        style={colours ? { backgroundColor: colours.background, color: colours.text } : undefined}
       >
         {/* One line at every width: the message truncates, the link never does (03B T1). */}
         <p className="flex max-w-full min-w-0 items-baseline gap-1.5 whitespace-nowrap">
           <span className="min-w-0 truncate">{announcement.message}</span>
           {href && announcement.linkLabel ? (
-            <Link
-              href={href}
-              prefetch={false}
-              className="shrink-0 font-medium underline underline-offset-4"
-            >
+            <AdminLink href={href} className="shrink-0 font-medium underline underline-offset-4">
               {announcement.linkLabel}
-            </Link>
+            </AdminLink>
           ) : null}
         </p>
         {announcement.isDismissible ? <AnnouncementDismiss id={id} /> : null}

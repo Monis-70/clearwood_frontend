@@ -1,6 +1,6 @@
 import type { NavigationNode } from '@shared/types/catalog';
 
-import { navItemHref } from '@/lib/urls';
+import { isDeviceHref, navItemHref } from '@/lib/urls';
 
 /**
  * The navigation view model: the minimal fields the header, drawer and footer render, so no
@@ -24,18 +24,22 @@ export interface NavEntry {
 export function toNavEntries(nodes: readonly NavigationNode[] | null | undefined): NavEntry[] {
   return [...(nodes ?? [])]
     .sort((a, b) => a.position - b.position)
-    .map((node) => ({
-      id: node.id,
-      label: node.label,
-      href: navItemHref(node),
-      leadFormKey: node.type === 'LEAD_FORM' ? node.leadFormKey : null,
-      categorySlug: node.categorySlug,
-      badge: node.badgeText,
-      highlighted: node.isHighlighted,
-      newTab: node.openInNewTab,
-      column: node.menuColumn,
-      children: toNavEntries(node.children),
-    }))
+    .map((node) => {
+      const href = navItemHref(node);
+      return {
+        id: node.id,
+        label: node.label,
+        href,
+        leadFormKey: node.type === 'LEAD_FORM' ? node.leadFormKey : null,
+        categorySlug: node.categorySlug,
+        badge: node.badgeText,
+        highlighted: node.isHighlighted,
+        // A tel:/mailto: item opens the phone or mail app in place, whatever the admin ticked.
+        newTab: node.openInNewTab && href !== null && !isDeviceHref(href),
+        column: node.menuColumn,
+        children: toNavEntries(node.children),
+      };
+    })
     .filter(
       (entry) => entry.href !== null || entry.leadFormKey !== null || entry.children.length > 0,
     );
