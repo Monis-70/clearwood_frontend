@@ -13,6 +13,13 @@ import { cachePolicy as c, endpoint as e } from './endpoint';
 const SETTINGS = c(300, 'settings');
 const CMS = (tag: string) => c(300, 'cms', tag);
 
+/**
+ * The only tags the backend's revalidation webhook sends to `POST /_cw/revalidate` (backend
+ * `storefrontRevalidation.service.ts`, STOREFRONT_CACHE_TAGS). Every cached entry below carries
+ * at least one of them, or an admin write could never expire it (endpoints.test.ts).
+ */
+export const UMBRELLA_TAGS = ['catalog', 'nav', 'cms', 'settings'] as const;
+
 export const systemRoutes = {
   version: e('GET', '/version', { auth: 'pub', cache: SETTINGS }),
   ready: e('GET', '/ready', { auth: 'pub', base: 'root' }),
