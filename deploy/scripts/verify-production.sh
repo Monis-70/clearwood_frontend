@@ -1,0 +1,183 @@
+#!/usr/bin/env bash
+# Read-only production check of the storefront, the admin and the API on the VPS: are uploaded
+# images reachable and allowed by each site's CSP, which pages answer, and how fast admin edits
+# reach the storefront. It changes nothing and prints no secret.
+#   WWW_HOST=www.example.com ADMIN_HOST=admin.example.com bash deploy/scripts/verify-production.sh
+# Optional: APEX_HOST, API_PORT (7180), APP_PORT (7190),
+#           BACKEND_ENV (path of the API's .env; only non-secret keys are read),
+#           SCHEME=http for a dry run against a local build.
+set -uo pipefail
+
+: "${WWW_HOST:?set WWW_HOST, e.g. www.example.com}"
+ADMIN_HOST="${ADMIN_HOST:-}"
+APEX_HOST="${APEX_HOST:-}"
+API_PORT="${API_PORT:-7180}"
+APP_PORT="${APP_PORT:-7190}"
+BACKEND_ENV="${BACKEND_ENV:-}"
+SCHEME="${SCHEME:-https}"
+SITE="${SCHEME}://${WWW_HOST}"
+API="http://127.0.0.1:${API_PORT}/api/v1"
+FAILS=0
+WARNS=0
+
+pass() { printf 'PASS  %s\n' "$*"; }
+warn() { printf 'WARN  %s\n' "$*"; WARNS=$((WARNS + 1)); }
+fail() { printf 'FAIL  %s\n' "$*"; FAILS=$((FAILS + 1)); }
+info() { printf 'INFO  %s\n' "$*"; }
+status_of() { curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$@"; }
+origin_of() { sed -E 's#^(https?://[^/]+).*#\1#'; }
+
+echo "== API"
+ready="$(curl -s --max-time 10 "http://127.0.0.1:${API_PORT}/ready")"
+case "$ready" in
+  *'"status":"ready"'*) pass "API ready on 127.0.0.1:${API_PORT}" ;;
+  *'"status":"degraded"'*) warn "API degraded (Redis down?): $ready" ;;
+  *) fail "API not ready on 127.0.0.1:${API_PORT}: ${ready:-no answer}" ;;
+esac
+if grep -q '"driver":"redis"' <<<"$ready"; then
+  pass "shared Redis cache (an admin edit reaches every PM2 worker at once)"
+else
+  warn "cache is not Redis: each PM2 worker keeps its own copy, so edits show unevenly"
+fi
+
+echo "== Media URLs the API hands out"
+payloads=""
+for path in "/catalog/categories/tree" "/catalog/new-arrivals?limit=8" "/catalog/best-sellers?limit=8" \
+  "/content/banners?placement=FOOTER&device=DESKTOP" "/content/banners?placement=HOME_HERO&device=DESKTOP" \
+  "/content/home?device=DESKTOP"; do
+  payloads+="$(curl -s --max-time 20 "${API}${path}")"$'\n'
+done
+media_urls="$(grep -oE '"url":"https?://[^"]+\.(webp|avif|jpe?g|png|gif)"' <<<"$payloads" | cut -d'"' -f4 | sort -u)"
+if [[ -z "$media_urls" ]]; then
+  warn "no image URL in the tree, rails, banners or home (nothing uploaded yet?)"
+else
+  info "$(wc -l <<<"$media_urls") image URLs; origins:"
+  media_origins="$(origin_of <<<"$media_urls" | sort -u)"
+  while read -r origin; do
+    case "$origin" in
+      *localhost* | *127.0.0.1*) fail "$origin - browsers cannot load it: set PUBLIC_MEDIA_BASE_URL (or MEDIA_CDN_BASE_URL) to the public https origin, restart the API" ;;
+      http://*) fail "$origin - plain http on an https site is blocked as mixed content" ;;
+      *) pass "$origin" ;;
+    esac
+  done <<<"$media_origins"
+  checked=0
+  while read -r url && ((checked < 6)); do
+    checked=$((checked + 1))
+    answer="$(curl -s -o /dev/null -w '%{http_code} %{content_type}' --max-time 20 "$url")"
+    case "$answer" in
+      "200 image/"*) pass "loads: ${url##*/}" ;;
+      *) fail "does not load ($answer): $url" ;;
+    esac
+  done < <(awk 'NR % 7 == 1' <<<"$media_urls")
+fi
+
+csp_check() {
+  local host="$1" label="$2" csp img
+  csp="$(curl -sI --max-time 20 "${SCHEME}://${host}/" | tr -d '\r' | grep -i '^content-security-policy:' | head -n 1)"
+  if [[ -z "$csp" ]]; then
+    warn "$label: no Content-Security-Policy header on ${SCHEME}://${host}/"
+    return
+  fi
+  img="$(grep -oE 'img-src[^;]*' <<<"$csp")"
+  info "$label $img"
+  [[ -z "${media_origins:-}" ]] && return
+  while read -r origin; do
+    if [[ "$origin" == "${SCHEME}://${host}" || " $img " == *" $origin "* ]]; then
+      pass "$label CSP allows images from $origin"
+    else
+      fail "$label CSP blocks images from $origin (storefront: CLEARWOOD_MEDIA_ORIGINS, then redeploy; admin: MEDIA_HOSTS, then render-nginx.sh full)"
+    fi
+  done <<<"$media_origins"
+}
+
+echo "== Content-Security-Policy"
+csp_check "$WWW_HOST" "storefront"
+if [[ -n "$ADMIN_HOST" ]]; then csp_check "$ADMIN_HOST" "admin"; else info "ADMIN_HOST not set: admin CSP not checked"; fi
+
+echo "== Storefront pages"
+[[ "$(status_of "$SITE/")" == "200" ]] && pass "/ answers 200" || fail "/ does not answer 200"
+tree="$(curl -s --max-time 20 "${API}/catalog/categories/tree")"
+rail="$(curl -s --max-time 20 "${API}/catalog/new-arrivals?limit=1")"
+category="$(grep -oE '"slug":"[^"]+"' <<<"$tree" | head -n 1 | cut -d'"' -f4)"
+product="$(grep -oE '"slug":"[^"]+"' <<<"$rail" | head -n 1 | cut -d'"' -f4)"
+for path in ${category:+"/$category"} ${product:+"/products/$product"} /collections /search /cart /checkout /account /wishlist /track-order /help /faq /stores /contact-us /about-us; do
+  code="$(status_of "$SITE$path")"
+  case "$code" in
+    200) pass "$path -> 200" ;;
+    404) warn "$path -> 404 (page not built yet, or no such record)" ;;
+    *) fail "$path -> $code" ;;
+  esac
+done
+[[ "$(status_of "$SITE/no-such-page-$RANDOM")" == "404" ]] && pass "unknown URL -> 404" || fail "unknown URL does not answer 404"
+[[ "$(status_of "$SITE/_cw/status")" == "404" ]] && pass "/_cw/status is not public" || fail "/_cw/status is public"
+
+echo "== Sitemap and robots"
+robots="$(curl -s --max-time 20 "$SITE/robots.txt")"
+sitemap_line="$(grep -i '^sitemap:' <<<"$robots" | head -n 1)"
+case "$sitemap_line" in
+  *"$SITE/"*) pass "robots.txt: $sitemap_line" ;;
+  *) fail "robots.txt sitemap line is '${sitemap_line:-missing}' (the API's SITEMAP_BASE_URL must be $SITE)" ;;
+esac
+locs="$(curl -s --max-time 30 "$SITE/sitemap.xml" | grep -oE '<loc>[^<]+</loc>' | sed -E 's#</?loc>##g')"
+for index in $(grep -E 'sitemap[^/]*\.xml$' <<<"$locs"); do
+  locs+=$'\n'"$(curl -s --max-time 30 "$index" | grep -oE '<loc>[^<]+</loc>' | sed -E 's#</?loc>##g')"
+done
+pages="$(grep -vE 'sitemap[^/]*\.xml$' <<<"$locs" | grep -E '^https?://' | sort -u)"
+total="$(grep -c . <<<"$pages")"
+missing=0
+sampled=0
+while read -r url; do
+  [[ -z "$url" ]] && continue
+  sampled=$((sampled + 1))
+  [[ "$(status_of "$url")" == "404" ]] && missing=$((missing + 1))
+done < <(awk 'NR % 10 == 1' <<<"$pages" | head -n 25)
+if ((total == 0)); then
+  warn "the sitemap lists no page URL (or its index points at another host)"
+elif ((missing > 0)); then
+  warn "sitemap lists $total URLs; $missing of $sampled sampled answer 404 (search engines are told to crawl pages that do not exist)"
+else
+  pass "sitemap lists $total URLs; $sampled sampled all answer"
+fi
+
+echo "== Freshness after an admin edit"
+reval="$(status_of -X POST -H 'content-type: application/json' -d '{"tags":["settings"]}' "http://localhost:${APP_PORT}/_cw/revalidate")"
+case "$reval" in
+  401) pass "/_cw/revalidate exists (secret configured): an edit can be pushed live at once" ;;
+  404) warn "/_cw/revalidate is off (no CLEARWOOD_REVALIDATE_SECRET): edits wait up to 5 minutes" ;;
+  *) warn "/_cw/revalidate answered $reval on localhost:${APP_PORT}" ;;
+esac
+info "nothing calls it automatically yet: product cards refresh within ~1 minute, menus/categories/banners/settings within ~5 (docs/PRODUCTION_REVIEW.md)"
+
+echo "== TLS and redirects"
+http_redirect="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "http://${WWW_HOST}/")"
+[[ "$http_redirect" == 301\ https://* ]] && pass "http -> $http_redirect" || fail "http://${WWW_HOST}/ answered '$http_redirect'"
+if [[ -n "$APEX_HOST" ]]; then
+  apex="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "https://${APEX_HOST}/")"
+  [[ "$apex" == "301 $SITE/" ]] && pass "apex -> $SITE/" || fail "https://${APEX_HOST}/ answered '$apex'"
+fi
+expiry="$(echo | openssl s_client -connect "${WWW_HOST}:443" -servername "$WWW_HOST" 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null)"
+[[ -n "$expiry" ]] && info "certificate ${expiry}" || warn "could not read the TLS certificate"
+policy="$(curl -sI --max-time 20 "$SITE/api/v1/settings/public" | tr -d '\r' | grep -i '^ratelimit-policy:' | head -n 1)"
+info "API rate limit seen by shoppers: ${policy:-no RateLimit-Policy header}"
+
+if [[ -n "$BACKEND_ENV" && -r "$BACKEND_ENV" ]]; then
+  echo "== API settings (non-secret keys only)"
+  value() { grep -E "^$1=" "$BACKEND_ENV" | tail -n 1 | cut -d= -f2- | sed -E 's/^["'\'']|["'\'']$//g'; }
+  for key in NODE_ENV STORAGE_DRIVER PUBLIC_MEDIA_BASE_URL MEDIA_CDN_BASE_URL LOCAL_UPLOAD_DIR CACHE_DRIVER \
+    TRUST_PROXY SITEMAP_BASE_URL WEB_ORIGIN ADMIN_ORIGIN CORS_ORIGINS SEED_DEMO MAIL_DRIVER OTP_DRIVER \
+    PAYMENT_DRIVER SHIPPING_DRIVER; do
+    info "$key=$(value "$key")"
+  done
+  [[ "$(value TRUST_PROXY)" == "loopback" ]] || warn "TRUST_PROXY is not 'loopback': behind nginx every shopper shares one rate-limit bucket"
+  upload_dir="$(value LOCAL_UPLOAD_DIR)"
+  if [[ "$(value STORAGE_DRIVER)" != "s3" && "${upload_dir:-./storage/uploads}" != /* && "${upload_dir:-./storage/uploads}" != [A-Za-z]:/* ]]; then
+    warn "LOCAL_UPLOAD_DIR is relative (${upload_dir:-./storage/uploads}): uploads live inside the API checkout; move them to an absolute path that is backed up"
+  fi
+  if [[ "$(value PUBLIC_MEDIA_BASE_URL)" == *localhost* && -z "$(value MEDIA_CDN_BASE_URL)" ]]; then
+    fail "PUBLIC_MEDIA_BASE_URL points at localhost"
+  fi
+fi
+
+echo
+echo "Summary: ${FAILS} FAIL, ${WARNS} WARN"
+((FAILS == 0))
