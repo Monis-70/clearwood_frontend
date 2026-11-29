@@ -5,7 +5,8 @@
 #   WWW_HOST=www.example.com ADMIN_HOST=admin.example.com bash deploy/scripts/verify-production.sh
 # Optional: APEX_HOST, API_PORT (7180), APP_PORT (7190),
 #           BACKEND_ENV (path of the API's .env; only non-secret keys are read),
-#           SCHEME=http for a dry run against a local build.
+#           STOREFRONT_ENV (the storefront's .env.production; its revalidation secret is compared
+#           with the API's, never printed), SCHEME=http for a dry run against a local build.
 set -uo pipefail
 
 : "${WWW_HOST:?set WWW_HOST, e.g. www.example.com}"
@@ -14,6 +15,7 @@ APEX_HOST="${APEX_HOST:-}"
 API_PORT="${API_PORT:-7180}"
 APP_PORT="${APP_PORT:-7190}"
 BACKEND_ENV="${BACKEND_ENV:-}"
+STOREFRONT_ENV="${STOREFRONT_ENV:-/var/www/clearwood-storefront/shared/.env.production}"
 SCHEME="${SCHEME:-https}"
 SITE="${SCHEME}://${WWW_HOST}"
 API="http://127.0.0.1:${API_PORT}/api/v1"
@@ -146,7 +148,7 @@ case "$reval" in
   404) warn "/_cw/revalidate is off (no CLEARWOOD_REVALIDATE_SECRET): edits wait up to 5 minutes" ;;
   *) warn "/_cw/revalidate answered $reval on localhost:${APP_PORT}" ;;
 esac
-info "nothing calls it automatically yet: product cards refresh within ~1 minute, menus/categories/banners/settings within ~5 (docs/PRODUCTION_REVIEW.md)"
+info "the API calls it after every admin write once its STOREFRONT_REVALIDATE_URL and STOREFRONT_REVALIDATE_SECRET are set (docs/DEPLOY.md step 4); without them product cards refresh within ~1 minute, menus/categories/banners/settings within ~5"
 
 echo "== TLS and redirects"
 http_redirect="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "http://${WWW_HOST}/")"
@@ -165,9 +167,28 @@ if [[ -n "$BACKEND_ENV" && -r "$BACKEND_ENV" ]]; then
   value() { grep -E "^$1=" "$BACKEND_ENV" | tail -n 1 | cut -d= -f2- | sed -E 's/^["'\'']|["'\'']$//g'; }
   for key in NODE_ENV STORAGE_DRIVER PUBLIC_MEDIA_BASE_URL MEDIA_CDN_BASE_URL LOCAL_UPLOAD_DIR CACHE_DRIVER \
     TRUST_PROXY SITEMAP_BASE_URL WEB_ORIGIN ADMIN_ORIGIN CORS_ORIGINS SEED_DEMO MAIL_DRIVER OTP_DRIVER \
-    PAYMENT_DRIVER SHIPPING_DRIVER; do
+    PAYMENT_DRIVER SHIPPING_DRIVER STOREFRONT_REVALIDATE_URL; do
     info "$key=$(value "$key")"
   done
+  reval_url="$(value STOREFRONT_REVALIDATE_URL)"
+  if [[ -z "$reval_url" ]]; then
+    warn "STOREFRONT_REVALIDATE_URL is empty: admin edits wait for the storefront's caches (1-5 minutes)"
+  elif [[ "$reval_url" != "http://localhost:${APP_PORT}/_cw/revalidate" ]]; then
+    warn "STOREFRONT_REVALIDATE_URL is $reval_url; expected http://localhost:${APP_PORT}/_cw/revalidate"
+  else
+    pass "the API pushes admin edits to $reval_url"
+  fi
+  if [[ -n "$reval_url" && -r "$STOREFRONT_ENV" ]]; then
+    # Compared in memory only; neither value is printed.
+    api_secret="$(value STOREFRONT_REVALIDATE_SECRET)"
+    app_secret="$(grep -E '^CLEARWOOD_REVALIDATE_SECRET=' "$STOREFRONT_ENV" | tail -n 1 | cut -d= -f2- | sed -E 's/^["'\'']|["'\'']$//g')"
+    if [[ -n "$api_secret" && "$api_secret" == "$app_secret" ]]; then
+      pass "STOREFRONT_REVALIDATE_SECRET equals the storefront's CLEARWOOD_REVALIDATE_SECRET"
+    else
+      fail "STOREFRONT_REVALIDATE_SECRET differs from the storefront's CLEARWOOD_REVALIDATE_SECRET (every push answers 401)"
+    fi
+    unset api_secret app_secret
+  fi
   [[ "$(value TRUST_PROXY)" == "loopback" ]] || warn "TRUST_PROXY is not 'loopback': behind nginx every shopper shares one rate-limit bucket"
   upload_dir="$(value LOCAL_UPLOAD_DIR)"
   if [[ "$(value STORAGE_DRIVER)" != "s3" && "${upload_dir:-./storage/uploads}" != /* && "${upload_dir:-./storage/uploads}" != [A-Za-z]:/* ]]; then

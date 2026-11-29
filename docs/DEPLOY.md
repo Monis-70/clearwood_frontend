@@ -111,7 +111,22 @@ Check the API's own environment too (it is configured in the backend, not here):
 
 * `SITEMAP_BASE_URL=https://www.clearwoodfurnitures.shop` (canonicals and the sitemap agree);
 * `CORS_ORIGINS` contains `https://www.clearwoodfurnitures.shop` (writes send an `Origin`);
-* the API trusts the proxy's `X-Forwarded-For` (per-IP rate limits see real clients).
+* the API trusts the proxy's `X-Forwarded-For` (per-IP rate limits see real clients);
+* **instant refresh after admin edits** (backend `e591889`): every admin write that changes what
+  the storefront shows makes the API call this storefront's `POST /_cw/revalidate` with the tags
+  `catalog`, `nav`, `cms` and/or `settings` (coalesced, fire-and-forget). Set, in the API's `.env`:
+
+  ```
+  STOREFRONT_REVALIDATE_URL=http://localhost:7190/_cw/revalidate
+  STOREFRONT_REVALIDATE_SECRET=<exactly the value of CLEARWOOD_REVALIDATE_SECRET above>
+  ```
+
+  `localhost`, not `127.0.0.1`: the storefront listens on `HOSTNAME=localhost`
+  (`deploy/ecosystem.config.cjs`), and the call stays on the server (nginx answers 404 for
+  `/_cw/*` from the internet). The two secrets must be identical (32+ characters); otherwise the
+  storefront answers 401, the API logs `storefront revalidation refused`, and edits wait for the
+  cache to expire (1 to 5 minutes). Leave both blank to rely on expiry only. Restart the API
+  after changing them (`pm2 reload clearwood-api`).
 
 ## 5. DNS
 
@@ -172,13 +187,16 @@ bash deploy/scripts/rollback.sh               # the previous release
 ls -1t /var/www/clearwood-storefront/releases # or name one: bash deploy/scripts/rollback.sh <folder>
 ```
 
-Refresh the storefront's cache right after an admin edit (otherwise it refreshes within 5 minutes):
+Admin edits reach the storefront by themselves once the API has `STOREFRONT_REVALIDATE_URL` and
+`STOREFRONT_REVALIDATE_SECRET` (step 4). Every cached read carries at least one of the four tags
+the API sends (`src/lib/api/endpoints.ts`, enforced by `endpoints.test.ts`). To refresh by hand
+(for example after changing the API's media URL, or while the API is not configured):
 
 ```bash
 SECRET=$(grep '^CLEARWOOD_REVALIDATE_SECRET=' /var/www/clearwood-storefront/shared/.env.production | cut -d= -f2)
 curl -fsS -X POST http://localhost:7190/_cw/revalidate \
   -H "x-cw-revalidate-secret: $SECRET" -H 'content-type: application/json' \
-  -d '{"tags":["settings","nav","catalog","rails","tree","cms","announcement","banners"]}'
+  -d '{"tags":["catalog","nav","cms","settings"]}'
 ```
 
 ## 10. Firewall
@@ -205,4 +223,8 @@ Port 7190 needs no rule: the storefront listens on localhost only.
   must be readable by nginx (`server-setup.sh` sets it).
 * **Certificate**: `sudo certbot certificates`; renewals run from `systemctl list-timers | grep certbot`.
 * **One process only**: keep `instances: 1` in `deploy/ecosystem.config.cjs`; the page cache lives
-  in memory, so a second process would not see `/_cw/revalidate`.
+  in memory, so a second process would not see `/_cw/revalidate` (the API's call reaches exactly
+  one process, and that one alone would drop its cache).
+* **Admin edits still take minutes**: on the API, `grep -i 'storefront revalidation'` in its PM2
+  log. `refused` with status 401 means the two secrets differ; `failed` means the URL is wrong or
+  the storefront is down; nothing at all means `STOREFRONT_REVALIDATE_URL` is not set.
