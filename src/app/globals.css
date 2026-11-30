@@ -439,6 +439,23 @@
   transition: opacity var(--d-2) var(--ease-out);
 }
 
+/*
+ * Prompt 06 §5.9: the purchase panel sticks from 1024 (with JavaScript, which measures it). A
+ * panel shorter than the viewport sticks under the header; a taller one scrolls with the page
+ * until its end is in view and then sticks by its bottom edge, clear of the WhatsApp button, so
+ * nothing in it is ever out of reach and nothing scrolls inside it.
+ */
+@media (min-width: 1024px) {
+  html.js .cw-pdp-panel {
+    position: sticky;
+    top: min(
+      calc(var(--cw-header-height, calc(var(--cw-utility-h) + var(--cw-header-h))) + 24px),
+      calc(100dvh - var(--cw-panel-h, 100dvh) - 88px)
+    );
+    align-self: start;
+  }
+}
+
 [data-results][aria-busy='true'] {
   opacity: 0.55;
 }

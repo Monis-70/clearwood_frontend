@@ -1,0 +1,164 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+
+import { Container } from '@/components/layout/container';
+import { BuyBox, type SwatchImages } from '@/components/product/detail/buy-box';
+import { PdpGallery } from '@/components/product/detail/pdp-gallery';
+import { PdpProvider, type PdpData } from '@/components/product/detail/pdp-state';
+import {
+  AssuranceRow,
+  ProductHeader,
+  ProductInformation,
+  ProductRails,
+} from '@/components/product/detail/product-sections';
+import { ViewBeacon } from '@/components/product/detail/view-beacon';
+import { Breadcrumbs, JsonLd } from '@/components/seo/structured-data';
+import { fillPath } from '@/lib/api/endpoint';
+import { catalogRoutes } from '@/lib/api/endpoints';
+import { API_PREFIX } from '@/lib/api/prefix';
+import { getCategoryTree } from '@/lib/data/catalog';
+import { getGallery, getProduct, getProductFaqs, getProductPrice } from '@/lib/data/product';
+import { getSettings } from '@/lib/data/settings';
+import { dimensionSheets, gallerySlides } from '@/lib/media/gallery';
+import { resolveImage } from '@/lib/media/resolve';
+import { priceView } from '@/lib/product/display';
+import { customisationFormKey, productJsonLd, productTrail } from '@/lib/product/seo';
+import { initialVariant, variantParam } from '@/lib/product/variants';
+import { absoluteUrl, productPath } from '@/lib/urls';
+
+/**
+ * Prompt 06: the product page. 200 / 301 / 404 are decided in the proxy before rendering (D27);
+ * the page blocks on its data instead of streaming, so it works without JavaScript (D28). The
+ * server renders the default variant, or `?variant=` when it names one of this product's
+ * sellable variants; the canonical never carries the query.
+ */
+export const instant = false;
+
+export async function generateMetadata({
+  params,
+}: PageProps<'/[device]/products/[slug]'>): Promise<Metadata> {
+  const { slug } = await params;
+  const detail = await getProduct(slug);
+  if (!detail) return {};
+  return {
+    title: detail.seo.title ? { absolute: detail.seo.title } : detail.name,
+    description: detail.seo.description || detail.shortDescription || undefined,
+    alternates: { canonical: productPath(detail.slug) },
+  };
+}
+
+export default async function ProductPage({
+  params,
+  searchParams,
+}: PageProps<'/[device]/products/[slug]'>) {
+  const [{ device, slug }, search] = await Promise.all([params, searchParams]);
+  const detail = await getProduct(slug);
+  if (!detail) notFound();
+
+  const deviceClass = device === 'mobile' ? 'mobile' : 'desktop';
+  const fallback =
+    detail.variants.find((variant) => variant.isDefault)?.id ?? detail.variants[0]?.id ?? null;
+  const variantId = initialVariant(
+    detail.options,
+    variantParam(detail.options, search.variant),
+    fallback,
+  );
+  const [items, breakdown, faqs, settings, tree] = await Promise.all([
+    getGallery(detail.slug, deviceClass, variantId),
+    getProductPrice(detail.slug, variantId),
+    getProductFaqs(detail.slug),
+    getSettings(),
+    getCategoryTree(),
+  ]);
+
+  const variants = Object.fromEntries(
+    detail.variants
+      .filter((variant) => variant.isActive)
+      .map((variant) => [
+        variant.id,
+        { stockStatus: variant.stockStatus, leadTimeDays: variant.leadTimeDays },
+      ]),
+  );
+  const swatches: SwatchImages = {};
+  for (const attribute of detail.options.attributes) {
+    for (const value of attribute.values) {
+      const image = resolveImage(value.swatchImage, { frame: 1, slot: 'pdp-swatch', crop: true });
+      if (image) swatches[value.valueId] = image;
+    }
+  }
+  const data: PdpData = {
+    slug: detail.slug,
+    name: detail.name,
+    url: absoluteUrl(productPath(detail.slug)),
+    device: deviceClass === 'mobile' ? 'MOBILE' : 'DESKTOP',
+    // Only what the browser uses: no stock numbers, no internal codes.
+    options: {
+      attributes: detail.options.attributes.map((attribute) => ({
+        attributeId: attribute.attributeId,
+        name: attribute.name,
+        values: attribute.values.map((value) => ({
+          valueId: value.valueId,
+          label: value.label,
+          description: value.description,
+          colorHex: value.colorHex,
+          priceDeltaPaise: value.priceDeltaPaise,
+        })),
+      })),
+      combinations: detail.options.combinations,
+    },
+    variants,
+    product: { stockStatus: detail.stockStatus, leadTimeDays: detail.leadTimeDays },
+    showSavings: settings.showSavingsBadge && detail.showSavingsBadge,
+    minQty: Math.max(1, detail.minOrderQty),
+    maxQty: detail.maxOrderQty,
+  };
+  const stockStatus = (variantId && variants[variantId]?.stockStatus) || detail.stockStatus;
+  const formKey = detail.allowCustomization ? customisationFormKey(detail, tree) : null;
+  const monogram = settings.name?.charAt(0) ?? null;
+
+  return (
+    <>
+      <JsonLd data={productJsonLd(detail, breakdown, stockStatus)} />
+      <Container width="wide" className="pt-4 pb-(--cw-section-y)">
+        <Breadcrumbs trail={productTrail(detail, tree)} />
+        <PdpProvider
+          data={data}
+          initialVariantId={variantId}
+          initialPrice={priceView(breakdown, data.showSavings)}
+          initialSlides={gallerySlides(items ?? [], detail.name)}
+        >
+          <div className="mt-4 flex flex-col gap-8 lg:grid lg:grid-cols-[58fr_38fr] lg:gap-[4%]">
+            <PdpGallery monogram={monogram} />
+            <div className="cw-pdp-panel">
+              <BuyBox
+                header={<ProductHeader detail={detail} />}
+                footer={<AssuranceRow detail={detail} />}
+                priceNote={detail.priceNote}
+                madeNote={detail.manufacturingNote}
+                swatches={swatches}
+                customise={detail.allowCustomization}
+                whatsapp={settings.whatsapp}
+                phone={settings.phone}
+                enquiry={formKey ? { formKey, title: `Customise ${detail.name}` } : null}
+              />
+            </div>
+          </div>
+        </PdpProvider>
+        <div className="mt-(--cw-section-y)">
+          <ProductInformation
+            detail={detail}
+            faqs={faqs}
+            sheets={dimensionSheets(items ?? [], detail.name)}
+          />
+        </div>
+      </Container>
+      <ProductRails detail={detail} showSavings={data.showSavings} monogram={monogram} />
+      {/* Keeps the phone's sticky add-to-cart bar from covering the end of the page. */}
+      <div aria-hidden="true" className="h-[calc(68px+env(safe-area-inset-bottom))] lg:hidden" />
+      <ViewBeacon
+        url={`${API_PREFIX}${fillPath(catalogRoutes.view.path, { slug: detail.slug })}`}
+        variantId={variantId}
+      />
+    </>
+  );
+}

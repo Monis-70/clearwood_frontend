@@ -72,10 +72,18 @@ export function isDeviceHref(href: string): boolean {
 export const STORES_PATH: string | null = null;
 
 /**
- * Whether `/products/{slug}` exists (Prompt 06). Until then card links are not prefetched on
- * hover: a prefetch of a page that 404s costs a render and logs an error.
+ * Whether `/products/{slug}` exists (it does since Prompt 06). Card links are prefetched on hover
+ * intent only while this is true: a prefetch of a page that 404s costs a render and logs an error.
  */
-export const PRODUCT_PAGES_LIVE = false;
+export const PRODUCT_PAGES_LIVE = true;
+
+/**
+ * Whether the cart page and checkout exist (Prompt 09). Until then the mini cart offers no
+ * "View cart" or "Checkout" button.
+ */
+export const CART_PAGE_LIVE = false;
+export const CART_PATH = '/cart';
+export const CHECKOUT_PATH = '/checkout';
 
 /**
  * Where a navigation item goes. CATEGORY and COLLECTION links are built from their slugs;
