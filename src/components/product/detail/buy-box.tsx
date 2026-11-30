@@ -155,7 +155,7 @@ function OptionGroups({ swatches }: { swatches: SwatchImages }) {
               : null;
             const target = outcome?.variantId ?? null;
             const soldOut =
-              target !== null && data.variants[target]?.stockStatus === 'OUT_OF_STOCK';
+              target !== null && data.variants[target]?.availability?.tone === 'out-of-stock';
             const reason = possible ? null : unavailableReason(data.options, selection, index);
             const delta =
               value.priceDeltaPaise && value.priceDeltaPaise > 0

@@ -4,6 +4,7 @@ import type { PriceBreakdown, ServiceabilityResult } from '@shared/types/pricing
 import { browserRequest } from '@/lib/api/browser';
 import { catalogRoutes, pricingRoutes } from '@/lib/api/endpoints';
 import { gallerySlides, type Slide } from '@/lib/media/gallery';
+import { priceView, type PriceView } from '@/lib/product/display';
 
 /**
  * The product page's browser calls (a lazy chunk with the API client, so the page's initial
@@ -14,7 +15,8 @@ export async function loadVariant(
   variantId: string | null,
   device: 'MOBILE' | 'DESKTOP',
   name: string,
-): Promise<{ breakdown: PriceBreakdown; slides: Slide[] | null }> {
+  showSavings: boolean,
+): Promise<{ price: PriceView | null; slides: Slide[] | null }> {
   const variant = variantId ?? undefined;
   const [price, gallery] = await Promise.all([
     browserRequest<PriceBreakdown>(catalogRoutes.price, {
@@ -28,7 +30,7 @@ export async function loadVariant(
     }).catch(() => null),
   ]);
   return {
-    breakdown: price.data,
+    price: priceView(price.data, showSavings),
     slides: gallery ? gallerySlides(gallery.data.items, name) : null,
   };
 }

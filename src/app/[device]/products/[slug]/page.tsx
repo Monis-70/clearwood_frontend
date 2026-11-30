@@ -22,7 +22,7 @@ import { getGallery, getProduct, getProductFaqs, getProductPrice } from '@/lib/d
 import { getSettings } from '@/lib/data/settings';
 import { dimensionSheets, gallerySlides } from '@/lib/media/gallery';
 import { resolveImage } from '@/lib/media/resolve';
-import { priceView } from '@/lib/product/display';
+import { availabilityOf, priceView } from '@/lib/product/display';
 import { customisationFormKey, productJsonLd, productTrail } from '@/lib/product/seo';
 import { initialVariant, variantParam } from '@/lib/product/variants';
 import { absoluteUrl, productPath } from '@/lib/urls';
@@ -72,13 +72,18 @@ export default async function ProductPage({
     getCategoryTree(),
   ]);
 
+  const active = detail.variants.filter((variant) => variant.isActive);
+  // Each variant's availability line is worded here, so the buy box carries no wording code.
   const variants = Object.fromEntries(
-    detail.variants
-      .filter((variant) => variant.isActive)
-      .map((variant) => [
-        variant.id,
-        { stockStatus: variant.stockStatus, leadTimeDays: variant.leadTimeDays },
-      ]),
+    active.map((variant) => [
+      variant.id,
+      {
+        availability: availabilityOf(
+          variant.stockStatus,
+          variant.leadTimeDays ?? detail.leadTimeDays,
+        ),
+      },
+    ]),
   );
   const swatches: SwatchImages = {};
   for (const attribute of detail.options.attributes) {
@@ -130,12 +135,13 @@ export default async function ProductPage({
       combinations: detail.options.combinations,
     },
     variants,
-    product: { stockStatus: detail.stockStatus, leadTimeDays: detail.leadTimeDays },
+    product: { availability: availabilityOf(detail.stockStatus, detail.leadTimeDays) },
     showSavings: settings.showSavingsBadge && detail.showSavingsBadge,
     minQty: Math.max(1, detail.minOrderQty),
     maxQty: detail.maxOrderQty,
   };
-  const stockStatus = (variantId && variants[variantId]?.stockStatus) || detail.stockStatus;
+  const stockStatus =
+    active.find((variant) => variant.id === variantId)?.stockStatus || detail.stockStatus;
   const formKey = detail.allowCustomization ? customisationFormKey(detail, tree) : null;
   const monogram = settings.name?.charAt(0) ?? null;
 

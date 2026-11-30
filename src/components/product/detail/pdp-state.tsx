@@ -13,12 +13,7 @@ import {
 import { announce } from '@/lib/announce';
 import { formatPaise } from '@/lib/format/number';
 import type { Slide } from '@/lib/media/gallery';
-import {
-  availabilityOf,
-  priceView,
-  type Availability,
-  type PriceView,
-} from '@/lib/product/display';
+import type { Availability, PriceView } from '@/lib/product/display';
 import {
   choose as chooseValue,
   selectionOf,
@@ -26,10 +21,12 @@ import {
   type Selection,
 } from '@/lib/product/variants';
 
-/** What the browser knows about each sellable variant: never `stockQty` (lead decision 5). */
+/**
+ * What the browser knows about each sellable variant: its availability line, worded on the
+ * server (so the wording stays out of this island), never `stockQty` (lead decision 5).
+ */
 export interface VariantFacts {
-  stockStatus: string;
-  leadTimeDays: number | null;
+  availability: Availability | null;
 }
 
 /** Everything the product page's islands share; serialisable, built on the server. */
@@ -101,22 +98,17 @@ export function PdpProvider({
   const [status, setStatus] = useState<PdpStatus>(initialPrice ? 'idle' : 'failed');
   const ticket = useRef(0);
 
-  const facts = (variantId && data.variants[variantId]) || data.product;
-  const availability = availabilityOf(
-    facts.stockStatus,
-    facts.leadTimeDays ?? data.product.leadTimeDays,
-  );
+  const availability = ((variantId && data.variants[variantId]) || data.product).availability;
 
   const refresh = useCallback(
     (id: string | null) => {
       const mine = ++ticket.current;
       setStatus('pending');
       loadPdpApi()
-        .then((api) => api.loadVariant(data.slug, id, data.device, data.name))
+        .then((api) => api.loadVariant(data.slug, id, data.device, data.name, data.showSavings))
         .then(
-          ({ breakdown, slides: next }) => {
+          ({ price: view, slides: next }) => {
             if (mine !== ticket.current) return;
-            const view = priceView(breakdown, data.showSavings);
             setPrice(view);
             if (next) setSlides(next);
             setStatus(view ? 'idle' : 'failed');
