@@ -851,3 +851,92 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
   price filters with counts that ignore their own group, a 10-value swatch facet (folding), a
   zero-results finish, a SERVICE category outside the tree (home and menus unchanged), and the
   admin page size (12), so "Show more", back navigation and the B12 baselines run against it.
+
+## D33 — The product page: route, data and the price (Prompt 06, 2026-11-30)
+
+* `/products/{slug}` is decided in `src/proxy.ts` (D27) by `decideProduct`: a live product renders,
+  a renamed slug 301s to the current one (query kept, through the open-redirect guard), anything
+  else (unknown, hidden, inactive, deleted, or a category's slug under `/products`) is the
+  server-rendered 404. An unreachable resolver fails open (the page shows its own state).
+  `PRODUCT_PAGES_LIVE` is on, so cards prefetch on hover intent.
+* A render reads four endpoints, not six: the detail (it embeds `options` and `related`, identical
+  to `/options` and `/related`), the gallery for the device class and variant, the price and the
+  product's FAQs (`visibility=PRODUCT`: `productSlug` alone also returns every untargeted FAQ).
+  All are `'use cache'` with the `catalog` (FAQs: `cms`) tag, so a warm render calls the API zero
+  times and an admin write shows in 1–2 s (B9).
+* **Every price comes from the pricing engine's `/price`**: the server reads it for the variant it
+  renders (cached 60 s with the product's tags), the browser asks again on each variant change;
+  the detail's embedded `price` is not displayed. MRP and "% off" show only when the breakdown has
+  a saving and both `pricing.show_savings_badge` and the product's `showSavingsBadge` allow it.
+  The tax note comes from `pricesIncludeTax` / `taxRateBp`; totals (which include delivery) are
+  never shown on the page.
+* JSON-LD: the backend's Product made absolute, with our Offer (the `/price` unit price, the
+  rendered variant's availability mapped to schema.org) and no Offer at all without a price;
+  BreadcrumbList from the primary category path, named from the category tree (the API's root
+  crumb can carry the slug) and linked flat (`/{slug}`).
+
+## D34 — Variants, availability and the gallery order (Prompt 06, 2026-11-30)
+
+* Options cascade in attribute order (`src/lib/product/variants.ts`): a value is possible when a
+  sellable combination has it with the choices before it; choosing keeps later choices that still
+  fit, else takes the first that does (in stock first). Sparse combinations never dead-end.
+  Impossible values stay focusable, `aria-disabled`, with the reason ("Not available in Grey").
+* Option groups are radio groups whose values are `GET ?variant=` links without JavaScript; once
+  hydrated, roving focus and arrow keys choose, `replaceState` keeps the URL, and `/price` and
+  `/gallery` load in parallel. `?variant` is honoured only for a sellable variant of the product;
+  the canonical never carries it.
+* Availability is one plain line from `stockStatus` and the lead time (made to order and
+  pre-order in weeks or days); `stockQty` never reaches the browser.
+* The gallery follows the API's order exactly: specificity (variant, then colour), then role
+  (PRIMARY, HOVER, GALLERY…), then position. So the admin's "Move image earlier/later" only
+  reorders photos of the same role, and "Make primary" is what changes the first photo (B9; see
+  BC-18). DIMENSION_SHEET moves to Dimensions, VIDEO plays only on request, THREE_SIXTY is a still.
+
+## D35 — The cart until Prompt 09 (Prompt 06, 2026-11-30)
+
+* "Add to cart" sends one Idempotency-Key per click; a click while one is in flight does nothing,
+  so a double-click adds once. The guest cart lives in the API's httpOnly `cw_cart` cookie.
+* The mini cart (a lazy drawer) shows the API's lines, quantities, line subtotals and
+  `breakdown.subtotalPaise`, with "Remove" and a stepper; "GST and delivery are calculated at
+  checkout". "View cart" and "Checkout" stay hidden behind `CART_PAGE_LIVE` until Prompt 09.
+* Errors are our own words: an unavailable option, a quantity the API refuses, then the error
+  registry for everything else; cart `issues[]` are mapped by code, never their backend message
+  (it can contain stock numbers).
+
+## D36 — Customise, delivery and the phone's sticky bar (Prompt 06, 2026-11-30)
+
+* "Customise this" (when `allowCustomization`): WhatsApp with the product name, the chosen values
+  and the canonical URL with `?variant`, and the shop's phone, both from settings. The enquiry is
+  offered only when a live category of the product has a `leadFormKey` (the API refuses form keys
+  no live surface offers); none does today, so customisable pieces show WhatsApp and call (BC-17).
+* Delivery: a pincode (`^[1-9][0-9]{5}$`) checked against `/shipping/serviceability`, the ETA days
+  and COD exactly as returned, remembered on the device (`src/lib/preferences.ts`) and re-checked
+  on the next product page. The form is `method="dialog"`, so a submit before hydration does
+  nothing instead of reloading the page.
+* Phones get a sticky add-to-cart bar once the main button is out of view: the WhatsApp button
+  rides above it and the page reserves its height (both without layout shift). From 1024 the
+  purchase panel sticks under the header, or by its bottom edge when it is taller than the
+  viewport, so nothing in it scrolls on its own.
+* The B9 "deactivate" proof hides the product (Where it can be found: Hidden), because Unpublish
+  clears `publishedAt` and publishing again makes the piece a new arrival: not restorable.
+
+## D37 — The product page's JavaScript (Prompt 06, 2026-11-30)
+
+* Budget `/` + 8 KB gzip. Measured: 151.7 KB against `/` 144.7 (+7.0). This is 1.7 KB above the
+  150 KB per-page figure of DESIGN_LANGUAGE §11; the lead's per-prompt budget allows it.
+* How: client islands use `clsx`, not tailwind-merge (8.6 KB; `ResponsiveImage` keeps its exact
+  class output); picture helpers (`src/lib/media/markup.ts`) and a dependency-free number and
+  money formatter (`formatPaise`, pinned to `formatINR` by a test) stay apart from heavier
+  modules; the first gallery and the swatches are drawn on the server (the image component loads
+  with the first variant change); the lightbox, mini cart, API client, customise panel and sticky
+  bar load on first use; the delivery check (first focus, a remembered pincode, or 4 s) and the
+  relation rails (near the viewport) hydrate through a gated `React.lazy` that keeps the server's
+  HTML in place. `ProductRail` moved to its own module, so listings no longer reference the rail's
+  client code (`/products` 147.6 → 146.8 KB).
+
+## D38 — CMS HTML is sanitised again on the server (Prompt 06, 2026-11-30)
+
+* FAQ answers (and Prompt 07's rich text) render only after `sanitizeCmsHtml`
+  (`src/lib/security/sanitize.ts`, server only): `sanitize-html` 2.17.7, the backend's version,
+  with the backend's allowlist mirrored; FAQ answers drop iframes. Product description, care and
+  the manufacturing note stay plain text, never HTML (F2).
