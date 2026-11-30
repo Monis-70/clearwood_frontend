@@ -171,4 +171,23 @@ describe('gallery slides', () => {
       first?.kind === 'image' && first.image.sources.at(-1)?.candidates.map((c) => c.width),
     ).toEqual([800, 1200]);
   });
+
+  it('skips a video without a file and an image without a usable rendition', () => {
+    const slides = gallerySlides(
+      [
+        item('VIDEO', 'no-file', { url: '', sources: [] }),
+        item('VIDEO', 'film', { alt: 'Our workshop at work', sources: [] }),
+        item('GALLERY', 'empty', { sources: [] }),
+      ],
+      'Amber Sofa',
+    );
+    expect(slides).toEqual([
+      {
+        kind: 'video',
+        key: 'film',
+        url: 'https://media.example/film.bin',
+        label: 'Our workshop at work',
+      },
+    ]);
+  });
 });
