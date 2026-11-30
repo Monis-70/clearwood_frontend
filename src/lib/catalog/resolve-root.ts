@@ -1,6 +1,6 @@
 import type { ResolveResultDto } from '@shared/types/storefront';
 
-import { categoryPath, collectionPath, productPath } from '@/lib/urls';
+import { categoryPath, collectionPath, pagePath, productPath } from '@/lib/urls';
 
 /**
  * First path segments owned by the storefront's own routes (present or planned), never by a
@@ -18,6 +18,9 @@ export const RESERVED_SEGMENTS: ReadonlySet<string> = new Set([
   'help',
   'faq',
   'stores',
+  'enquiry',
+  /** The internal route CMS pages render from (`/{device}/pages/{slug}`); outside, it 301s. */
+  'pages',
   'c',
   '_cw',
   'api',
@@ -27,7 +30,7 @@ export const RESERVED_SEGMENTS: ReadonlySet<string> = new Set([
 export type RootDecision =
   /** A live category: render its landing at the canonical `/{slug}`. */
   | { kind: 'category'; slug: string }
-  /** A CMS page (Prompt 07 inserts the renderer; until then it is a 404). */
+  /** A live CMS page (Prompt 07), rendered from the internal `/{device}/pages/{slug}` route. */
   | { kind: 'page'; slug: string }
   | { kind: 'redirect'; location: string; status: 301 }
   | { kind: 'notFound' };
@@ -79,7 +82,9 @@ export function decideProduct(slug: string, resolved: ResolveResultDto | null): 
 /**
  * What a root path means (RULES §4, Prompt 05 §5), from its segments and the backend resolver's
  * answer, which resolves by the LAST segment (product, then category, then collection) and
- * carries 301 targets for renamed slugs. `isPage` says the last segment is a CMS page.
+ * carries 301 targets for renamed slugs. `isPage` says the last segment is a live CMS page
+ * (Prompt 07: the resolver does not look pages up yet, BC-19, so the proxy asks the page API).
+ * A resolver REDIRECT to a renamed page is followed like any other the day it sends one.
  */
 export function decideRoot(
   segments: readonly string[],
@@ -103,6 +108,10 @@ export function decideRoot(
       return { kind: 'redirect', location: productPath(slug), status: 301 };
     case 'COLLECTION':
       return { kind: 'redirect', location: collectionPath(slug), status: 301 };
+    case 'PAGE':
+      return segments.length === 1 && slug === last
+        ? { kind: 'page', slug }
+        : { kind: 'redirect', location: pagePath(slug), status: 301 };
     default:
       return isPage && segments.length === 1 ? { kind: 'page', slug: last } : { kind: 'notFound' };
   }

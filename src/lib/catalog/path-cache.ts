@@ -1,7 +1,10 @@
+import type { CategoryNode, NavigationMenuDto } from '@shared/types/catalog';
 import type { ResolveResultDto } from '@shared/types/storefront';
 
-import { catalogRoutes } from '@/lib/api/endpoints';
+import { catalogRoutes, contentRoutes, systemRoutes } from '@/lib/api/endpoints';
 import { proxyGet } from '@/lib/api/proxy-client';
+import { parseBlocks } from '@/lib/cms/blocks';
+import { FORM_MENUS, offeredForms } from '@/lib/cms/forms';
 
 /**
  * What the proxy knows about catalog paths before a page renders (DECISIONS D27): the backend
@@ -51,4 +54,47 @@ export function collectionExists(apiOrigin: string, slug: string): Promise<boole
     async () =>
       (await proxyGet(apiOrigin, catalogRoutes.collection, { slug }, { limit: 1 })) !== null,
   );
+}
+
+/** Whether `/{slug}` is a live CMS page right now (Prompt 07): drafts and expired pages 404. */
+export function pageExists(apiOrigin: string, slug: string): Promise<boolean> {
+  return remembered(
+    `page ${slug}`,
+    async () =>
+      (await proxyGet(apiOrigin, contentRoutes.page, { slug }, { device: 'DESKTOP' })) !== null,
+  );
+}
+
+/** Whether a help category or a published help article exists. */
+export function helpExists(
+  apiOrigin: string,
+  kind: 'category' | 'article',
+  slug: string,
+): Promise<boolean> {
+  return remembered(`help ${kind} ${slug}`, async () =>
+    kind === 'category'
+      ? (await proxyGet(apiOrigin, contentRoutes.helpCategory, { categorySlug: slug })) !== null
+      : (await proxyGet(apiOrigin, contentRoutes.helpArticle, { slug })) !== null,
+  );
+}
+
+/** The enquiry form keys a live surface offers now (menus, categories, the home's CTA blocks). */
+export function offeredFormKeys(apiOrigin: string): Promise<ReadonlySet<string>> {
+  return remembered('forms', async () => {
+    const [tree, home, ...menus] = await Promise.all([
+      proxyGet<CategoryNode[]>(apiOrigin, catalogRoutes.tree),
+      proxyGet<{ blocks?: unknown }>(apiOrigin, contentRoutes.home, undefined, {
+        device: 'DESKTOP',
+      }),
+      ...FORM_MENUS.map((key) =>
+        proxyGet<NavigationMenuDto>(apiOrigin, systemRoutes.navigation, { key }),
+      ),
+    ]);
+    const forms = offeredForms({
+      menus,
+      tree: Array.isArray(tree) ? tree : [],
+      blocks: parseBlocks(home?.blocks),
+    });
+    return new Set(forms.keys());
+  });
 }

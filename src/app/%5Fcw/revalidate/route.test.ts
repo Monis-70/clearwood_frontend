@@ -6,6 +6,13 @@ vi.mock('next/cache', () => ({
   revalidateTag: (tag: string, profile: unknown) => revalidated.push([tag, profile]),
 }));
 
+const pathCacheClears = vi.hoisted(() => ({ count: 0 }));
+vi.mock('@/lib/catalog/path-cache', () => ({
+  clearPathCache: () => {
+    pathCacheClears.count += 1;
+  },
+}));
+
 const SECRET = 'a-test-secret-that-is-at-least-32-chars';
 
 async function load(secret: string | undefined) {
@@ -26,6 +33,7 @@ const post = (body: string, secret?: string) =>
 
 beforeEach(() => {
   revalidated.length = 0;
+  pathCacheClears.count = 0;
 });
 
 describe('POST /_cw/revalidate', () => {
@@ -61,5 +69,15 @@ describe('POST /_cw/revalidate', () => {
       ['settings', { expire: 0 }],
       ['nav:MAIN', { expire: 0 }],
     ]);
+  });
+
+  it("clears the proxy's path cache for catalog, nav and cms, never for settings alone", async () => {
+    const { POST } = await load(SECRET);
+    await POST(post('{"tags":["settings"]}', SECRET));
+    expect(pathCacheClears.count).toBe(0);
+    for (const tag of ['catalog', 'nav', 'cms']) {
+      await POST(post(`{"tags":["${tag}"]}`, SECRET));
+    }
+    expect(pathCacheClears.count).toBe(3);
   });
 });

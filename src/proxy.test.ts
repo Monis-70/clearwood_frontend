@@ -54,9 +54,13 @@ const RESOLVER: Record<string, ResolveResultDto> = {
 };
 
 let resolverCalls = 0;
+let pageCalls = 0;
+const notFoundEnvelope = () =>
+  HttpResponse.json({ success: false, error: { code: 'NOT_FOUND' } }, { status: 404 });
 beforeEach(() => {
   clearPathCache();
   resolverCalls = 0;
+  pageCalls = 0;
   server.use(
     http.get(`${TEST_API}/catalog/resolve`, ({ request }) => {
       resolverCalls += 1;
@@ -69,6 +73,72 @@ beforeEach(() => {
       params.slug === 'festive'
         ? HttpResponse.json({ success: true, data: { collection: {}, products: {} } })
         : HttpResponse.json({ success: false, error: { code: 'NOT_FOUND' } }, { status: 404 }),
+    ),
+    // Prompt 07: one live CMS page, one help category and article, and the surfaces that offer
+    // enquiry forms (a MAIN lead-form item, a SERVICE category and a CTA block on the home).
+    http.get(`${TEST_API}/content/pages/:slug`, ({ params }) => {
+      pageCalls += 1;
+      return params.slug === 'about-us'
+        ? HttpResponse.json({ success: true, data: { id: 'p1', slug: 'about-us', blocks: [] } })
+        : notFoundEnvelope();
+    }),
+    http.get(`${TEST_API}/content/help/articles/:slug`, ({ params }) =>
+      params.slug === 'how-to-order'
+        ? HttpResponse.json({ success: true, data: { id: 'a1', slug: 'how-to-order' } })
+        : notFoundEnvelope(),
+    ),
+    http.get(`${TEST_API}/content/help/:categorySlug`, ({ params }) =>
+      params.categorySlug === 'ordering'
+        ? HttpResponse.json({ success: true, data: { id: 'h1', slug: 'ordering' } })
+        : notFoundEnvelope(),
+    ),
+    http.get(`${TEST_API}/navigation/:key`, ({ params }) =>
+      params.key === 'MAIN'
+        ? HttpResponse.json({
+            success: true,
+            data: {
+              key: 'MAIN',
+              name: 'Main',
+              items: [
+                {
+                  type: 'LEAD_FORM',
+                  label: 'Bulk orders',
+                  leadFormKey: 'bulk-order',
+                  children: [],
+                },
+              ],
+            },
+          })
+        : notFoundEnvelope(),
+    ),
+    http.get(`${TEST_API}/catalog/categories/tree`, () =>
+      HttpResponse.json({
+        success: true,
+        data: [
+          {
+            name: 'Contract work',
+            leadFormKey: 'contract-work',
+            isActive: true,
+            children: [],
+          },
+          { name: 'Retired service', leadFormKey: 'old-service', isActive: false, children: [] },
+        ],
+      }),
+    ),
+    http.get(`${TEST_API}/content/home`, () =>
+      HttpResponse.json({
+        success: true,
+        data: {
+          blocks: [
+            {
+              id: 'cta',
+              type: 'LEAD_FORM_CTA',
+              config: { leadFormKey: 'home-interiors', headline: 'Furnishing a home?' },
+              data: {},
+            },
+          ],
+        },
+      }),
     ),
   );
 });
@@ -198,5 +268,48 @@ describe('proxy', () => {
     expect((await run('/_cw/revalidate')).headers.get('x-middleware-next')).toBe('1');
     vi.stubEnv('CLEARWOOD_PREVIEW_TOOLS', '1');
     expect((await run('/_cw/status')).headers.get('x-middleware-next')).toBe('1');
+  });
+
+  it('renders a live CMS page from the internal route; categories win; others stay 404s', async () => {
+    expect(rewrittenTo(await run('/about-us', MOBILE_UA))).toBe('/mobile/pages/about-us');
+    expect(rewrittenTo(await run('/no-such-page'))).toBe('/desktop/no-such-page');
+    // A category answer never asks the page API; a nested path is never a page.
+    pageCalls = 0;
+    expect(rewrittenTo(await run('/sofas'))).toBe('/desktop/c/sofas');
+    expect(rewrittenTo(await run('/x/about-us'))).toBe('/desktop/x/about-us');
+    expect(pageCalls).toBe(0);
+    // Remembered for a minute, like every answer the proxy caches.
+    clearPathCache();
+    await run('/about-us');
+    await run('/about-us');
+    expect(pageCalls).toBe(1);
+  });
+
+  it('301s the internal page route to the canonical path', async () => {
+    const response = await run('/pages/about-us?x=1');
+    expect(response.status).toBe(301);
+    expect(response.headers.get('location')).toBe('http://localhost:3001/about-us?x=1');
+  });
+
+  it('404s unknown help categories and articles before rendering', async () => {
+    expect(rewrittenTo(await run('/help'))).toBe('/desktop/help');
+    expect(rewrittenTo(await run('/help/ordering'))).toBe('/desktop/help/ordering');
+    expect(rewrittenTo(await run('/help/articles/how-to-order'))).toBe(
+      '/desktop/help/articles/how-to-order',
+    );
+    expect(rewrittenTo(await run('/help/nothing'))).toBe('/desktop/-/help/nothing');
+    expect(rewrittenTo(await run('/help/articles/nothing'))).toBe(
+      '/desktop/-/help/articles/nothing',
+    );
+    expect(rewrittenTo(await run('/help/articles'))).toBe('/desktop/-/help/articles');
+  });
+
+  it('serves /enquiry/{formKey} only for a form a live surface offers', async () => {
+    for (const key of ['bulk-order', 'contract-work', 'home-interiors']) {
+      expect(rewrittenTo(await run(`/enquiry/${key}`)), key).toBe(`/desktop/enquiry/${key}`);
+    }
+    for (const key of ['old-service', 'anything']) {
+      expect(rewrittenTo(await run(`/enquiry/${key}`)), key).toBe(`/desktop/-/enquiry/${key}`);
+    }
   });
 });

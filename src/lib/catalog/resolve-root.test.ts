@@ -61,9 +61,33 @@ describe('decideRoot', () => {
     expect(decideRoot(['x'], null)).toEqual({ kind: 'notFound' });
   });
 
+  it('takes a resolver PAGE answer and a renamed page the day the backend sends them (BC-19)', () => {
+    const page = (slug: string) =>
+      resolved({ type: 'PAGE', entity: { id: slug, slug, name: slug, type: 'PAGE' } });
+    expect(decideRoot(['about-us'], page('about-us'))).toEqual({ kind: 'page', slug: 'about-us' });
+    expect(decideRoot(['old', 'about-us'], page('about-us'))).toEqual({
+      kind: 'redirect',
+      location: '/about-us',
+      status: 301,
+    });
+    expect(
+      decideRoot(
+        ['old-story'],
+        resolved({
+          type: 'REDIRECT',
+          entity: { id: 'p', slug: 'our-story', name: 'Our story', type: 'PAGE' },
+          redirectTo: '/our-story',
+          statusCode: 301,
+        }),
+      ),
+    ).toEqual({ kind: 'redirect', location: '/our-story', status: 301 });
+  });
+
   it('never claims a reserved first segment, even when a category has that slug', () => {
     expect(decideRoot(['products'], category('products'))).toEqual({ kind: 'notFound' });
     expect(decideRoot(['cart'], category('cart'))).toEqual({ kind: 'notFound' });
+    expect(decideRoot(['pages'], category('pages'))).toEqual({ kind: 'notFound' });
+    expect(decideRoot(['enquiry'], category('enquiry'))).toEqual({ kind: 'notFound' });
     expect(decideRoot([], category('sofas'))).toEqual({ kind: 'notFound' });
   });
 });

@@ -1,11 +1,17 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { expandedGroup, parseListingParams } from '@/lib/catalog/listing-params';
-import { collectionExists, resolvePath } from '@/lib/catalog/path-cache';
+import {
+  collectionExists,
+  helpExists,
+  offeredFormKeys,
+  pageExists,
+  resolvePath,
+} from '@/lib/catalog/path-cache';
 import { decideProduct, decideRoot, RESERVED_SEGMENTS } from '@/lib/catalog/resolve-root';
 import { previewToolsEnabled } from '@/lib/config/env';
 import { deviceFromUserAgent, type Device } from '@/lib/device';
-import { categoryPath, lastSegment } from '@/lib/urls';
+import { categoryPath, lastSegment, pagePath } from '@/lib/urls';
 
 /**
  * Spike A10(b), kept, plus catalog routing (Prompt 05, DECISIONS D27). Cookie-free:
@@ -14,9 +20,11 @@ import { categoryPath, lastSegment } from '@/lib/urls';
  *    prerendered once per device class and stays static (DECISIONS D14).
  * 3. Catalog paths are decided HERE, before anything renders, because a page that streams cannot
  *    turn into a 404 (D21): a live category is rewritten to the internal `/{device}/c/{slug}`
- *    route; a renamed slug, a nested path or a product slug at the root is a 301; anything
- *    unknown keeps a path no route matches, so `global-not-found` answers 404 on the server.
- * 4. `/products/{slug}` is decided the same way (Prompt 06): live, renamed (301) or 404.
+ *    route; a renamed slug, a nested path or a product slug at the root is a 301; a live CMS page
+ *    is rewritten to the internal `/{device}/pages/{slug}` route (Prompt 07); anything unknown
+ *    keeps a path no route matches, so `global-not-found` answers 404 on the server.
+ * 4. `/products/{slug}` is decided the same way (Prompt 06): live, renamed (301) or 404; so are
+ *    help categories and articles and `/enquiry/{formKey}` (Prompt 07).
  */
 const PASS_THROUGH = new Set(['/health', '/ready', '/robots.txt', '/favicon.ico']);
 /** The only `/_cw` route that exists in real production (it carries its own secret check). */
@@ -83,12 +91,51 @@ async function catalogRoute(
   switch (decision.kind) {
     case 'category':
       return rewriteTo(request, `/${device}/c/${encodeURIComponent(decision.slug)}`);
+    case 'page':
+      return rewriteTo(request, `/${device}/pages/${encodeURIComponent(decision.slug)}`);
     case 'redirect':
       return permanentRedirect(request, decision.location);
-    default:
-      // CMS pages render from Prompt 07; until then they are the branded 404 like any unknown URL.
-      return unmatched;
+    default: {
+      // Not a catalog path: a one-segment path may be a live CMS page (the resolver does not look
+      // pages up yet, BC-19). An unreachable page API keeps the 404 (the resolver answered).
+      const slug = segments.length === 1 ? (segments[0] as string) : null;
+      const isPage = slug ? await pageExists(origin, slug).catch(() => false) : false;
+      return isPage && slug
+        ? rewriteTo(request, `/${device}/pages/${encodeURIComponent(slug)}`)
+        : unmatched;
+    }
   }
+}
+
+/**
+ * Prompt 07: help categories and articles, and lead-form pages, exist only when the API says so;
+ * anything else is rewritten under `/{device}/-/…`, which no route matches (the server-rendered
+ * 404). An unreachable API fails open: the page renders and shows its own state.
+ */
+async function contentRoute(
+  request: NextRequest,
+  device: Device,
+  segments: string[],
+): Promise<NextResponse | null> {
+  const [first, second = '', third = ''] = segments;
+  let check: ((origin: string) => Promise<boolean>) | null = null;
+  if (first === 'help' && segments.length === 2) {
+    // `/help/articles` alone is not a category.
+    check =
+      second === 'articles'
+        ? async () => false
+        : (origin) => helpExists(origin, 'category', second);
+  } else if (first === 'help' && segments.length === 3 && second === 'articles') {
+    check = (origin) => helpExists(origin, 'article', third);
+  } else if (first === 'enquiry' && segments.length === 2) {
+    check = (origin) => offeredFormKeys(origin).then((keys) => keys.has(second));
+  } else {
+    return null;
+  }
+  const origin = apiOrigin();
+  const found = origin ? await check(origin).catch(() => true) : true;
+  const { pathname } = request.nextUrl;
+  return rewriteTo(request, found ? `/${device}${pathname}` : `/${device}/-${pathname}`);
 }
 
 /**
@@ -131,6 +178,14 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return NextResponse.redirect(target, 301);
   }
 
+  // The internal CMS page route is never a public address: `/pages/{slug}` → `/{slug}`.
+  if (pathname === '/pages' || pathname.startsWith('/pages/')) {
+    const slug = decodedLastSegment(pathname.slice('/pages'.length));
+    const target = request.nextUrl.clone();
+    target.pathname = slug ? pagePath(slug) : '/';
+    return NextResponse.redirect(target, 301);
+  }
+
   if (passesThrough(pathname)) return NextResponse.next();
 
   // The no-JavaScript price form sends rupees; the canonical listing URL is in paise (A2).
@@ -162,6 +217,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   if (first === 'products' && segments.length === 2) {
     return productRoute(request, device, segments[1] as string);
   }
+
+  const content = await contentRoute(request, device, segments);
+  if (content) return content;
 
   if (first === 'collections' && segments.length === 2) {
     const origin = apiOrigin();

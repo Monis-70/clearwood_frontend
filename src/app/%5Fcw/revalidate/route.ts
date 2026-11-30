@@ -51,7 +51,8 @@ export async function POST(request: NextRequest) {
   const tags = [...new Set(parsed.data.tags)];
   // Expire now: the next request renders fresh data instead of serving stale content once more.
   for (const tag of tags) revalidateTag(tag, { expire: 0 });
-  // The proxy's view of catalog paths (renamed or removed slugs) follows the same signal.
-  if (tags.includes('catalog')) clearPathCache();
+  // The proxy's view of paths follows the same signal: renamed or removed slugs (catalog), live
+  // pages and help articles (cms), and the forms menus offer (nav).
+  if (tags.some((tag) => tag === 'catalog' || tag === 'nav' || tag === 'cms')) clearPathCache();
   return NextResponse.json({ revalidated: tags }, { headers: noStore });
 }
