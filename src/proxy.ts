@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { parseListingParams } from '@/lib/catalog/listing-params';
+import { expandedGroup, parseListingParams } from '@/lib/catalog/listing-params';
 import { collectionExists, resolvePath } from '@/lib/catalog/path-cache';
 import { decideRoot, RESERVED_SEGMENTS } from '@/lib/catalog/resolve-root';
 import { previewToolsEnabled } from '@/lib/config/env';
@@ -110,7 +110,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     const { redirect } = parseListingParams(input);
     if (redirect !== null) {
       const target = request.nextUrl.clone();
-      target.search = redirect;
+      // An expanded facet group (view state) survives the normalisation.
+      const more = expandedGroup(input);
+      target.search = more ? `${redirect}${redirect ? '&' : '?'}more=${more}` : redirect;
       return NextResponse.redirect(target, 307);
     }
   }

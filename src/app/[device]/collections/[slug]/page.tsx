@@ -5,6 +5,7 @@ import { CatalogHeader, PlainDescription } from '@/components/catalog/catalog-he
 import { ListingView } from '@/components/catalog/listing';
 import { Container } from '@/components/layout/container';
 import {
+  expandedGroup,
   isIndexable,
   listingQuery,
   pageWindow,
@@ -22,7 +23,7 @@ async function load(slug: string, search: Record<string, string | string[] | und
   const settings = await getSettings();
   const window = pageWindow(params.page, settings.catalogPageSize);
   const data = await getCollection(slug, listingQuery(params, {}, window));
-  return { params, settings, window, data };
+  return { params, settings, window, data, expanded: expandedGroup(search) };
 }
 
 export async function generateMetadata({
@@ -46,7 +47,13 @@ export default async function CollectionPage({
   searchParams,
 }: PageProps<'/[device]/collections/[slug]'>) {
   const { slug } = await params;
-  const { params: listingParams, settings, window, data } = await load(slug, await searchParams);
+  const {
+    params: listingParams,
+    settings,
+    window,
+    data,
+    expanded,
+  } = await load(slug, await searchParams);
   // The proxy already 404s unknown collections (D27); this covers one removed a moment ago.
   if (!data) notFound();
   const { collection, listing } = data;
@@ -77,6 +84,7 @@ export default async function CollectionPage({
           showSavings={settings.showSavingsBadge}
           monogram={settings.name?.charAt(0) ?? null}
           priorityFirst={!collection.banner}
+          expanded={expanded}
           emptyState={
             <p className="rounded-md bg-cream p-8 text-body text-ink-soft">
               This collection is being refreshed. Please check back soon.

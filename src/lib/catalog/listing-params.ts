@@ -139,6 +139,15 @@ export function serializeListingParams(params: ListingParams): string {
   return text ? `?${text}` : '';
 }
 
+/**
+ * The facet group a "Show all N" link expanded (`?more=KEY`): view state, never listing state,
+ * so it is not part of the canonical URL.
+ */
+export function expandedGroup(input: SearchParamsInput): string | null {
+  const value = last(input, 'more');
+  return value && /^[A-Za-z0-9_-]{1,64}$/.test(value) ? value : null;
+}
+
 /** How many filters are applied (the Filters button's badge). */
 export function appliedCount(params: ListingParams): number {
   return (

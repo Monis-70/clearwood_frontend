@@ -362,7 +362,7 @@
 
 /*
  * Prompt 05 B5: ONE filter form, two presentations. Below 1024 it is a bottom sheet, opened by
- * `#filters` without JavaScript (:target) or by the listing enhancer (data-open); from 1024 it
+ * its id without JavaScript (:target) or by the listing enhancer (data-open); from 1024 it
  * is a sticky 264 px rail and its Apply button is only for keyboard and no-JavaScript users.
  */
 @media (max-width: 1023.98px) {
@@ -410,11 +410,19 @@
 @media (min-width: 1024px) {
   .cw-filters {
     position: sticky;
-    top: calc(var(--cw-header-h) + 24px);
+    /* Under the header and the 56 px toolbar (B4), with a 24 px breath. */
+    top: calc(var(--cw-header-height, calc(var(--cw-utility-h) + var(--cw-header-h))) + 80px);
     align-self: start;
-    max-height: calc(100dvh - var(--cw-header-h) - 48px);
+    max-height: calc(
+      100dvh - var(--cw-header-height, calc(var(--cw-utility-h) + var(--cw-header-h))) - 104px
+    );
     overflow-y: auto;
     overscroll-behavior: contain;
+    transition: transform var(--d-2) var(--ease-in-out);
+  }
+
+  html[data-header-condensed] .cw-filters {
+    transform: translateY(calc(-1 * var(--cw-header-collapse, 0px)));
   }
 
   .cw-filters-footer:not(:focus-within) {
@@ -433,6 +441,151 @@
 
 [data-results][aria-busy='true'] {
   opacity: 0.55;
+}
+
+/*
+ * Prompt 05 B4: the listing toolbar sticks under the header and moves with its condense/reveal
+ * (the same transform, duration and easing; HeaderBehaviour publishes both variables on :root).
+ * The filter rail sits under the toolbar and moves with it.
+ */
+[data-listing-toolbar] {
+  position: sticky;
+  top: var(--cw-header-height, calc(var(--cw-utility-h) + var(--cw-header-h)));
+  z-index: 20;
+  transition: transform var(--d-2) var(--ease-in-out);
+}
+
+html[data-header-condensed] [data-listing-toolbar] {
+  transform: translateY(calc(-1 * var(--cw-header-collapse, 0px)));
+}
+
+/*
+ * Prompt 05 B1: on touch, a card with a room shot is a two-slide scroll-snap track. Vertical
+ * scrolling stays the page's (pan-x pan-y); a tap still follows the card's link. Mouse users keep
+ * the zero-JavaScript crossfade.
+ */
+.cw-dots {
+  display: none;
+}
+
+@media (hover: none), (pointer: coarse) {
+  [data-track] {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    touch-action: pan-x pan-y;
+    scrollbar-width: none;
+  }
+
+  [data-track]::-webkit-scrollbar {
+    display: none;
+  }
+
+  [data-track] img {
+    position: relative;
+    inset: auto;
+    flex: 0 0 100%;
+    width: 100%;
+    height: 100%;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+
+  [data-track] img[aria-hidden='true'] {
+    opacity: 1;
+  }
+
+  .cw-dots {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    display: flex;
+    gap: 6px;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  .cw-dots > i {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--r-pill);
+    background: rgb(255 255 255 / 0.55);
+    box-shadow: 0 0 0 1px rgb(30 26 22 / 0.2);
+    transition: background-color var(--d-1) var(--ease-out);
+  }
+
+  :not([data-slide]) > .cw-dots > i:first-child,
+  [data-slide] > .cw-dots > i:last-child {
+    background: #fff;
+  }
+}
+
+/*
+ * Facet options (Prompt 05 B5). Written once here instead of as utility lists on each of the
+ * ~100 options, because every server-rendered byte ships twice (HTML + RSC payload) and the
+ * 24-card listing must stay under 60 KB gzip (D28).
+ */
+.cw-opt {
+  display: flex;
+  min-height: 44px;
+  cursor: pointer;
+  align-items: center;
+  gap: 12px;
+  border-radius: var(--r-sm);
+  padding-inline: 4px;
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  color: var(--cw-ink);
+}
+
+.cw-opt:has(> input[aria-disabled='true']:not(:checked)) {
+  cursor: default;
+  color: var(--cw-ink-soft);
+}
+
+.cw-opt > input:not(.sr-only) {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--cw-ink);
+}
+
+.cw-dot {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: var(--r-pill);
+  background: var(--cw-oat);
+  box-shadow:
+    0 0 0 2px var(--cw-porcelain),
+    0 0 0 3px var(--cw-line);
+}
+
+.cw-opt > input:checked + .cw-dot {
+  box-shadow:
+    0 0 0 2px var(--cw-porcelain),
+    0 0 0 4px var(--cw-ink);
+}
+
+.cw-opt > input:focus-visible + .cw-dot {
+  outline: 2px solid var(--cw-clay);
+  outline-offset: 4px;
+}
+
+.cw-opt > .cw-l {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cw-opt > .cw-n {
+  font-size: var(--text-small);
+  color: var(--cw-ink-soft);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Prices, quantities, counts and dimensions (§1.2). */

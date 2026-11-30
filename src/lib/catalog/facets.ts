@@ -46,6 +46,8 @@ export interface FacetGroup {
   control: FacetControl;
   options: FacetOption[];
   open: boolean;
+  /** Values past the first eight that are not rendered until "Show all" is asked for. */
+  hiddenCount: number;
   price: {
     minPaise: number;
     maxPaise: number;
@@ -107,10 +109,15 @@ function priceBars(facet: FacetDto): PriceBar[] {
   }));
 }
 
+/**
+ * `expanded` names the one group whose values past the first eight are rendered (the "Show all N"
+ * link sets it); every other long group renders eight plus its selected values (D28).
+ */
 export function facetGroups(
   facets: readonly FacetDto[],
   params: ListingParams,
   basePath: string,
+  expanded: string | null = null,
 ): FacetGroup[] {
   const groups: FacetGroup[] = [];
   for (const facet of facets) {
@@ -124,6 +131,7 @@ export function facetGroups(
         control: 'price',
         options: [],
         open: false,
+        hiddenCount: 0,
         price: {
           minPaise: facet.minPaise ?? 0,
           maxPaise: facet.maxPaise ?? 0,
@@ -134,6 +142,7 @@ export function facetGroups(
       });
       continue;
     }
+    const unfold = expanded === facet.key;
     const options = facet.values.flatMap((value, index): FacetOption[] => {
       const name = fieldFor(facet, value.value);
       if (!name) return [];
@@ -150,7 +159,7 @@ export function facetGroups(
           name,
           formValue: name === 'attributeValueIds' || name === 'brandIds' ? value.value : 'true',
           href: `${basePath}${serializeListingParams(toggled(params, name, value.value))}`,
-          folded: index >= FOLD_AFTER && !selected,
+          folded: !unfold && index >= FOLD_AFTER && !selected,
         },
       ];
     });
@@ -170,13 +179,15 @@ export function facetGroups(
             ? 'swatch'
             : 'checkbox',
       options,
-      open: false,
+      open: unfold,
+      hiddenCount: options.filter((option) => option.folded).length,
       price: null,
     });
   }
   return groups.map((group, index) => ({
     ...group,
     open:
+      group.open ||
       index < OPEN_GROUPS ||
       group.options.some((option) => option.selected) ||
       (group.price !== null &&

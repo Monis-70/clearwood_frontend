@@ -1,6 +1,6 @@
 import { SlidersHorizontal, X } from 'lucide-react';
 import Link from 'next/link';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import type { ProductListDto } from '@shared/types/storefront';
 
@@ -15,87 +15,82 @@ import {
   withChange,
   type ListingParams,
 } from '@/lib/catalog/listing-params';
-import { cn } from '@/lib/cn';
 import { formatINR, formatNumber, plural } from '@/lib/format';
 
-import { ListingEnhancer } from './listing-enhancer';
+import { ListingEnhancer, type ListingIds } from './listing-enhancer';
 
-export const LISTING_FORM_ID = 'listing-form';
-export const RESULTS_ID = 'results';
-export const FILTERS_ID = 'filters';
+/**
+ * Element ids for one rendered listing state, unique per state: Next keeps a visited page's DOM
+ * (hidden) for back/forward, so two listings can be in the document at once (D29).
+ */
+export function listingIds(state: string): ListingIds {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < state.length; index += 1) {
+    hash = Math.imul(hash ^ state.charCodeAt(index), 0x01000193);
+  }
+  const uid = (hash >>> 0).toString(36);
+  return { form: `listing-form-${uid}`, filters: `filters-${uid}`, results: `results-${uid}` };
+}
 
 const rupees = (paise: number | null) => (paise === null ? '' : String(Math.round(paise / 100)));
 
-function OptionLabel({ option }: { option: FacetOption }) {
-  return (
-    <>
-      <span className="min-w-0 flex-1 truncate">{option.label}</span>
-      <span className="text-small text-ink-soft tabular">{formatNumber(option.count)}</span>
-    </>
-  );
-}
+/** A canonical query plus one view-only parameter (not part of the listing state). */
+const withQuery = (query: string, key: string, value: string) =>
+  `${query ? `${query}&` : '?'}${key}=${encodeURIComponent(value)}`;
 
-/** A checkbox row (or a colour dot): a real input, so the form works without JavaScript. */
+/**
+ * A checkbox row (or a colour dot): a real input, so the form works without JavaScript. The
+ * markup is deliberately small (`.cw-opt` in globals.css): it ships twice, as HTML and as RSC.
+ */
 function OptionInput({ option, swatch }: { option: FacetOption; swatch: boolean }) {
-  const style: CSSProperties | undefined = option.colorHex
-    ? { backgroundColor: option.colorHex }
-    : undefined;
   return (
     <li>
-      <label
-        className={cn(
-          'flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-1 text-body text-ink',
-          option.disabled && 'cursor-default text-ink-soft',
-        )}
-      >
+      <label className="cw-opt">
         <input
           type="checkbox"
           name={option.name}
           value={option.formValue}
           defaultChecked={option.selected}
           aria-disabled={option.disabled || undefined}
-          className={
-            swatch
-              ? 'peer sr-only'
-              : 'size-5 shrink-0 rounded-[4px] border border-input accent-(--cw-ink)'
-          }
+          className={swatch ? 'sr-only' : undefined}
         />
         {swatch ? (
           <span
             aria-hidden="true"
-            style={style}
-            className="size-6 shrink-0 rounded-pill bg-oat ring-1 ring-line ring-offset-2 ring-offset-porcelain peer-checked:ring-2 peer-checked:ring-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-clay"
+            className="cw-dot"
+            style={option.colorHex ? { background: option.colorHex } : undefined}
           />
         ) : null}
-        <OptionLabel option={option} />
+        <span className="cw-l">{option.label}</span>
+        <span className="cw-n">{formatNumber(option.count)}</span>
       </label>
     </li>
   );
 }
 
-function OptionList({ group }: { group: FacetGroup }) {
+/** The values; past the first eight only once "Show all N" (a real link) asks for them. */
+function OptionList({ group, showAllHref }: { group: FacetGroup; showAllHref: string }) {
   const swatch = group.control === 'swatch';
-  const shown = group.options.filter((option) => !option.folded);
-  const folded = group.options.filter((option) => option.folded);
   return (
     <>
       <ul className="flex flex-col">
-        {shown.map((option) => (
-          <OptionInput key={option.value} option={option} swatch={swatch} />
-        ))}
+        {group.options
+          .filter((option) => !option.folded)
+          .map((option) => (
+            <OptionInput key={option.value} option={option} swatch={swatch} />
+          ))}
       </ul>
-      {folded.length > 0 ? (
-        <details className="group/more">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center px-1 text-small font-medium text-action [&::-webkit-details-marker]:hidden">
-            <span className="group-open/more:hidden">Show all {group.options.length}</span>
-            <span className="hidden group-open/more:inline">Show fewer</span>
-          </summary>
-          <ul className="flex flex-col">
-            {folded.map((option) => (
-              <OptionInput key={option.value} option={option} swatch={swatch} />
-            ))}
-          </ul>
-        </details>
+      {group.hiddenCount > 0 ? (
+        <Link
+          href={showAllHref}
+          prefetch={false}
+          rel="nofollow"
+          scroll={false}
+          data-show-all=""
+          className="flex min-h-11 items-center px-1 text-small font-medium text-action"
+        >
+          Show all {group.options.length}
+        </Link>
       ) : null}
     </>
   );
@@ -148,33 +143,37 @@ function PriceGroup({ price }: { price: NonNullable<FacetGroup['price']> }) {
 
 /**
  * One GET form for every facet group (B5), rendered once: a sticky 264 px rail from 1024, a
- * bottom sheet below it (the same markup, opened by `#filters` without JavaScript).
+ * bottom sheet below it (the same markup, opened by its `#id` without JavaScript).
  */
 function FilterForm({
+  ids,
   groups,
   params,
   basePath,
   total,
+  expanded,
 }: {
+  ids: ListingIds;
   groups: FacetGroup[];
   params: ListingParams;
   basePath: string;
   total: number;
+  expanded: string | null;
 }) {
   return (
     <aside
-      id={FILTERS_ID}
-      aria-labelledby={`${FILTERS_ID}-title`}
+      id={ids.filters}
+      aria-labelledby={`${ids.filters}-title`}
       data-filters=""
       className="cw-filters"
     >
       <div className="cw-filters-panel">
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3 lg:hidden">
-          <h2 id={`${FILTERS_ID}-title`} className="text-h4 font-semibold text-ink">
+          <h2 id={`${ids.filters}-title`} className="text-h4 font-semibold text-ink">
             Filters
           </h2>
           <a
-            href={`#${RESULTS_ID}`}
+            href={`#${ids.results}`}
             data-close-filters=""
             aria-label="Close filters"
             className="inline-flex size-11 items-center justify-center rounded-pill text-ink hover:bg-ink/6"
@@ -183,14 +182,19 @@ function FilterForm({
           </a>
         </div>
         <form
-          id={LISTING_FORM_ID}
+          id={ids.form}
           action={basePath}
           method="get"
           className="flex flex-col overflow-y-auto overscroll-contain px-5 pb-4 lg:px-0"
         >
+          {expanded !== null && groups.some((group) => group.key === expanded) ? (
+            // Keeps an expanded group expanded when a value in it is toggled.
+            <input type="hidden" name="more" value={expanded} />
+          ) : null}
           {groups.map((group) => (
             <details
               key={group.key}
+              id={`facet-${group.key}`}
               open={group.open}
               className="group/facet border-b border-line py-1"
             >
@@ -205,7 +209,14 @@ function FilterForm({
               </summary>
               <fieldset className="pb-3">
                 <legend className="sr-only">{group.label}</legend>
-                {group.price ? <PriceGroup price={group.price} /> : <OptionList group={group} />}
+                {group.price ? (
+                  <PriceGroup price={group.price} />
+                ) : (
+                  <OptionList
+                    group={group}
+                    showAllHref={`${basePath}${withQuery(serializeListingParams(params), 'more', group.key)}#facet-${group.key}`}
+                  />
+                )}
               </fieldset>
             </details>
           ))}
@@ -249,6 +260,8 @@ export interface ListingViewProps {
   priorityFirst: boolean;
   /** Shown instead of the grid when the unfiltered listing is empty. */
   emptyState: ReactNode;
+  /** The facet group whose values past the first eight are shown (`?more=KEY`). */
+  expanded?: string | null;
 }
 
 /**
@@ -265,8 +278,9 @@ export function ListingView({
   monogram,
   priorityFirst,
   emptyState,
+  expanded = null,
 }: ListingViewProps) {
-  const groups = facetGroups(list.facets, params, basePath);
+  const groups = facetGroups(list.facets, params, basePath, expanded);
   const chips = appliedChips(groups, params, basePath, formatINR);
   const filtered = appliedCount(params) > 0;
   const total = list.totalCount;
@@ -276,21 +290,31 @@ export function ListingView({
   const nextPage = params.page + 1;
   const sorts = list.availableSorts.filter((sort) => sort.available);
   const count = plural(total, { one: 'product', other: 'products' });
+  const query = serializeListingParams(params);
+  const state = `${basePath}${
+    expanded !== null && groups.some((group) => group.key === expanded)
+      ? withQuery(query, 'more', expanded)
+      : query
+  }`;
+  const ids = listingIds(state);
 
   if (total === 0 && !filtered) return <>{emptyState}</>;
 
   return (
     <div data-listing="" className="relative">
       <a
-        href={`#${RESULTS_ID}`}
+        href={`#${ids.results}`}
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-sm focus:bg-porcelain focus:px-4 focus:py-2 focus:text-ink"
       >
         Skip to products
       </a>
-      <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-y border-line py-2">
-        <div className="flex items-center gap-4">
+      <div
+        data-listing-toolbar=""
+        className="flex min-h-14 items-center justify-between gap-3 border-y border-line bg-bg py-2"
+      >
+        <div className="flex min-w-0 items-center gap-3 md:gap-4">
           <a
-            href={`#${FILTERS_ID}`}
+            href={`#${ids.filters}`}
             data-open-filters=""
             className={buttonClasses({ variant: 'quiet', size: 'chip', className: 'lg:hidden' })}
           >
@@ -298,19 +322,23 @@ export function ListingView({
             Filters
             {filtered ? <span className="tabular">({appliedCount(params)})</span> : null}
           </a>
-          <p className="text-small text-ink-soft tabular" aria-live="polite" data-result-count="">
+          <p
+            className="truncate text-small text-ink-soft tabular"
+            aria-live="polite"
+            data-result-count=""
+          >
             {shown < total ? `Showing ${formatNumber(firstIndex + shown)} of ${count}` : count}
           </p>
         </div>
         {sorts.length > 1 ? (
-          <label className="flex items-center gap-2 text-small text-ink-soft">
-            Sort by
+          <label className="flex shrink-0 items-center gap-2 text-small text-ink-soft">
+            <span className="max-md:sr-only">Sort by</span>
             <select
               name="sort"
-              form={LISTING_FORM_ID}
+              form={ids.form}
               defaultValue={params.sort ?? list.sort}
               data-default={params.sort === null ? list.sort : ''}
-              className="h-11 rounded-pill border border-input bg-porcelain px-4 text-small text-ink"
+              className="h-11 max-w-40 rounded-pill border border-input bg-porcelain px-4 text-small text-ink md:max-w-none"
             >
               {sorts.map((sort) => (
                 <option key={sort.value} value={sort.value}>
@@ -352,8 +380,15 @@ export function ListingView({
       ) : null}
 
       <div className="mt-6 lg:grid lg:grid-cols-[264px_minmax(0,1fr)] lg:gap-10">
-        <FilterForm groups={groups} params={params} basePath={basePath} total={total} />
-        <div id={RESULTS_ID} tabIndex={-1} data-results="" className="min-w-0 outline-none">
+        <FilterForm
+          ids={ids}
+          groups={groups}
+          params={params}
+          basePath={basePath}
+          total={total}
+          expanded={expanded}
+        />
+        <div id={ids.results} tabIndex={-1} data-results="" className="min-w-0 outline-none">
           {shown > 0 ? (
             <>
               {!cumulative && params.page > 1 ? (
@@ -414,12 +449,7 @@ export function ListingView({
           )}
         </div>
       </div>
-      <ListingEnhancer
-        formId={LISTING_FORM_ID}
-        resultsId={RESULTS_ID}
-        filtersId={FILTERS_ID}
-        basePath={basePath}
-      />
+      <ListingEnhancer ids={ids} basePath={basePath} state={state} />
     </div>
   );
 }

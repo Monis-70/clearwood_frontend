@@ -16,6 +16,7 @@ import { JsonLd } from '@/components/seo/structured-data';
 import { telHref, whatsappHref } from '@/components/shell/utility-bar';
 import { buttonClasses } from '@/components/ui/button';
 import {
+  expandedGroup,
   isIndexable,
   listingQuery,
   pageWindow,
@@ -202,7 +203,9 @@ export default async function CategoryPage({
   searchParams,
 }: PageProps<'/[device]/c/[slug]'>) {
   const { slug } = await params;
-  const { params: listingParams } = parseListingParams(await searchParams);
+  const search = await searchParams;
+  const { params: listingParams } = parseListingParams(search);
+  const expanded = expandedGroup(search);
   const settings = await getSettings();
   const window = pageWindow(listingParams.page, settings.catalogPageSize);
   const [landing, listing, tree] = await Promise.all([
@@ -265,6 +268,7 @@ export default async function CategoryPage({
               showSavings={settings.showSavingsBadge}
               monogram={settings.name?.charAt(0) ?? null}
               priorityFirst={!hasBanner}
+              expanded={expanded}
               emptyState={
                 <div className="flex flex-col items-start gap-4 rounded-md bg-cream p-8">
                   <p className="font-display text-h3 text-ink">

@@ -83,6 +83,22 @@ describe('proxy', () => {
     expect(rewrittenTo(await run('/sofas', MOBILE_UA))).toBe('/mobile/c/sofas');
   });
 
+  it('307s the no-JavaScript rupee fields to paise, keeping an expanded facet group', async () => {
+    for (const [query, location] of [
+      ['?priceMinRupees=20000&priceMaxRupees=', '/products?priceMin=2000000'],
+      ['?priceMinRupees=&priceMaxRupees=&more=COLOUR', '/products?more=COLOUR'],
+      [
+        '?inStockOnly=true&priceMinRupees=5&more=COLOUR',
+        '/products?inStockOnly=true&priceMin=500&more=COLOUR',
+      ],
+      ['?priceMinRupees=&more=../x', '/products'],
+    ]) {
+      const response = await run(`/products${query}`);
+      expect(response.status, query).toBe(307);
+      expect(response.headers.get('location'), query).toBe(`http://localhost:3001${location}`);
+    }
+  });
+
   it('301s nested paths, product slugs at the root and renamed slugs, keeping filters', async () => {
     for (const [path, location] of [
       ['/sofas/fabric-sofas', 'http://localhost:3001/fabric-sofas'],

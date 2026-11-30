@@ -47,6 +47,22 @@ describe('facetGroups against a real listing response', () => {
     expect(colour?.options.slice(0, FOLD_AFTER).every((option) => !option.folded)).toBe(true);
   });
 
+  it('counts the folded values and unfolds (and opens) only the group "Show all" expanded', () => {
+    const colour = group('COLOUR');
+    const folded = colour?.options.filter((option) => option.folded).length ?? 0;
+    expect(folded).toBeGreaterThan(0);
+    expect(colour?.hiddenCount).toBe(folded);
+
+    const expanded = facetGroups(facets, params, '/sofas', 'COLOUR');
+    const unfolded = expanded.find((item) => item.key === 'COLOUR');
+    expect(unfolded).toMatchObject({ open: true, hiddenCount: 0 });
+    expect(unfolded?.options.some((option) => option.folded)).toBe(false);
+    const others = expanded.filter((item) => item.key !== 'COLOUR');
+    expect(others.map((item) => item.hiddenCount)).toEqual(
+      groups.filter((item) => item.key !== 'COLOUR').map((item) => item.hiddenCount),
+    );
+  });
+
   it('places price bars by paise range, not by index', () => {
     const price = group('price')?.price;
     const raw = facets.find((facet) => facet.kind === 'PRICE');
