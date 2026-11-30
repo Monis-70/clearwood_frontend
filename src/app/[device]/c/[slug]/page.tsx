@@ -70,6 +70,7 @@ function SubcategoryChips({ items, className }: { items: Child[]; className?: st
             <Link
               href={categoryPath(child.slug)}
               prefetch={false}
+              data-prefetch=""
               className="flex min-h-11 items-center gap-2 rounded-pill bg-cream py-1 pr-4 pl-1 text-small text-ink hover:bg-oat"
             >
               {thumb ? (
@@ -325,6 +326,7 @@ export default async function CategoryPage({
                   <Link
                     href={categoryPath(sibling.slug)}
                     prefetch={false}
+                    data-prefetch=""
                     className="inline-flex min-h-11 items-center text-small text-ink-soft hover:text-ink"
                   >
                     {sibling.name}

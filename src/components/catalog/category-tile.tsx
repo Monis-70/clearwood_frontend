@@ -18,6 +18,7 @@ export function CategoryCard({ category }: { category: CategoryNode }) {
     <Link
       href={categoryPath(category.slug)}
       prefetch={false}
+      data-prefetch=""
       className="group flex h-full min-h-24 items-center justify-between gap-3 rounded-md bg-bg-media px-4 py-3 transition-colors duration-(--d-2) hover:bg-cream"
     >
       <span className="flex min-w-0 flex-col gap-1">
@@ -69,7 +70,7 @@ export function CategoryTile({ category }: { category: TileSubject }) {
     ) : null;
   if (image) {
     return (
-      <Link href={href} prefetch={false} className="group flex flex-col gap-3">
+      <Link href={href} prefetch={false} data-prefetch="" className="group flex flex-col gap-3">
         <span className="relative block aspect-[4/5] overflow-hidden rounded-md bg-bg-media">
           <ResponsiveImage
             image={image}
@@ -89,6 +90,7 @@ export function CategoryTile({ category }: { category: TileSubject }) {
     <Link
       href={href}
       prefetch={false}
+      data-prefetch=""
       className="group relative flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-md bg-bg-media p-5 transition-colors duration-(--d-2) hover:bg-cream"
     >
       <span aria-hidden="true" className="absolute inset-x-5 top-5 h-px bg-walnut/60" />

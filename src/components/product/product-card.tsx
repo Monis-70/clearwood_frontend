@@ -11,7 +11,7 @@ import { normaliseHex } from '@/lib/color';
 import { plural } from '@/lib/format';
 import { resolveImage, srcSetOf, type ResolvedImage } from '@/lib/media/resolve';
 import { sizesFor } from '@/lib/media/sizes';
-import { productPath } from '@/lib/urls';
+import { PRODUCT_PAGES_LIVE, productPath } from '@/lib/urls';
 
 /** 1 × 1 transparent GIF: what a touch device "loads" instead of the hover image. */
 const TRANSPARENT_PIXEL =
@@ -133,7 +133,8 @@ export function ProductCard({
   /** The wordmark's initial, shown on the panel when the product has no image (§8). */
   monogram?: string | null;
 }) {
-  const nameId = `card-${card.id}-name`;
+  // The slug, not the id: it is already in the href, so it costs next to nothing in gzip.
+  const nameId = `card-${card.slug}-name`;
   const image = resolveImage(card.image, { frame: 1, slot: 'product-card', alt: card.name });
   const hover = image
     ? resolveImage(card.hoverImage, { frame: 1, slot: 'product-card-hover' })
@@ -149,23 +150,34 @@ export function ProductCard({
         href={productPath(card.slug)}
         prefetch={false}
         aria-labelledby={nameId}
+        data-prefetch={PRODUCT_PAGES_LIVE ? '' : undefined}
         className="group row-span-5 grid grid-rows-subgrid gap-y-0 rounded-md outline-offset-4"
       >
         <div className="relative aspect-square overflow-hidden rounded-md bg-bg-media transition-colors duration-(--d-2) group-hover:bg-cream">
-          {image ? (
+          {image && hover ? (
+            // Touch (B1): a two-slide scroll-snap track; mouse: the zero-JavaScript crossfade.
             <>
-              <ResponsiveImage
-                image={image}
-                slot="card"
-                priority={priority}
-                className={
-                  hover
-                    ? 'absolute inset-0 size-full'
-                    : 'absolute inset-0 size-full transition-transform duration-(--d-4) ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100'
-                }
-              />
-              {hover ? <HoverImage image={hover} /> : null}
+              <div data-track="" className="absolute inset-0">
+                <ResponsiveImage
+                  image={image}
+                  slot="card"
+                  priority={priority}
+                  className="absolute inset-0 size-full"
+                />
+                <HoverImage image={hover} />
+              </div>
+              <span aria-hidden="true" className="cw-dots">
+                <i />
+                <i />
+              </span>
             </>
+          ) : image ? (
+            <ResponsiveImage
+              image={image}
+              slot="card"
+              priority={priority}
+              className="absolute inset-0 size-full transition-transform duration-(--d-4) ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            />
           ) : (
             <span
               aria-hidden="true"
@@ -239,7 +251,7 @@ export function ProductGrid({
   return (
     <ProductGridLayout>
       {cards.map((card, index) => (
-        <li key={card.id} className={CARD_ROWS}>
+        <li key={card.slug} className={CARD_ROWS}>
           <ProductCard
             card={card}
             showSavings={showSavings}
@@ -267,7 +279,7 @@ export function ProductRail({
   return (
     <Rail label={label} variant="cards">
       {cards.map((card) => (
-        <li key={card.id} className={`snap-start ${CARD_ROWS}`}>
+        <li key={card.slug} className={`snap-start ${CARD_ROWS}`}>
           <ProductCard card={card} showSavings={showSavings} monogram={monogram} />
         </li>
       ))}

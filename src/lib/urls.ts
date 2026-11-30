@@ -72,6 +72,12 @@ export function isDeviceHref(href: string): boolean {
 export const STORES_PATH: string | null = null;
 
 /**
+ * Whether `/products/{slug}` exists (Prompt 06). Until then card links are not prefetched on
+ * hover: a prefetch of a page that 404s costs a render and logs an error.
+ */
+export const PRODUCT_PAGES_LIVE = false;
+
+/**
  * Where a navigation item goes. CATEGORY and COLLECTION links are built from their slugs;
  * LEAD_FORM has no href (it opens the enquiry dialog for `leadFormKey`); URL and PAGE use the
  * admin's `url` when it is a safe link.

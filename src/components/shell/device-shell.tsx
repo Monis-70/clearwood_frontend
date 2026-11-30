@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { EnquiryContactProvider } from '@/components/enquiry/enquiry-contact';
 import { LiveRegion, SkipLink } from '@/components/layout/a11y';
+import { CardInteractions } from '@/components/product/card-interactions';
 import { JsonLd } from '@/components/seo/structured-data';
 import { Toaster } from '@/components/ui/toast';
 import { getShellData, shopLinks } from '@/lib/data/shell';
@@ -63,6 +64,7 @@ export async function DeviceShell({ device, children }: { device: Device; childr
           banner={shell.footerBanner}
         />
         <WhatsAppButton number={settings.whatsapp} siteName={settings.name} />
+        <CardInteractions />
         <LiveRegion />
         <Toaster closeLabel="Dismiss" />
         <JsonLd data={siteStructuredData(settings)} />
