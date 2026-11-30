@@ -50,6 +50,32 @@ export function safeRedirectPath(value: string | null | undefined): string | nul
   }
 }
 
+export type ProductDecision =
+  | { kind: 'product'; slug: string }
+  | { kind: 'redirect'; location: string; status: 301 }
+  | { kind: 'notFound' };
+
+/**
+ * What `/products/{slug}` means (Prompt 06, D27), from the resolver's answer for that path: a live
+ * product renders; another slug of a live product (a rename) is a 301 to its current path;
+ * anything else (unknown, inactive, deleted, or the slug of a category) is a 404. A redirect is
+ * followed only to another product page, through the open-redirect guard.
+ */
+export function decideProduct(slug: string, resolved: ResolveResultDto | null): ProductDecision {
+  if (!slug || !resolved) return { kind: 'notFound' };
+  const target = resolved.entity?.type === 'PRODUCT' ? resolved.entity.slug : null;
+  if (resolved.type === 'PRODUCT' && target) {
+    return target === slug
+      ? { kind: 'product', slug }
+      : { kind: 'redirect', location: productPath(target), status: 301 };
+  }
+  if (resolved.type === 'REDIRECT' && target) {
+    const location = safeRedirectPath(resolved.redirectTo);
+    if (location?.startsWith('/products/')) return { kind: 'redirect', location, status: 301 };
+  }
+  return { kind: 'notFound' };
+}
+
 /**
  * What a root path means (RULES §4, Prompt 05 §5), from its segments and the backend resolver's
  * answer, which resolves by the LAST segment (product, then category, then collection) and

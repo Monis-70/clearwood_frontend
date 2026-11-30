@@ -45,6 +45,12 @@ const RESOLVER: Record<string, ResolveResultDto> = {
   'teak-bed': answer({ type: 'PRODUCT', entity: entity('teak-bed', 'PRODUCT') }),
   'old-sofas': answer({ type: 'CATEGORY', redirectTo: '/sofas', statusCode: 301 }),
   evil: answer({ type: 'CATEGORY', redirectTo: '//evil.example/x', statusCode: 301 }),
+  'old-bed': answer({
+    type: 'REDIRECT',
+    entity: entity('teak-bed', 'PRODUCT'),
+    redirectTo: '/products/teak-bed',
+    statusCode: 301,
+  }),
 };
 
 let resolverCalls = 0;
@@ -133,6 +139,25 @@ describe('proxy', () => {
     expect(rewrittenTo(await run('/collections/festive'))).toBe('/desktop/collections/festive');
     expect(rewrittenTo(await run('/collections/gone'))).toBe('/desktop/collections/gone/-');
     expect(resolverCalls).toBe(0);
+  });
+
+  it('decides product pages before rendering: live, renamed (301), unknown (404), API down', async () => {
+    expect(rewrittenTo(await run('/products/teak-bed', MOBILE_UA))).toBe(
+      '/mobile/products/teak-bed',
+    );
+    const renamed = await run('/products/old-bed?variant=v2');
+    expect(renamed.status).toBe(301);
+    expect(renamed.headers.get('location')).toBe(
+      'http://localhost:3001/products/teak-bed?variant=v2',
+    );
+    expect(rewrittenTo(await run('/products/no-such-bed'))).toBe('/desktop/products/no-such-bed/-');
+    // A category slug or a category redirect under /products is not a product page.
+    expect(rewrittenTo(await run('/products/sofas'))).toBe('/desktop/products/sofas/-');
+    expect(rewrittenTo(await run('/products/old-sofas'))).toBe('/desktop/products/old-sofas/-');
+    expect(rewrittenTo(await run('/products/broken'))).toBe('/desktop/products/broken');
+    expect(rewrittenTo(await run('/products/teak-bed/extra'))).toBe(
+      '/desktop/products/teak-bed/extra',
+    );
   });
 
   it('301s /c/{slug} to the canonical category path (last segment)', async () => {

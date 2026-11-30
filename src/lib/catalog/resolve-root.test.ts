@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ResolveResultDto } from '@shared/types/storefront';
 
-import { decideRoot, safeRedirectPath } from './resolve-root';
+import { decideProduct, decideRoot, safeRedirectPath } from './resolve-root';
 
 const resolved = (overrides: Partial<ResolveResultDto>): ResolveResultDto => ({
   type: 'NOT_FOUND',
@@ -86,5 +86,58 @@ describe('safeRedirectPath (open-redirect guard)', () => {
     undefined,
   ])('refuses %s', (value) => {
     expect(safeRedirectPath(value)).toBeNull();
+  });
+});
+
+describe('decideProduct', () => {
+  const product = (slug: string, overrides: Partial<ResolveResultDto> = {}) =>
+    resolved({
+      type: 'PRODUCT',
+      entity: { id: slug, slug, name: slug, type: 'PRODUCT' },
+      statusCode: 200,
+      ...overrides,
+    });
+
+  it('renders a live product only at its own slug, and 301s another live slug to it', () => {
+    expect(decideProduct('teak-bed', product('teak-bed'))).toEqual({
+      kind: 'product',
+      slug: 'teak-bed',
+    });
+    expect(decideProduct('Teak-Bed', product('teak-bed'))).toEqual({
+      kind: 'redirect',
+      location: '/products/teak-bed',
+      status: 301,
+    });
+  });
+
+  it('follows a renamed slug only to another product page, through the guard', () => {
+    const renamed = (redirectTo: string) =>
+      product('teak-bed', { type: 'REDIRECT', redirectTo, statusCode: 301 });
+    expect(decideProduct('old-bed', renamed('/products/teak-bed'))).toEqual({
+      kind: 'redirect',
+      location: '/products/teak-bed',
+      status: 301,
+    });
+    expect(decideProduct('old-bed', renamed('//evil.example/products/x'))).toEqual({
+      kind: 'notFound',
+    });
+    expect(decideProduct('old-bed', renamed('/teak-bed'))).toEqual({ kind: 'notFound' });
+  });
+
+  it('404s unknown slugs, categories, category redirects and a missing answer', () => {
+    expect(decideProduct('gone', resolved({}))).toEqual({ kind: 'notFound' });
+    expect(decideProduct('sofas', category('sofas'))).toEqual({ kind: 'notFound' });
+    expect(
+      decideProduct(
+        'old-sofas',
+        resolved({
+          type: 'REDIRECT',
+          entity: { id: 's', slug: 'sofas', name: 's', type: 'CATEGORY' },
+          redirectTo: '/sofas',
+        }),
+      ),
+    ).toEqual({ kind: 'notFound' });
+    expect(decideProduct('teak-bed', null)).toEqual({ kind: 'notFound' });
+    expect(decideProduct('', product(''))).toEqual({ kind: 'notFound' });
   });
 });

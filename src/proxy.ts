@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { expandedGroup, parseListingParams } from '@/lib/catalog/listing-params';
 import { collectionExists, resolvePath } from '@/lib/catalog/path-cache';
-import { decideRoot, RESERVED_SEGMENTS } from '@/lib/catalog/resolve-root';
+import { decideProduct, decideRoot, RESERVED_SEGMENTS } from '@/lib/catalog/resolve-root';
 import { previewToolsEnabled } from '@/lib/config/env';
 import { deviceFromUserAgent, type Device } from '@/lib/device';
 import { categoryPath, lastSegment } from '@/lib/urls';
@@ -16,6 +16,7 @@ import { categoryPath, lastSegment } from '@/lib/urls';
  *    turn into a 404 (D21): a live category is rewritten to the internal `/{device}/c/{slug}`
  *    route; a renamed slug, a nested path or a product slug at the root is a 301; anything
  *    unknown keeps a path no route matches, so `global-not-found` answers 404 on the server.
+ * 4. `/products/{slug}` is decided the same way (Prompt 06): live, renamed (301) or 404.
  */
 const PASS_THROUGH = new Set(['/health', '/ready', '/robots.txt', '/favicon.ico']);
 /** The only `/_cw` route that exists in real production (it carries its own secret check). */
@@ -90,6 +91,36 @@ async function catalogRoute(
   }
 }
 
+/**
+ * `/products/{slug}` (Prompt 06): a live product renders; a renamed slug is a 301 (query kept);
+ * anything else keeps a path no route matches, so `global-not-found` answers 404 on the server.
+ * An unreachable resolver fails open: the page renders and shows its own retry state.
+ */
+async function productRoute(
+  request: NextRequest,
+  device: Device,
+  slug: string,
+): Promise<NextResponse> {
+  const page = `/${device}/products/${encodeURIComponent(slug)}`;
+  const origin = apiOrigin();
+  if (!origin) return rewriteTo(request, page);
+  let resolved;
+  try {
+    resolved = await resolvePath(origin, `/products/${slug}`);
+  } catch {
+    return rewriteTo(request, page);
+  }
+  const decision = decideProduct(slug, resolved);
+  switch (decision.kind) {
+    case 'product':
+      return rewriteTo(request, page);
+    case 'redirect':
+      return permanentRedirect(request, decision.location);
+    default:
+      return rewriteTo(request, `${page}/-`);
+  }
+}
+
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
 
@@ -127,6 +158,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const segments = pathname.split('/').filter(Boolean).map(decode);
   const first = segments[0];
   if (first && !RESERVED_SEGMENTS.has(first)) return catalogRoute(request, device, segments);
+
+  if (first === 'products' && segments.length === 2) {
+    return productRoute(request, device, segments[1] as string);
+  }
 
   if (first === 'collections' && segments.length === 2) {
     const origin = apiOrigin();
