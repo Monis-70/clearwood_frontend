@@ -825,11 +825,16 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
 ## D31 — One card island, and a toolbar that follows the header (Prompt 05, 2026-11-30)
 
 * **One shell-level island** (`CardInteractions`, mounted once in `DeviceShell`) for every card
-  and tile: on touch, a card with a room shot is a two-slide scroll-snap track; the room shot is
-  fetched only when that track is first swiped (a finger scrolling the page past a card costs
-  nothing), dots follow the slide, and cards keep a fixed frame (no layout shift). With a mouse,
-  links marked `data-prefetch` (category tiles, sub-category chips, related categories) prefetch
-  after 150 ms of hover intent, once, site paths only. Product cards are not prefetched until
+  and tile: on touch, a card with a room shot slides between its two images under a horizontal
+  swipe. The slides move by transform, following the finger, and snap on release; there is no
+  scroll container, because a scrollable region needs its own tab stop (axe
+  `scrollable-region-focusable`, caught on the phone listing) inside the card's link. Vertical
+  scrolling and pinch-zoom stay the browser's (`touch-action: pan-y pinch-zoom`), and the click
+  that ends a swipe does not open the product. The room shot is fetched only when a swipe starts
+  (a finger scrolling the page past a card costs nothing); dots follow the slide; the frame never
+  moves (no layout shift); reduced motion makes the snap instant. With a mouse, links marked
+  `data-prefetch` (category tiles, sub-category chips, related categories) prefetch after 150 ms
+  of hover intent, once, site paths only. Product cards are not prefetched until
   `/products/{slug}` exists (`PRODUCT_PAGES_LIVE`, Prompt 06): a prefetched 404 costs a render.
 * **Sticky toolbar** (B4): the page's own header publishes `--cw-header-height`,
   `--cw-header-collapse` and `data-header-condensed` on `:root` (`HeaderBehaviour publish`); the
