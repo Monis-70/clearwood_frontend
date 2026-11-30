@@ -101,7 +101,7 @@ echo "== Storefront pages"
 tree="$(curl -s --max-time 20 "${API}/catalog/categories/tree")"
 rail="$(curl -s --max-time 20 "${API}/catalog/new-arrivals?limit=1")"
 product="$(grep -oE '"slug":"[^"]+"' <<<"$rail" | head -n 1 | cut -d'"' -f4)"
-for path in ${product:+"/products/$product"} /collections /search /cart /checkout /account /wishlist /track-order /help /faq /stores /contact-us /about-us; do
+for path in /collections /search /cart /checkout /account /wishlist /track-order /help /faq /stores /contact-us /about-us; do
   code="$(status_of "$SITE$path")"
   case "$code" in
     200) pass "$path -> 200" ;;
@@ -124,6 +124,15 @@ else
 fi
 code="$(status_of "$SITE/products")"
 [[ "$code" == "200" ]] && pass "/products -> 200" || fail "/products -> $code"
+# Product pages are decided in the proxy too (Prompt 06): live -> 200, unknown -> 404.
+if [[ -z "$product" ]]; then
+  warn "no product in the new-arrivals rail: the product page was not checked"
+else
+  code="$(status_of "$SITE/products/$product")"
+  [[ "$code" == "200" ]] && pass "live product /products/$product -> 200" || fail "live product /products/$product -> $code (can the storefront reach the API? CLEARWOOD_API_ORIGIN)"
+fi
+code="$(status_of "$SITE/products/no-such-product-$RANDOM")"
+[[ "$code" == "404" ]] && pass "unknown product -> 404" || fail "unknown product -> $code (expected 404)"
 code="$(status_of "$SITE/no-such-page-$RANDOM")"
 [[ "$code" == "404" ]] && pass "unknown path -> 404" || fail "unknown path -> $code (expected 404)"
 if [[ -z "$nested" ]]; then
