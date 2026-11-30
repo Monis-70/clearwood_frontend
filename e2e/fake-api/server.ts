@@ -15,6 +15,18 @@ import {
   tree,
   version,
 } from './fixtures';
+import {
+  addItem,
+  cartDto,
+  cartFor,
+  changeItem,
+  productDetail,
+  productFaqs,
+  productGallery,
+  productPrice,
+  RENAMED_PRODUCT,
+  serviceability,
+} from './pdp';
 
 /**
  * A small, contract-faithful stand-in for the ClearWood API: the same envelopes
@@ -40,7 +52,8 @@ const routes: Record<string, Route> = {
   [`${API}/content/banners`]: () => ok([]),
   [`${API}/catalog/new-arrivals`]: () => ok(cards),
   [`${API}/catalog/best-sellers`]: () => ok([...cards].reverse()),
-  [`${API}/catalog/resolve`]: (url) => ok(resolve(url.searchParams.get('path') ?? '/')),
+  [`${API}/catalog/resolve`]: (url) => ok(resolveWithProducts(url.searchParams.get('path') ?? '/')),
+  [`${API}/content/faqs`]: (url) => ok(productFaqs(url)),
   [`${API}/catalog/products`]: (url) =>
     url.searchParams.get('categorySlug') === BROKEN_SLUG
       ? { status: 500, data: null, error: 'Fixture listing failure (raw backend text)' }
@@ -48,9 +61,50 @@ const routes: Record<string, Route> = {
   [`${API}/catalog/collections`]: () => ok(collections),
 };
 
-/** Routes with a slug in the path (Prompt 05). */
-function dynamicRoute(url: URL): { status: number; data: unknown } | null {
+/** The resolver, plus a renamed product slug (Prompt 06): its old slug 301s to the product. */
+function resolveWithProducts(path: string) {
+  const last = path.split('/').filter(Boolean).pop() ?? '';
+  if (last !== RENAMED_PRODUCT.from) return resolve(path);
+  const target = productDetail(RENAMED_PRODUCT.to);
+  return {
+    type: 'REDIRECT',
+    path,
+    entity: target
+      ? { id: target.id, slug: target.slug, name: target.name, type: 'PRODUCT' }
+      : null,
+    redirectTo: `/products/${RENAMED_PRODUCT.to}`,
+    statusCode: 301,
+  };
+}
+
+/** Routes with a slug in the path (Prompt 05; the product page's from Prompt 06). */
+function dynamicRoute(url: URL): { status: number; data: unknown; error?: string } | null {
   const { pathname } = url;
+  const product =
+    /^\/api\/v1\/catalog\/products\/([^/]+)(?:\/(gallery|price|options|related))?$/.exec(pathname);
+  if (product) {
+    const slug = decodeURIComponent(product[1] ?? '');
+    const detail = productDetail(slug);
+    if (!detail) return null;
+    switch (product[2]) {
+      case 'gallery':
+        return ok(productGallery(slug));
+      case 'options':
+        return ok(detail.options);
+      case 'related':
+        return ok(detail.related);
+      case 'price': {
+        const price = productPrice(slug, url);
+        if (price === 'fail')
+          return { status: 500, data: null, error: 'Fixture price failure (raw backend text)' };
+        return price ? ok(price) : null;
+      }
+      default:
+        return ok(detail);
+    }
+  }
+  const pincode = /^\/api\/v1\/shipping\/serviceability\/([^/]+)$/.exec(pathname)?.[1];
+  if (pincode) return ok(serviceability(pincode));
   const landingSlug = /^\/api\/v1\/catalog\/categories\/([^/]+)\/landing$/.exec(pathname)?.[1];
   if (landingSlug) {
     const data = landing(decodeURIComponent(landingSlug));
@@ -98,13 +152,79 @@ function navigation(pathname: string) {
 
 const calls: string[] = [];
 
-function send(response: ServerResponse, status: number, body: unknown) {
+function send(
+  response: ServerResponse,
+  status: number,
+  body: unknown,
+  headers: Record<string, string> = {},
+) {
   response.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'x-request-id': `fake-${calls.length}`,
     'cache-control': 'no-store',
+    ...headers,
   });
   response.end(JSON.stringify(body));
+}
+
+async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) chunks.push(chunk as Buffer);
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * The writes the product page makes (Prompt 06): the view beacon and a guest cart kept per
+ * `cw_cart` cookie, with the API's idempotent add. Anything else is still 405.
+ */
+async function write(request: IncomingMessage, response: ServerResponse, url: URL) {
+  const { pathname } = url;
+  if (request.method === 'POST' && /^\/api\/v1\/catalog\/products\/[^/]+\/view$/.test(pathname)) {
+    await readJson(request);
+    return send(response, 202, { success: true, data: { recorded: true }, meta: null });
+  }
+  const cookie = /(?:^|;\s*)cw_cart=([^;]+)/.exec(request.headers.cookie ?? '')?.[1] ?? null;
+  const cart = cartFor(cookie);
+  const headers = { 'set-cookie': `cw_cart=${cart.id}; Path=/; HttpOnly; SameSite=Lax` };
+  const reply = (answer: { status: number; data?: unknown; code?: string; message?: string }) =>
+    answer.data
+      ? send(response, answer.status, { success: true, data: answer.data, meta: null }, headers)
+      : send(
+          response,
+          answer.status,
+          {
+            success: false,
+            error: { code: answer.code, message: answer.message, traceId: 'fake' },
+          },
+          headers,
+        );
+  if (request.method === 'GET' && pathname === `${API}/cart`) {
+    return reply({ status: 200, data: cartDto(cart) });
+  }
+  if (request.method === 'POST' && pathname === `${API}/cart/items`) {
+    const key = request.headers['idempotency-key'];
+    return reply(addItem(cart, await readJson(request), typeof key === 'string' ? key : null));
+  }
+  const line = /^\/api\/v1\/cart\/items\/([^/]+)$/.exec(pathname)?.[1];
+  if (line && request.method === 'PATCH') {
+    const body = await readJson(request);
+    return reply(changeItem(cart, decodeURIComponent(line), Number(body.qty) || 1));
+  }
+  if (line && request.method === 'DELETE') {
+    return reply(changeItem(cart, decodeURIComponent(line), null));
+  }
+  return send(response, 405, {
+    success: false,
+    error: {
+      code: 'METHOD_NOT_ALLOWED',
+      message: 'The fake API does not take this write',
+      traceId: 'fake',
+    },
+  });
 }
 
 const server = createServer((request: IncomingMessage, response: ServerResponse) => {
@@ -115,15 +235,9 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
     response.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' });
     return response.end(png(url.pathname));
   }
-  if (request.method !== 'GET') {
-    return send(response, 405, {
-      success: false,
-      error: {
-        code: 'METHOD_NOT_ALLOWED',
-        message: 'The fake API only answers GET',
-        traceId: 'fake',
-      },
-    });
+  if (request.method !== 'GET' || url.pathname === `${API}/cart`) {
+    void write(request, response, url);
+    return;
   }
   const route = routes[url.pathname];
   const answer = route

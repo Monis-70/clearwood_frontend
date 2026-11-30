@@ -317,7 +317,7 @@ export function resolve(path: string): ResolveResultDto {
       entity: { id: node.id, slug: node.slug, name: node.name, type: 'CATEGORY' },
     };
   }
-  const card = cards.find((item) => item.slug === last);
+  const card = listingCards.find((item) => item.slug === last);
   if (card) {
     return {
       ...base,

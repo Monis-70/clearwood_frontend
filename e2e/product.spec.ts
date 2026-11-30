@@ -1,0 +1,431 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page, Request } from '@playwright/test';
+
+import { LISTING_PAGE_SIZE } from './fake-api/fixtures';
+import { expect, test } from './support/guard';
+
+/**
+ * Prompt 06: the product page on the fake API (deterministic fixtures, e2e/fake-api/pdp.ts).
+ * fixture-card-1 has sparse options (walnut + linen, oak + velvet whose price fails, ash + linen
+ * out of stock); card-4 is out of stock; card-6 made to order and customisable; card-5 a
+ * pre-order; card-3 has no photos.
+ */
+const PDP = '/products/fixture-card-1';
+const SITE = 'http://localhost:3201';
+
+const axe = async (page: Page, include?: string) => {
+  const builder = new AxeBuilder({ page }).withTags([
+    'wcag2a',
+    'wcag2aa',
+    'wcag21a',
+    'wcag21aa',
+    'wcag22aa',
+  ]);
+  if (include) builder.include(include);
+  return (await builder.analyze()).violations.map(
+    (violation) =>
+      `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`,
+  );
+};
+
+const apiCalls = (page: Page) => {
+  const seen: Request[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/')) seen.push(request);
+  });
+  return (method: string, pattern: RegExp) =>
+    seen.filter((request) => request.method() === method && pattern.test(request.url()));
+};
+
+const price = (page: Page) => page.locator('.cw-pdp-panel [aria-busy] > p').first();
+const addButton = (page: Page) =>
+  page.locator('[data-main-action]').getByRole('button', { name: 'Add to cart' });
+
+test.describe('product page routing and SEO (fake API)', () => {
+  test('renders on the server with an absolute canonical, Product + Offer and breadcrumbs', async ({
+    page,
+  }) => {
+    const response = await page.goto(`${PDP}?variant=fx1-ash-linen`);
+    expect(response?.status()).toBe(200);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fixture lounge chair');
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${SITE}${PDP}`);
+    const ld = await page.$$eval('script[type="application/ld+json"]', (scripts) =>
+      scripts.map((script) => JSON.parse(script.textContent ?? '{}')),
+    );
+    expect(ld.find((entry) => entry['@type'] === 'Product')).toMatchObject({
+      url: `${SITE}${PDP}`,
+      offers: {
+        price: '18999.00',
+        priceCurrency: 'INR',
+        availability: 'https://schema.org/OutOfStock',
+        url: `${SITE}${PDP}`,
+      },
+    });
+    const crumbs = ld.find((entry) => entry['@type'] === 'BreadcrumbList');
+    expect(crumbs.itemListElement.map((item: { name: string }) => item.name)).toEqual([
+      'Home',
+      'Fixture Seating',
+      'Fixture lounge chair',
+    ]);
+  });
+
+  test('a renamed slug 301s with its query; unknown products are the server-rendered 404', async ({
+    request,
+    browser,
+  }) => {
+    const renamed = await request.get('/products/old-fixture-card-1?variant=fx1-ash-linen', {
+      maxRedirects: 0,
+    });
+    expect(renamed.status()).toBe(301);
+    expect(new URL(renamed.headers().location ?? '', SITE).toString()).toBe(
+      `${SITE}${PDP}?variant=fx1-ash-linen`,
+    );
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    for (const path of ['/products/no-such-piece', '/products/fixture-seating', `${PDP}/extra`]) {
+      const response = await page.goto(path);
+      expect(response?.status(), path).toBe(404);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    }
+    await context.close();
+  });
+});
+
+test.describe('product page: options, price and availability', () => {
+  test('choosing an option updates price, gallery and availability in place; the URL follows', async ({
+    page,
+  }) => {
+    const calls = apiCalls(page);
+    await page.goto(PDP);
+    await expect(price(page)).toContainText('₹18,999');
+    // The fixture settings do not allow savings, so the API's MRP stays hidden (lead decision 3).
+    await expect(price(page)).not.toContainText('₹21,999');
+    await page.getByRole('radio', { name: /^Ash/ }).click();
+    await expect(page.getByRole('radio', { name: /^Ash/ })).toHaveAttribute('aria-checked', 'true');
+    await expect(page).toHaveURL(/\?variant=fx1-ash-linen$/);
+    await expect(page.locator('[data-availability]')).toHaveText('Out of stock');
+    await expect(addButton(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect
+      .poll(() => [calls('GET', /\/price\?/).length, calls('GET', /\/gallery\?/).length])
+      .toEqual([1, 1]);
+    expect(calls('GET', /\/price\?/)[0]?.url()).toContain('variantId=fx1-ash-linen');
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${SITE}${PDP}`);
+  });
+
+  test('impossible combinations are disabled but focusable, and say why', async ({ page }) => {
+    await page.goto(PDP);
+    const velvet = page.getByRole('radio', { name: /^Velvet/ });
+    await expect(velvet).toHaveAttribute('aria-disabled', 'true');
+    await expect(velvet).toHaveAccessibleName(/Not available in Walnut/);
+    await page.getByRole('radio', { name: 'Linen' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(velvet).toBeFocused();
+    await expect(page.getByRole('radio', { name: 'Linen' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  });
+
+  test('a failed price keeps the page calm and offers a retry', async ({ page, guard }) => {
+    guard.allow(/status of 500/);
+    await page.goto(PDP);
+    await page.getByRole('radio', { name: /^Oak/ }).click();
+    await expect(page.getByText("We couldn't load the price for this choice.")).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(addButton(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.locator('body')).not.toContainText(/raw backend text|INTERNAL_ERROR/);
+    await expect(page.getByRole('button', { name: /Open photo 1 of/ })).toBeVisible();
+  });
+
+  test('without JavaScript the options are links that render the chosen variant', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto(PDP);
+    await expect(page.getByRole('radio', { name: /^Walnut/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await page.getByRole('radio', { name: /^Ash/ }).click();
+    await expect(page).toHaveURL(/\?variant=fx1-ash-linen$/);
+    await expect(page.getByRole('radio', { name: /^Ash/ })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('[data-availability]')).toHaveText('Out of stock');
+    await context.close();
+  });
+
+  test('each availability is said once, in plain words, never with a stock number', async ({
+    page,
+  }) => {
+    for (const [slug, text] of [
+      ['fixture-card-4', 'Out of stock'],
+      ['fixture-card-5', 'Pre-order: ships in about 10 days'],
+      ['fixture-card-6', 'Made to order: ready to ship in about 3 weeks.'],
+    ] as const) {
+      await page.goto(`/products/${slug}`);
+      await expect(page.locator('.cw-pdp-panel').getByText(text, { exact: true })).toHaveCount(1);
+      await expect(page.locator('main')).not.toContainText(/\b7 (?:left|in stock|available)/);
+    }
+    await expect(page.getByText('Made in our workshop, to your order')).toBeVisible();
+  });
+});
+
+test.describe('product page: gallery, details and delivery', () => {
+  test('the lightbox zooms, pages with the keys, closes on Escape and returns focus', async ({
+    page,
+  }) => {
+    await page.goto(PDP);
+    await expect(page.locator('img[fetchpriority="high"]')).toHaveCount(1);
+    await expect(page.locator('video[controls]:not([autoplay])')).toHaveCount(1);
+    const opener = page.getByRole('button', { name: 'Open photo 1 of 4 full screen' });
+    await opener.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toHaveAccessibleName('Fixture lounge chair: photo 1 of 3');
+    await page.keyboard.press('ArrowRight');
+    await expect(dialog).toHaveAccessibleName('Fixture lounge chair: photo 2 of 3');
+    await page.keyboard.press('+');
+    await expect(dialog.locator('[style*="scale(2)"]')).toHaveCount(1);
+    expect(await axe(page)).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
+
+  test('details are plain text; dimensions in cm and inches; FAQ answers are sanitised', async ({
+    page,
+  }) => {
+    await page.goto(PDP);
+    await expect(
+      page.getByText('A second paragraph with <b>tags</b> that must stay text.'),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('cell', { name: 'L 180 × W 90 × H 75 cm (L 70.9 × W 35.4 × H 29.5 in)' }),
+    ).toBeVisible();
+    await expect(page.getByRole('cell', { name: '45 cm (17.7 in)' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: '25 kg' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Fixture lounge chair: dimensions' })).toHaveCount(
+      1,
+    );
+    await page.getByText('Questions').click();
+    await page.getByText('Does the fixture finish vary?').click();
+    await expect(page.getByText('That is expected.')).toBeVisible();
+    expect(await page.evaluate(() => 'faqScript' in window || '__faqScript' in window)).toBe(false);
+    await expect(page.locator('main [onclick]')).toHaveCount(0);
+  });
+
+  test('the delivery check validates, answers as returned and remembers the pincode', async ({
+    page,
+  }) => {
+    await page.goto(PDP);
+    const form = page.locator('form[data-delivery]');
+    const field = page.getByLabel('Check delivery to your pincode');
+    await field.fill('012345');
+    // The live check hydrates on the first focus (lazy island); wait for it before submitting.
+    await expect(page.locator('form[data-delivery][data-ready]')).toBeAttached();
+    await page.getByRole('button', { name: 'Check', exact: true }).click();
+    await expect(form.getByText('Please enter a 6-digit pincode')).toBeVisible();
+    await field.fill('560034');
+    await page.getByRole('button', { name: 'Check', exact: true }).click();
+    await expect(form.getByText('Delivers to Fixture City in 3–6 days.')).toBeVisible();
+    await expect(form.getByText('Cash on delivery available.')).toBeVisible();
+    await page.reload();
+    await expect(field).toHaveValue('560034');
+    await expect(form.getByText('Delivers to Fixture City in 3–6 days.')).toBeVisible();
+    await field.fill('999999');
+    await page.getByRole('button', { name: 'Check', exact: true }).click();
+    await expect(form.getByText("We don't deliver to 999999 yet.", { exact: false })).toBeVisible();
+  });
+});
+
+test.describe('product page: cart, customise and the phone bar', () => {
+  test('a double-click adds once, with an Idempotency-Key, then the mini cart opens', async ({
+    page,
+  }) => {
+    const calls = apiCalls(page);
+    await page.goto(PDP);
+    await addButton(page).dblclick();
+    const drawer = page.getByRole('dialog', { name: /Your cart/ });
+    await expect(drawer).toBeVisible();
+    const adds = calls('POST', /\/cart\/items$/);
+    expect(adds).toHaveLength(1);
+    expect(adds[0]?.headers()['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
+    await expect(drawer).toHaveAccessibleName('Your cart (1 item)');
+    await expect(drawer.getByRole('link', { name: 'Fixture lounge chair' })).toBeVisible();
+    await expect(drawer.getByText('Walnut · Linen')).toBeVisible();
+    await expect(drawer.getByText('Subtotal')).toBeVisible();
+    await expect(drawer).toContainText('₹18,999');
+    await expect(drawer.getByRole('link', { name: /View cart|Checkout/ })).toHaveCount(0);
+    expect(await axe(page)).toEqual([]);
+    await drawer.getByRole('button', { name: 'Increase quantity of Fixture lounge chair' }).click();
+    await expect(drawer).toHaveAccessibleName('Your cart (2 items)');
+    await drawer.getByRole('button', { name: /^Remove/ }).click();
+    await expect(drawer.getByText('Your cart is empty.')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(addButton(page)).toBeFocused();
+  });
+
+  test('cart errors are calm and in place', async ({ page, guard }) => {
+    guard.allow(/status of 500/);
+    await page.route('**/api/v1/cart/items', (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: false,
+          error: { code: 'INTERNAL_ERROR', message: 'raw backend text' },
+        }),
+      }),
+    );
+    await page.goto(PDP);
+    await addButton(page).click();
+    await expect(page.locator('.cw-pdp-panel [role="alert"]')).toContainText(
+      'Something went wrong on our side',
+    );
+    await expect(page.locator('body')).not.toContainText('raw backend text');
+  });
+
+  test('a customisable piece offers WhatsApp and a call, carrying the product and the choice', async ({
+    page,
+  }) => {
+    await page.goto('/products/fixture-card-6');
+    const panel = page.getByRole('region', { name: 'Customise this' });
+    const whatsapp = panel.getByRole('link', { name: 'WhatsApp the workshop' });
+    const href = decodeURIComponent((await whatsapp.getAttribute('href')) ?? '');
+    expect(href).toContain('https://wa.me/910000000000?text=');
+    expect(href).toContain('Fixture sofa (3-seater)');
+    expect(href).toContain(`${SITE}/products/fixture-card-6?variant=fx6-3`);
+    await expect(panel.getByRole('link', { name: /^Call/ })).toHaveAttribute(
+      'href',
+      'tel:+910000000000',
+    );
+    await page.getByRole('radio', { name: /^4-seater/ }).click();
+    await expect
+      .poll(async () => decodeURIComponent((await whatsapp.getAttribute('href')) ?? ''))
+      .toContain('(4-seater)');
+    await expect(price(page)).toContainText('₹83,500');
+  });
+
+  test('a piece without photos keeps the designed empty state', async ({ page }) => {
+    await page.goto('/products/fixture-card-3');
+    await expect(page.getByText('No photos of Fixture bookshelf yet')).toBeAttached();
+    await expect(page.locator('main img[fetchpriority="high"]')).toHaveCount(0);
+  });
+
+  test('the view beacon is sent once per page view', async ({ page }) => {
+    const calls = apiCalls(page);
+    await page.goto(PDP);
+    await page.getByRole('radio', { name: /^Ash/ }).click();
+    await expect(page).toHaveURL(/variant=fx1-ash-linen/);
+    await expect.poll(() => calls('POST', /\/view$/).length).toBe(1);
+  });
+});
+
+test.describe('product page on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('@mobile first screen, the sticky bar and the WhatsApp button never collide', async ({
+    page,
+  }) => {
+    await page.goto(PDP);
+    const viewport = 844;
+    expect((await page.getByRole('heading', { level: 1 }).boundingBox())?.y ?? 9999).toBeLessThan(
+      viewport,
+    );
+    const priceBox = await price(page).boundingBox();
+    expect((priceBox?.y ?? 9999) + (priceBox?.height ?? 0)).toBeLessThan(viewport);
+    const bar = page.locator('[data-sticky-bar][data-shown]');
+    await expect(bar).toBeVisible();
+    const fab = page.getByRole('link', { name: /on WhatsApp$/ });
+    await expect
+      .poll(async () => {
+        const [barBox, fabBox] = [await bar.boundingBox(), await fab.boundingBox()];
+        return (fabBox?.y ?? 0) + (fabBox?.height ?? 0) <= (barBox?.y ?? 0);
+      })
+      .toBe(true);
+    // The main button in view hides the bar; past it, the bar is back.
+    await addButton(page).scrollIntoViewIfNeeded();
+    await expect(page.locator('[data-sticky-bar][data-shown]')).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.locator('[data-sticky-bar][data-shown]')).toBeVisible();
+    // At the very end nothing is under the bar: the page reserves its height.
+    const footerEnd = await page
+      .locator('footer')
+      .evaluate((footer) => footer.getBoundingClientRect().bottom);
+    const barTop = (await page.locator('[data-sticky-bar][data-shown]').boundingBox())?.y ?? 0;
+    expect(footerEnd).toBeLessThanOrEqual(barTop + 2);
+  });
+
+  test('@mobile nothing shifts on arrival or while choosing (CLS 0)', async ({ page }) => {
+    await page.goto(PDP);
+    await page.getByRole('radio', { name: /^Ash/ }).click();
+    await expect(page.locator('[data-availability]')).toHaveText('Out of stock');
+    const cls = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          let total = 0;
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries() as Array<
+              PerformanceEntry & { value: number; hadRecentInput: boolean }
+            >) {
+              if (!entry.hadRecentInput) total += entry.value;
+            }
+          }).observe({ type: 'layout-shift', buffered: true });
+          setTimeout(() => resolve(total), 500);
+        }),
+    );
+    expect(cls).toBe(0);
+  });
+});
+
+test.describe('product page accessibility and the way back', () => {
+  test('axe is clean on the page states', async ({ page }) => {
+    for (const path of [PDP, '/products/fixture-card-4', '/products/fixture-card-6']) {
+      await page.goto(path);
+      expect(await axe(page), path).toEqual([]);
+    }
+  });
+
+  test('keyboard walkthrough: options as one radio group stop, arrows choose, Enter adds', async ({
+    page,
+  }) => {
+    await page.goto('/products/fixture-card-6');
+    await page.getByRole('radio', { name: '3-seater' }).focus();
+    await page.keyboard.press('ArrowRight');
+    const four = page.getByRole('radio', { name: /^4-seater/ });
+    await expect(four).toBeFocused();
+    await expect(four).toHaveAttribute('aria-checked', 'true');
+    await expect(page).toHaveURL(/variant=fx6-4/);
+    await expect(price(page)).toContainText('₹83,500');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Decrease quantity' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(addButton(page)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: /Your cart/ })).toBeVisible();
+  });
+
+  test('back from a product restores the listing: filters, pages and scroll', async ({ page }) => {
+    await page.goto('/fixture-seating');
+    await page.getByRole('checkbox', { name: /In stock/ }).check();
+    await expect(page).toHaveURL(/inStockOnly=true/);
+    await page.locator('a[data-show-more]').click();
+    await expect(page).toHaveURL(/page=2/);
+    const grid = page.locator('[data-product-card]:visible');
+    await expect(grid).toHaveCount(LISTING_PAGE_SIZE * 2);
+    const card = grid.nth(LISTING_PAGE_SIZE + 2);
+    await card.scrollIntoViewIfNeeded();
+    const listing = page.url();
+    const y = await page.evaluate(() => window.scrollY);
+    await card.locator('a').first().click();
+    await expect(page).toHaveURL(/\/products\//);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(listing);
+    await expect(grid).toHaveCount(LISTING_PAGE_SIZE * 2);
+    await expect(page.getByRole('checkbox', { name: /In stock/ })).toBeChecked();
+    await expect
+      .poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - y))
+      .toBeLessThan(80);
+  });
+});
