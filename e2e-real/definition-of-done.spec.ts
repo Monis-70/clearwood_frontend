@@ -7,16 +7,56 @@ import { expect, test } from '../e2e/support/guard';
  * Prompt 03 §3 definition of done, against the real local stack (production build on :3101).
  * Every expectation reads its truth from the API or the DOM; nothing is a hardcoded value.
  */
-interface Card {
-  slug: string;
-  image: { sources: Array<{ label: string; url: string }> } | null;
-  hoverImage: { sources: Array<{ label: string; url: string }> } | null;
+interface Source {
+  label: string;
+  url: string;
+  width: number;
+  height: number;
 }
 
+interface Card {
+  slug: string;
+  image: { width: number; height: number; sources: Source[] } | null;
+  hoverImage: { width: number; height: number; sources: Source[] } | null;
+}
+
+/** The home page's new-arrivals rail: the first eight (RAIL_SIZE in the home page). */
 async function newArrivals(page: Page): Promise<Card[]> {
   const response = await page.request.get('/api/v1/catalog/new-arrivals?limit=8');
   return ((await response.json()) as { data: Card[] }).data;
 }
+
+const isSquare = (width: number, height: number) => Math.abs(width / height - 1) <= 0.02;
+const squareUrls = (card: Card) =>
+  card.image?.sources.filter((source) => source.label === 'SQUARE').map((source) => source.url) ??
+  [];
+/** A non-square upload: only its SQUARE renditions fit the 1:1 card frame. */
+const needsSquare = (card: Card) =>
+  card.image !== null &&
+  !isSquare(card.image.width, card.image.height) &&
+  squareUrls(card).length > 0;
+/** A room shot the square card frame can show. */
+const hasHover = (card: Card) =>
+  card.hoverImage?.sources.some((source) => isSquare(source.width, source.height)) ?? false;
+
+/**
+ * The first new arrival meeting a test's precondition, never blindly "the first card": local QA
+ * data (a square upload without a room shot, say) must not break a test about something else.
+ */
+async function cardWhere(page: Page, precondition: string, meets: (card: Card) => boolean) {
+  const cards = await newArrivals(page);
+  const card = cards.find(meets);
+  if (!card) {
+    const checked = cards.map((item) => item.slug).join(', ') || 'none';
+    throw new Error(`No new arrival on / ${precondition}; checked: ${checked}.`);
+  }
+  return card;
+}
+
+const onHome = (page: Page, card: Card) =>
+  page
+    .locator('#home-new article')
+    .filter({ has: page.locator(`a[href="/products/${card.slug}"]`) });
 
 async function scrollThrough(page: Page) {
   await page.evaluate(async () => {
@@ -75,21 +115,24 @@ test.describe('definition of done (real stack)', () => {
       );
       expect(broken, path).toEqual([]);
     }
-    const cards = await newArrivals(page);
-    const square =
-      cards[0]?.image?.sources
-        .filter((source) => source.label === 'SQUARE')
-        .map((source) => source.url) ?? [];
+    const card = await cardWhere(
+      page,
+      'with a non-square image and SQUARE renditions',
+      needsSquare,
+    );
     await page.goto('/');
-    const first = page.locator('#home-new article img').first();
+    const first = onHome(page, card).locator('img').first();
     await first.scrollIntoViewIfNeeded();
     await expect.poll(() => first.evaluate((img: HTMLImageElement) => img.currentSrc)).not.toBe('');
-    expect(square).toContain(await first.evaluate((img: HTMLImageElement) => img.currentSrc));
+    expect(squareUrls(card)).toContain(
+      await first.evaluate((img: HTMLImageElement) => img.currentSrc),
+    );
   });
 
   test('hover swaps to the hover image on a fine pointer', async ({ page }) => {
+    const subject = await cardWhere(page, 'with a hover image for the square frame', hasHover);
     await page.goto('/');
-    const card = page.locator('#home-new article').first();
+    const card = onHome(page, subject);
     await card.scrollIntoViewIfNeeded();
     const hoverImg = card.locator('img[aria-hidden="true"]');
     await expect(hoverImg).toHaveCount(1);
@@ -106,16 +149,18 @@ test.describe('definition of done (real stack)', () => {
       baseURL: 'http://localhost:3101',
     });
     const page = await context.newPage();
-    const cards = await newArrivals(page);
-    const square =
-      cards[0]?.image?.sources
-        .filter((source) => source.label === 'SQUARE')
-        .map((source) => source.url) ?? [];
+    const card = await cardWhere(
+      page,
+      'with a non-square image and SQUARE renditions',
+      needsSquare,
+    );
     await page.goto('/');
-    const first = page.locator('#home-new article img').first();
+    const first = onHome(page, card).locator('img').first();
     await first.scrollIntoViewIfNeeded();
     await expect.poll(() => first.evaluate((img: HTMLImageElement) => img.currentSrc)).not.toBe('');
-    expect(square).toContain(await first.evaluate((img: HTMLImageElement) => img.currentSrc));
+    expect(squareUrls(card)).toContain(
+      await first.evaluate((img: HTMLImageElement) => img.currentSrc),
+    );
     await context.close();
   });
 
@@ -131,7 +176,7 @@ test.describe('definition of done (real stack)', () => {
     await page.goto('/');
     await scrollThrough(page);
     await page.waitForLoadState('networkidle');
-    expect(hoverUrls.size).toBeGreaterThan(0);
+    expect(hoverUrls.size, 'no new arrival on / has a hover image').toBeGreaterThan(0);
     expect(requested).toEqual([]);
   });
 
