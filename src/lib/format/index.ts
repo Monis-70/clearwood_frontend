@@ -86,3 +86,19 @@ export function plural(count: number, forms: { one: string; other: string }): st
   const word = pluralRules.select(count) === 'one' ? forms.one : forms.other;
   return `${formatNumber(count)} ${word}`;
 }
+
+/** Grams (the API's unit) → "25 kg" or "800 g". */
+export function formatWeight(grams: number): string {
+  return grams >= 1000 ? `${oneDecimal.format(grams / 1000)} kg` : `${formatNumber(grams)} g`;
+}
+
+/**
+ * Plain text from an admin textarea (F2) → paragraphs, split on blank lines. Never HTML: the
+ * caller renders each paragraph as text.
+ */
+export function paragraphs(text: string | null | undefined): string[] {
+  return (text ?? '')
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+}

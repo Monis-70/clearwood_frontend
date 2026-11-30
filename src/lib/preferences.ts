@@ -1,8 +1,26 @@
 /**
  * Browser-side preferences: the ONLY module allowed to touch localStorage (eslint). Today that is
- * the announcement dismissal, applied before first paint by `PRE_PAINT_SCRIPT`.
+ * the announcement dismissal, applied before first paint by `PRE_PAINT_SCRIPT`, and the delivery
+ * pincode (RULES §8 allows it: a UI preference, never personal data beyond the PIN).
  */
 export const ANNOUNCEMENT_KEY = 'cw:announcement-dismissed';
+export const PINCODE_KEY = 'cw:pincode';
+
+export function rememberedPincode(): string | null {
+  try {
+    return window.localStorage.getItem(PINCODE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function rememberPincode(pincode: string): void {
+  try {
+    window.localStorage.setItem(PINCODE_KEY, pincode);
+  } catch {
+    // Storage disabled: the check still works, it is just not remembered.
+  }
+}
 
 export function dismissAnnouncement(id: string): void {
   try {
