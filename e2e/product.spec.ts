@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Request } from '@playwright/test';
+import { gzipSync } from 'node:zlib';
 
 import { LISTING_PAGE_SIZE } from './fake-api/fixtures';
 import { expect, test } from './support/guard';
@@ -427,5 +428,42 @@ test.describe('product page accessibility and the way back', () => {
     await expect
       .poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - y))
       .toBeLessThan(80);
+  });
+});
+
+test.describe('product page budgets (production build)', () => {
+  // `npm run bundle:report` sees only prerendered pages, so the product page is measured here the
+  // same way: the scripts its HTML loads (noModule excluded) at gzip level 9; the HTML at the
+  // default level (D30). Budgets: JS ≤ `/` + 8 KB and ≤ 150 KB, HTML ≤ 60 KB (D37).
+  test('initial JS stays within / + 8 KB and 150 KB; the HTML within 60 KB', async ({
+    request,
+  }) => {
+    const sizes = new Map<string, number>();
+    const measure = async (path: string) => {
+      const response = await request.get(path);
+      expect(response.status(), path).toBe(200);
+      const html = await response.text();
+      const scripts = new Set(
+        [...html.matchAll(/<script\b[^>]*\bsrc="(\/_next\/static\/[^"]+\.js)"[^>]*>/g)]
+          .filter((match) => !/\bnoModule\b/i.test(match[0]))
+          .map((match) => match[1] ?? ''),
+      );
+      let js = 0;
+      for (const src of scripts) {
+        let size = sizes.get(src);
+        if (size === undefined) {
+          size = gzipSync(await (await request.get(src)).body(), { level: 9 }).length / 1024;
+          sizes.set(src, size);
+        }
+        js += size;
+      }
+      return { js, html: gzipSync(html).length / 1024 };
+    };
+    const home = await measure('/');
+    const product = await measure(PDP);
+    const summary = `product page ${product.js.toFixed(1)} KB JS (/ ${home.js.toFixed(1)} KB), ${product.html.toFixed(1)} KB HTML`;
+    expect(product.js, summary).toBeLessThanOrEqual(home.js + 8);
+    expect(product.js, summary).toBeLessThanOrEqual(150);
+    expect(product.html, summary).toBeLessThanOrEqual(60);
   });
 });
