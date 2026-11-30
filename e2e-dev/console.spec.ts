@@ -13,6 +13,11 @@ const PAGES = [
   '/products?page=2',
   '/collections',
   '/collections/best-sellers',
+  // Prompt 07: the content pages (CMS pages and a help article are picked from the API below).
+  '/faq',
+  '/faq?q=delivery',
+  '/help',
+  '/stores',
 ];
 
 /** Loads a page, scrolls it so lazy images load, and leaves time for hydration to report. */
@@ -44,6 +49,29 @@ async function productSlugs(page: Page): Promise<string[]> {
   return [...new Set([withOptions.slug, customisable.slug])];
 }
 
+/** Two live CMS pages (from the sitemap), a featured help article and an offered lead form. */
+async function contentPaths(page: Page): Promise<string[]> {
+  const xml = await (await page.request.get('/sitemap-pages.xml')).text();
+  const pages = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)]
+    .map((match) => new URL(match[1] ?? '/').pathname)
+    .filter((path) => path !== '/')
+    .slice(0, 2);
+  const help = (
+    (await (await page.request.get('/api/v1/content/help')).json()) as {
+      data: { featured: Array<{ slug: string }> };
+    }
+  ).data.featured[0];
+  const menu = (
+    (await (await page.request.get('/api/v1/navigation/MAIN')).json()) as {
+      data: { items: Array<{ leadFormKey: string | null }> };
+    }
+  ).data.items.find((item) => item.leadFormKey);
+  if (pages.length === 0 || !help || !menu?.leadFormKey) {
+    throw new Error('No live CMS page, featured help article or offered lead form locally.');
+  }
+  return [...pages, `/help/articles/${help.slug}`, `/enquiry/${menu.leadFormKey}`];
+}
+
 test.describe('dev console (next dev, local stack)', () => {
   test('pages, the mega panel and the enquiry dialog log nothing', async ({ page, guard }) => {
     guard.allow(/status of 404/);
@@ -54,6 +82,7 @@ test.describe('dev console (next dev, local stack)', () => {
     // app's combined chunk (Turbopack); production 404s are checked clean in e2e-real (D27).
     guard.allow(/src_app_globals_[a-z0-9]+\.css was preloaded using link preload but not used/);
     for (const path of PAGES) await visit(page, path);
+    for (const path of await contentPaths(page)) await visit(page, path);
 
     await visit(page, '/');
     const nav = page.getByRole('navigation', { name: 'Main' });
@@ -94,6 +123,7 @@ test.describe('dev console (next dev, local stack)', () => {
     guard.allow(/src_app_globals_[a-z0-9]+\.css was preloaded using link preload but not used/);
     for (const path of PAGES) await visit(page, path);
     for (const slug of await productSlugs(page)) await visit(page, `/products/${slug}`);
+    for (const path of await contentPaths(page)) await visit(page, path);
 
     await visit(page, '/');
     await page.getByRole('button', { name: 'Open menu' }).click();
@@ -102,7 +132,8 @@ test.describe('dev console (next dev, local stack)', () => {
     await page.keyboard.press('Escape');
     await expect(drawer).toBeHidden();
 
-    await page.locator('main button[aria-haspopup="dialog"]').first().click();
+    // An enquiry call in the page: the fallback home's button, or a CMS lead-form link (Prompt 07).
+    await page.locator('main [aria-haspopup="dialog"]').first().click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();

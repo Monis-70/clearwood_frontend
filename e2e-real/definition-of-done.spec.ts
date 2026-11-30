@@ -5,7 +5,9 @@ import { expect, test } from '../e2e/support/guard';
 
 /**
  * Prompt 03 §3 definition of done, against the real local stack (production build on :3101).
- * Every expectation reads its truth from the API or the DOM; nothing is a hardcoded value.
+ * Every expectation reads its truth from the API or the DOM; nothing is a hardcoded value. Since
+ * Prompt 07 the home is the CMS home when its blocks render, so the cards come from whatever the
+ * home shows (its CMS rails or the fallback rails), matched to their listing data in the API.
  */
 interface Source {
   label: string;
@@ -20,10 +22,20 @@ interface Card {
   hoverImage: { width: number; height: number; sources: Source[] } | null;
 }
 
-/** The home page's new-arrivals rail: the first eight (RAIL_SIZE in the home page). */
-async function newArrivals(page: Page): Promise<Card[]> {
-  const response = await page.request.get('/api/v1/catalog/new-arrivals?limit=8');
-  return ((await response.json()) as { data: Card[] }).data;
+/** The product cards the home shows, in their order, with their listing data from the API. */
+async function homeCards(page: Page): Promise<Card[]> {
+  await page.goto('/');
+  const slugs = await page
+    .locator('main article a[href^="/products/"]')
+    .evaluateAll((links) => [
+      ...new Set(
+        links.map((link) => decodeURIComponent(link.getAttribute('href') ?? '').slice(10)),
+      ),
+    ]);
+  const response = await page.request.get('/api/v1/catalog/products?limit=100');
+  const items = ((await response.json()) as { data: { items: Card[] } }).data.items;
+  const bySlug = new Map(items.map((item) => [item.slug, item]));
+  return slugs.flatMap((slug) => bySlug.get(slug) ?? []);
 }
 
 const isSquare = (width: number, height: number) => Math.abs(width / height - 1) <= 0.02;
@@ -40,23 +52,24 @@ const hasHover = (card: Card) =>
   card.hoverImage?.sources.some((source) => isSquare(source.width, source.height)) ?? false;
 
 /**
- * The first new arrival meeting a test's precondition, never blindly "the first card": local QA
- * data (a square upload without a room shot, say) must not break a test about something else.
+ * The first card on the home meeting a test's precondition, never blindly "the first card": local
+ * QA data (a square upload without a room shot, say) must not break a test about something else.
  */
 async function cardWhere(page: Page, precondition: string, meets: (card: Card) => boolean) {
-  const cards = await newArrivals(page);
+  const cards = await homeCards(page);
   const card = cards.find(meets);
   if (!card) {
     const checked = cards.map((item) => item.slug).join(', ') || 'none';
-    throw new Error(`No new arrival on / ${precondition}; checked: ${checked}.`);
+    throw new Error(`No card on / ${precondition}; checked: ${checked}.`);
   }
   return card;
 }
 
 const onHome = (page: Page, card: Card) =>
   page
-    .locator('#home-new article')
-    .filter({ has: page.locator(`a[href="/products/${card.slug}"]`) });
+    .locator('main article')
+    .filter({ has: page.locator(`a[href="/products/${card.slug}"]`) })
+    .first();
 
 async function scrollThrough(page: Page) {
   await page.evaluate(async () => {
@@ -94,7 +107,10 @@ test.describe('definition of done (real stack)', () => {
   }) => {
     const apiCalls: string[] = [];
     page.on('request', (request) => {
-      if (new URL(request.url()).pathname.startsWith('/api/')) apiCalls.push(request.url());
+      const { pathname } = new URL(request.url());
+      // Prompt 07, lead decision 3: a countdown reads the API's clock (one GET /version).
+      if (pathname === '/api/v1/version' && request.method() === 'GET') return;
+      if (pathname.startsWith('/api/')) apiCalls.push(request.url());
     });
     await page.goto('/');
     await scrollThrough(page);
@@ -108,8 +124,10 @@ test.describe('definition of done (real stack)', () => {
       await page.goto(path);
       await scrollThrough(page);
       await page.waitForLoadState('networkidle');
+      // Hero slides out of turn are `hidden` (Prompt 07): their images load when their turn nears.
       const broken = await page.$$eval('img', (images) =>
         images
+          .filter((img) => !img.closest('[hidden]'))
           .filter((img) => !img.src.startsWith('data:') && img.naturalWidth === 0)
           .map((img) => img.currentSrc || img.src),
       );
@@ -165,7 +183,7 @@ test.describe('definition of done (real stack)', () => {
   });
 
   test('@mobile touch devices never request hover images', async ({ page }) => {
-    const cards = await newArrivals(page);
+    const cards = await homeCards(page);
     const hoverUrls = new Set(
       cards.flatMap((card) => card.hoverImage?.sources.map((source) => source.url) ?? []),
     );
@@ -176,7 +194,7 @@ test.describe('definition of done (real stack)', () => {
     await page.goto('/');
     await scrollThrough(page);
     await page.waitForLoadState('networkidle');
-    expect(hoverUrls.size, 'no new arrival on / has a hover image').toBeGreaterThan(0);
+    expect(hoverUrls.size, 'no card on / has a hover image').toBeGreaterThan(0);
     expect(requested).toEqual([]);
   });
 
