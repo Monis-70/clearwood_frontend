@@ -248,9 +248,11 @@ test.describe('listing experience', () => {
       .toBe(true);
     expect(requested.length).toBeGreaterThan(0);
     await expect(track.locator('xpath=..')).toHaveAttribute('data-slide', '');
-    // The room shot is in the frame, the frame has not moved, and the swipe opened nothing.
-    const roomBox = await room.boundingBox();
-    expect(Math.round(roomBox?.x ?? -1)).toBe(Math.round(box.x));
+    // The room shot is in the frame (once the snap transition ends), the frame has not moved,
+    // and the swipe opened nothing.
+    await expect
+      .poll(async () => Math.round((await room.boundingBox())?.x ?? -1))
+      .toBe(Math.round(box.x));
     expect(await track.boundingBox()).toEqual(box);
     await expect(page).toHaveURL(/\/fixture-seating$/);
   });
