@@ -44,10 +44,7 @@ export function Badge({ label, color }: { label: string; color?: string | null }
   const useApiColour = hex !== null && contrastRatio('#ffffff', hex) >= AA_TEXT;
   return (
     <span
-      className={cn(
-        'inline-flex h-[22px] items-center rounded-pill px-2.5 text-micro font-semibold uppercase',
-        useApiColour ? 'text-white' : 'bg-cream text-walnut',
-      )}
+      className={cn('cw-badge', useApiColour ? 'text-white' : 'bg-cream text-walnut')}
       style={useApiColour ? { backgroundColor: hex } : undefined}
     >
       {label}

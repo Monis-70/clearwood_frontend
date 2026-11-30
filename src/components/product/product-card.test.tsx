@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { cardImage, source } from '@/tests/fixtures/media';
 import { productCard } from '@/tests/fixtures/product';
 
 import { ProductCard, cardBadge, statusOf } from './product-card';
@@ -61,6 +62,36 @@ describe('card v2 rules (03B T3)', () => {
     expect(dot).toHaveAttribute('title', 'Teak');
     expect(dot.querySelector('.sr-only')).toHaveTextContent('Teak');
     expect(screen.getByRole('link', { name: 'Test chair' })).toBeInTheDocument();
-    expect(article.querySelector('.aspect-square')).toHaveTextContent('C');
+    expect(article.querySelector('.cw-card-media')).toHaveTextContent('C');
+  });
+
+  it('offers the hover image only in the modern formats it has (D45)', () => {
+    const jpegOnly = cardImage({
+      mediaId: 'media-hover-jpeg',
+      sources: [source('SQUARE', 'JPEG', 800, 800)],
+    });
+    const { container, rerender } = render(
+      <ProductCard
+        card={productCard({
+          image: cardImage(),
+          hoverImage: cardImage({ mediaId: 'media-hover' }),
+        })}
+        showSavings={false}
+      />,
+    );
+    const hoverTypes = () =>
+      [
+        ...(container
+          .querySelector('img[aria-hidden="true"]')
+          ?.parentElement?.querySelectorAll('source') ?? []),
+      ].map((element) => element.getAttribute('type'));
+    expect(hoverTypes()).toEqual(['image/webp']);
+    rerender(
+      <ProductCard
+        card={productCard({ image: cardImage(), hoverImage: jpegOnly })}
+        showSavings={false}
+      />,
+    );
+    expect(hoverTypes()).toEqual(['image/jpeg']);
   });
 });

@@ -82,11 +82,7 @@ function LinkList({ links }: { links: NavEntry[] }) {
       {links.map((link) =>
         link.href ? (
           <li key={link.id}>
-            <AdminLink
-              href={link.href}
-              newTab={link.newTab}
-              className="inline-flex min-h-11 items-center text-small text-ink-soft transition-colors duration-(--d-1) hover:text-ink md:min-h-9"
-            >
+            <AdminLink href={link.href} newTab={link.newTab} className="cw-foot-link">
               {link.label}
             </AdminLink>
           </li>

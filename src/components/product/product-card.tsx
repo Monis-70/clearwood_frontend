@@ -18,17 +18,22 @@ const TRANSPARENT_PIXEL =
 const FINE_POINTER = '(hover: hover) and (pointer: fine)';
 const MAX_SWATCHES = 4;
 /** The six rows every card occupies in its grid or rail row (CSS subgrid aligns them). */
-export const CARD_ROWS = 'row-span-6 grid grid-rows-subgrid gap-y-0';
+export const CARD_ROWS = 'cw-rows';
+
+/** Formats every supported browser decodes: with one of them, a JPEG or PNG fallback is unreachable. */
+const MODERN = new Set(['image/avif', 'image/webp']);
 
 /**
  * §5.7 hover image with zero JavaScript: every `<source>` carries the fine-pointer media query and
- * the `<img>` fallback is a transparent pixel, so touch devices never download it.
+ * the `<img>` fallback is a transparent pixel, so touch devices never download it. Only the modern
+ * formats are offered when there is one (D45): the hover image has no `<img>` fallback to keep.
  */
 function HoverImage({ image }: { image: ResolvedImage }) {
   const sizes = sizesFor('card');
+  const modern = image.sources.filter((set) => MODERN.has(set.type));
   return (
     <picture className="contents">
-      {image.sources.map((set) => (
+      {(modern.length > 0 ? modern : image.sources).map((set) => (
         <source
           key={set.format}
           media={FINE_POINTER}
@@ -45,7 +50,7 @@ function HoverImage({ image }: { image: ResolvedImage }) {
         height={image.height}
         loading="lazy"
         decoding="async"
-        className="absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-(--d-3) ease-out group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
+        className="cw-card-hover"
       />
     </picture>
   );
@@ -90,13 +95,10 @@ function Swatch({ swatch }: { swatch: ProductSwatchDto }) {
     ? resolveImage(swatch.swatchImage, { frame: 1, slot: 'card-swatch' })
     : null;
   const hex = normaliseHex(swatch.colorHex);
-  const faded = swatch.isInStock ? '' : 'opacity-40';
+  const faded = swatch.isInStock ? null : 'opacity-40';
   if (image) {
     return (
-      <li
-        title={label}
-        className={`size-5 shrink-0 overflow-hidden rounded-pill ring-1 ring-line ${faded}`}
-      >
+      <li title={label} className={['cw-swatch overflow-hidden', faded].filter(Boolean).join(' ')}>
         <ResponsiveImage image={image} slot="swatch" alt={label} className="size-5" />
       </li>
     );
@@ -104,7 +106,7 @@ function Swatch({ swatch }: { swatch: ProductSwatchDto }) {
   return (
     <li
       title={label}
-      className={`size-5 shrink-0 rounded-pill ring-1 ring-line ${hex ? '' : 'bg-sand'} ${faded}`}
+      className={['cw-swatch', hex ? null : 'bg-sand', faded].filter(Boolean).join(' ')}
       style={hex ? { backgroundColor: hex } : undefined}
     >
       <span className="sr-only">{label}</span>
@@ -150,9 +152,9 @@ export function ProductCard({
         prefetch={false}
         aria-labelledby={nameId}
         data-prefetch={PRODUCT_PAGES_LIVE ? '' : undefined}
-        className="group row-span-5 grid grid-rows-subgrid gap-y-0 rounded-md outline-offset-4"
+        className="group cw-card-link"
       >
-        <div className="relative aspect-square overflow-hidden rounded-md bg-bg-media transition-colors duration-(--d-2) group-hover:bg-cream">
+        <div className="cw-card-media">
           {image && hover ? (
             // Touch (B1): a two-slide scroll-snap track; mouse: the zero-JavaScript crossfade.
             <>
@@ -193,14 +195,11 @@ export function ProductCard({
         </div>
         <div className="@container min-w-0 pt-3">
           {card.primaryCategoryName ? (
-            <p className="truncate eyebrow @max-[10.5rem]:hidden">{card.primaryCategoryName}</p>
+            <p className="cw-card-eyebrow">{card.primaryCategoryName}</p>
           ) : null}
         </div>
         <div className="min-w-0 pt-1">
-          <h3
-            id={nameId}
-            className="line-clamp-2 min-h-[2lh] text-body font-medium text-ink decoration-transparent underline-offset-4 transition-[text-decoration-color] duration-(--d-2) group-hover:underline group-hover:decoration-current"
-          >
+          <h3 id={nameId} className="cw-card-name">
             {card.name}
           </h3>
         </div>
@@ -220,10 +219,7 @@ export function ProductCard({
       </Link>
       <div className="@container min-w-0 pt-2">
         {swatches.length > 0 ? (
-          <ul
-            aria-label="Colours"
-            className="flex h-5 items-center gap-2 overflow-hidden @max-[10.5rem]:hidden"
-          >
+          <ul aria-label="Colours" className="cw-swatches">
             {swatches.map((swatch) => (
               <Swatch key={swatch.attributeValueId} swatch={swatch} />
             ))}

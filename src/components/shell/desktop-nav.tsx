@@ -38,11 +38,7 @@ function GroupPane({ group, count }: { group: NavEntry; count: number | null }) 
           {children.map((child) =>
             child.href ? (
               <li key={child.id} className="break-inside-avoid">
-                <Link
-                  href={child.href}
-                  prefetch={false}
-                  className="flex min-h-9 items-center text-body text-ink-soft hover:text-ink"
-                >
+                <Link href={child.href} prefetch={false} className="cw-mega-link">
                   {child.label}
                 </Link>
               </li>
