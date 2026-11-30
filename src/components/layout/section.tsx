@@ -21,6 +21,7 @@ export function Section({
   lead,
   action,
   labelledBy,
+  block,
   className,
   children,
 }: {
@@ -34,6 +35,8 @@ export function Section({
   action?: ReactNode;
   /** When there is no visible title, the id of the element that names the section. */
   labelledBy?: string;
+  /** The CMS block type this section renders (Prompt 07), as `data-block`. */
+  block?: string;
   className?: string;
   children?: ReactNode;
 }) {
@@ -41,6 +44,7 @@ export function Section({
   return (
     <section
       id={id}
+      data-block={block}
       aria-labelledby={title ? headingId : labelledBy}
       className={cn(
         band === 'alt' ? 'bg-bg-alt' : 'bg-bg',

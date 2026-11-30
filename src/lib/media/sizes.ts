@@ -32,6 +32,12 @@ export const SIZES = {
     '(min-width: 1440px) 794px, (min-width: 1024px) calc(58.4vw - 38px), (min-width: 768px) calc(58.4vw - 28px), (min-width: 480px) calc(100vw - 40px), calc(100vw - 32px)',
   /** Store photo (3:2) in a footer or store column. */
   storePhoto: '(min-width: 1024px) 280px, (min-width: 768px) 45vw, 92vw',
+  /** Prompt 07: half of the wide container from 768 (image with text, split banners, CTAs). */
+  half: '(min-width: 1440px) 660px, (min-width: 768px) calc(50vw - 48px), calc(100vw - 32px)',
+  /** Prompt 07: Instagram-style squares, 3 across on phones, 6 from 768. */
+  insta: '(min-width: 1440px) 220px, (min-width: 768px) 16vw, 33vw',
+  /** Prompt 07: a brand logo in its 128 × 48 box. */
+  logo: '128px',
   /** Fixed-size marks. */
   icon: '40px',
   avatar: '48px',

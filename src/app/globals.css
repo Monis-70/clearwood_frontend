@@ -610,6 +610,65 @@ html[data-header-condensed] [data-listing-toolbar] {
 }
 
 /*
+ * Prompt 07, DESIGN_LANGUAGE §6.3 (normative): the hero scrim. Ink under light text, ivory under
+ * dark text, at least 0.62 where the text is. From 768 the text sits left (100deg); on phones it
+ * sits at the bottom, so the gradient rises from the bottom edge and stays at 0.62 a little higher.
+ */
+.cw-scrim-ink {
+  background-image: linear-gradient(
+    0deg,
+    rgb(30 26 22 / 0.68) 0%,
+    rgb(30 26 22 / 0.62) 55%,
+    rgb(30 26 22 / 0) 85%
+  );
+}
+
+.cw-scrim-ivory {
+  background-image: linear-gradient(
+    0deg,
+    rgb(250 247 242 / 0.86) 0%,
+    rgb(250 247 242 / 0.62) 55%,
+    rgb(250 247 242 / 0) 85%
+  );
+}
+
+@media (min-width: 768px) {
+  .cw-scrim-ink {
+    background-image: linear-gradient(
+      100deg,
+      rgb(30 26 22 / 0.68) 0%,
+      rgb(30 26 22 / 0.62) 46%,
+      rgb(30 26 22 / 0) 78%
+    );
+  }
+
+  .cw-scrim-ivory {
+    background-image: linear-gradient(
+      100deg,
+      rgb(250 247 242 / 0.86) 0%,
+      rgb(250 247 242 / 0.62) 46%,
+      rgb(250 247 242 / 0) 78%
+    );
+  }
+}
+
+/* The hero's slides share one frame; the island fades them (transform and opacity only, §4). */
+[data-hero-slide] {
+  opacity: 0;
+  transition: opacity var(--d-4) var(--ease-out);
+}
+
+[data-hero-slide][data-active] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-hero-slide] {
+    transition: none;
+  }
+}
+
+/*
  * Prompt 07: CMS HTML (rich text, custom HTML, page bodies, help articles), sanitised on the
  * server without the admin's classes, styled here from its tags. One class keeps the HTML small.
  */

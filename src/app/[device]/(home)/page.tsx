@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
+import { CmsBlocks } from '@/components/cms/cms-blocks';
 import { CategoryCard, CategoryTile } from '@/components/catalog/category-tile';
 import { EnquiryButton } from '@/components/enquiry/enquiry-button';
 import { Container } from '@/components/layout/container';
@@ -8,6 +9,7 @@ import { Rail } from '@/components/layout/rail';
 import { Section } from '@/components/layout/section';
 import { ProductRail } from '@/components/product/product-rail';
 import { buttonClasses } from '@/components/ui/button';
+import { isSubstantive } from '@/lib/cms/blocks';
 import { getBestSellers, getNewArrivals, getRootCategories } from '@/lib/data/catalog';
 import { getCmsHome } from '@/lib/data/cms';
 import { getMenu } from '@/lib/data/navigation';
@@ -45,17 +47,34 @@ export async function generateMetadata({ params }: PageProps<'/[device]'>): Prom
 }
 
 /**
- * B13 as amended by 03B T4: the PAGE_BLUEPRINTS §3b fallback, shorter. A two-column hero carries
- * the selling points (no separate "Why" section), categories are text cards until one has an image
- * (D22), and both product sections are one-row rails. Every section hides itself when its
- * data is empty; nothing is invented. The CMS composition replaces it in Prompt 07.
+ * Prompt 07, lead decision 1: the CMS home when any of its blocks renders something (in the
+ * admin's order, on the server; the first hero slide is the one priority image), otherwise the
+ * fallback below, unchanged. One `h1`: the home page's title, for screen readers, above the blocks.
  */
 export default async function HomePage({ params }: PageProps<'/[device]'>) {
   const { device } = await params;
   const safeDevice = isDevice(device) ? device : 'desktop';
-  const [settings, home, categories, newArrivals, bestSellers, main] = await Promise.all([
+  const home = await soft('home content', getCmsHome(safeDevice), null);
+  if (home && home.blocks.some(isSubstantive)) {
+    return (
+      <>
+        <h1 className="sr-only">{home.title}</h1>
+        <CmsBlocks blocks={home.blocks} />
+      </>
+    );
+  }
+  return <FallbackHome description={home?.seo.description ?? null} />;
+}
+
+/**
+ * B13 as amended by 03B T4: the PAGE_BLUEPRINTS §3b fallback, shorter. A two-column hero carries
+ * the selling points (no separate "Why" section), categories are text cards until one has an image
+ * (D22), and both product sections are one-row rails. Every section hides itself when its
+ * data is empty; nothing is invented.
+ */
+async function FallbackHome({ description }: { description: string | null }) {
+  const [settings, categories, newArrivals, bestSellers, main] = await Promise.all([
     getSettings(),
-    soft('home content', getCmsHome(safeDevice), null),
     soft('categories', getRootCategories(), []),
     soft('new arrivals', getNewArrivals(RAIL_SIZE), []),
     soft('best sellers', getBestSellers(RAIL_SIZE), []),
@@ -69,7 +88,7 @@ export default async function HomePage({ params }: PageProps<'/[device]'>) {
   const newArrivalsLink =
     items.find((item) => item.highlighted && item.href && item.children.length === 0) ?? null;
   const monogram = settings.name?.charAt(0) ?? null;
-  const headline = home?.seo.description ?? settings.description ?? settings.name;
+  const headline = description ?? settings.description ?? settings.name;
   const usp = settings.uspLines;
   // New Arrivals has its own rail below and a SERVICE root opens an enquiry: neither is a shelf.
   const shelves = categories.filter(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { contrastRatio, normaliseHex } from './color';
+import { contrastRatio, heroText, normaliseHex } from './color';
 
 describe('color', () => {
   it('normalises hex colours and rejects anything else', () => {
@@ -16,5 +16,14 @@ describe('color', () => {
     expect(contrastRatio('#ffffff', '#1f2937')).toBeCloseTo(14.68, 1);
     expect(contrastRatio('#777777', '#777777')).toBe(1);
     expect(contrastRatio('nope', '#ffffff')).toBe(1);
+  });
+
+  it("honours a hero slide's text colour only where it survives the worst photograph", () => {
+    expect(heroText(null)).toEqual({ scrim: 'ink', text: '#ffffff' });
+    expect(heroText('#FFF8E7')).toEqual({ scrim: 'ink', text: '#fff8e7' });
+    expect(heroText('#2b2118')).toEqual({ scrim: 'ivory', text: '#2b2118' });
+    // A mid grey fails on both scrims: the safe colour of its side replaces it.
+    expect(heroText('#9a9a9a')).toEqual({ scrim: 'ink', text: '#ffffff' });
+    expect(heroText('#5a5a5a')).toEqual({ scrim: 'ivory', text: '#1e1a16' });
   });
 });

@@ -16,7 +16,21 @@ export const collectionPath = (slug: string) => `/collections/${segment(slug)}`;
 /** CMS pages live at the root; the `home` page is `/`. */
 export const pagePath = (slug: string) => (slug === 'home' ? '/' : `/${segment(slug)}`);
 
+/**
+ * The backend's protected cancellation page (RULES §3.1 allows linking it). The made-to-order
+ * notice links it only while the API serves it live (Prompt 07, lead decision 5).
+ */
+export const CANCELLATION_PAGE_SLUG = 'cancellation-policy';
+
 export const helpArticlePath = (slug: string) => `/help/articles/${segment(slug)}`;
+
+export const helpCategoryPath = (slug: string) => `/help/${segment(slug)}`;
+
+export const HELP_PATH = '/help';
+export const FAQ_PATH = '/faq';
+
+/** A lead form as a page (Prompt 07), the dialog's twin, so every link can open an enquiry form. */
+export const enquiryPath = (formKey: string) => `/enquiry/${segment(formKey)}`;
 
 /** Nested category paths (`/{parent}/{child}`, PDP breadcrumbs) resolve by their last segment. */
 export function lastSegment(path: string): string {
