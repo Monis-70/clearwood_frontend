@@ -154,8 +154,8 @@ function ListPanel({ item }: { item: NavEntry }) {
 
 /**
  * "More" (D25): every top-level item in order, as a vertical list; the row's CSS hides the ones
- * still visible in the row, so the panel holds exactly the items that did not fit. An item with
- * children lists them one level deep (a group's own page, then its links).
+ * still visible in the row, so the panel holds exactly the items that did not fit. A list item's
+ * children follow it one level deep; a mega item is one link to its own page.
  */
 function MorePanel({ items }: { items: NavEntry[] }) {
   return (
@@ -186,7 +186,9 @@ function MorePanel({ items }: { items: NavEntry[] }) {
           ) : (
             <p className="px-3 pt-2 pb-1 text-small font-medium text-ink">{item.label}</p>
           )}
-          {item.children.length > 0 ? (
+          {item.children.length > 0 &&
+          // A mega item is reached through its own page; its 100+ links are not repeated here.
+          (!item.href || !item.children.some((child) => child.children.length > 0)) ? (
             <ul aria-label={item.label} className="mb-1 ml-3 border-l border-line pl-1">
               {item.children.map((child) =>
                 child.href ? (

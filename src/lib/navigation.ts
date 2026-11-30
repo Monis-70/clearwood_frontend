@@ -45,6 +45,30 @@ export function toNavEntries(nodes: readonly NavigationNode[] | null | undefined
     );
 }
 
+/**
+ * A navigation entry as the mobile drawer receives it. Client props ship in every page's RSC
+ * payload, so the drawer gets only what it renders: no ids (the lists are static, keyed by
+ * position) and no empty fields.
+ */
+export interface DrawerEntry {
+  label: string;
+  href?: string;
+  leadFormKey?: string;
+  badge?: string;
+  children?: DrawerEntry[];
+}
+
+export function toDrawerEntries(entries: readonly NavEntry[]): DrawerEntry[] {
+  return entries.map((entry) => {
+    const slim: DrawerEntry = { label: entry.label };
+    if (entry.href) slim.href = entry.href;
+    if (entry.leadFormKey) slim.leadFormKey = entry.leadFormKey;
+    if (entry.badge) slim.badge = entry.badge;
+    if (entry.children.length > 0) slim.children = toDrawerEntries(entry.children);
+    return slim;
+  });
+}
+
 export interface MegaColumn {
   column: number;
   groups: NavEntry[];

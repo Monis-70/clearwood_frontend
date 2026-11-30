@@ -17,11 +17,11 @@ import { useState } from 'react';
 import { EnquiryButton } from '@/components/enquiry/enquiry-button';
 import { Icon } from '@/components/ui/icon';
 import { Drawer } from '@/components/ui/overlay';
-import type { NavEntry } from '@/lib/navigation';
+import type { DrawerEntry } from '@/lib/navigation';
 
 export interface MobileNavData {
-  menu: NavEntry[];
-  topBar: NavEntry[];
+  menu: DrawerEntry[];
+  topBar: DrawerEntry[];
   phoneHref: string | null;
   phone: string | null;
   whatsappHref: string | null;
@@ -52,23 +52,24 @@ export default function MobileNavDrawer({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const [trail, setTrail] = useState<NavEntry[]>([]);
+  const [trail, setTrail] = useState<DrawerEntry[]>([]);
   const current = trail[trail.length - 1];
   const close = () => onOpenChange(false);
 
   const catalog = data.menu.filter((item) => !item.leadFormKey);
   const forms = data.menu.filter((item) => item.leadFormKey);
 
-  const entryRow = (entry: NavEntry) =>
-    entry.children.length > 0 ? (
-      <li key={entry.id}>
+  // The lists are static for the page's life, so position is a stable key.
+  const entryRow = (entry: DrawerEntry, index: number) =>
+    entry.children ? (
+      <li key={index}>
         <button type="button" className={ROW} onClick={() => setTrail([...trail, entry])}>
           {entry.label}
           <Icon icon={ChevronRight} size={20} className="text-ink-soft" />
         </button>
       </li>
     ) : entry.href ? (
-      <li key={entry.id}>
+      <li key={index}>
         <Link href={entry.href} prefetch={false} className={ROW} onClick={close}>
           <span>
             {entry.label}
@@ -90,7 +91,7 @@ export default function MobileNavDrawer({
       closeLabel="Close menu"
     >
       {current ? (
-        <nav aria-label={current.label}>
+        <nav key={trail.length} aria-label={current.label}>
           <button
             type="button"
             className={`${ROW} border-b border-line font-medium`}
@@ -114,7 +115,7 @@ export default function MobileNavDrawer({
                 </Link>
               </li>
             ) : null}
-            {current.children.map(entryRow)}
+            {current.children?.map(entryRow)}
           </ul>
         </nav>
       ) : (
@@ -147,9 +148,9 @@ export default function MobileNavDrawer({
                   Services
                 </p>
                 <ul aria-labelledby="drawer-services">
-                  {forms.map((item) =>
+                  {forms.map((item, index) =>
                     item.leadFormKey ? (
-                      <li key={item.id}>
+                      <li key={index}>
                         <EnquiryButton
                           formKey={item.leadFormKey}
                           title={item.label}
@@ -205,8 +206,8 @@ export default function MobileNavDrawer({
           ) : null}
           {data.topBar.length > 0 ? (
             <ul className="flex flex-col px-5 pt-3 text-small text-ink-soft">
-              {data.topBar.map((item) => (
-                <li key={item.id}>
+              {data.topBar.map((item, index) => (
+                <li key={index}>
                   {item.href ? (
                     <Link
                       href={item.href}

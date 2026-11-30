@@ -5,7 +5,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Container } from '@/components/layout/container';
 import { Icon } from '@/components/ui/icon';
 import type { Announcement } from '@/lib/data/content';
-import type { NavEntry } from '@/lib/navigation';
+import { toDrawerEntries, type NavEntry } from '@/lib/navigation';
 import { cn } from '@/lib/cn';
 
 import { AnnouncementBar } from './announcement';
@@ -72,7 +72,8 @@ export function SiteHeader({
   counts?: Record<string, number>;
   phone: string | null;
   whatsapp: string | null;
-  mobileNav: MobileNavData;
+  /** The drawer's data as the shell has it; slimmed here, before it ships as client props. */
+  mobileNav: Omit<MobileNavData, 'menu' | 'topBar'> & { menu: NavEntry[]; topBar: NavEntry[] };
 }) {
   return (
     <header id={id} data-site-header>
@@ -84,7 +85,13 @@ export function SiteHeader({
             data-header-bar-inner
             className="flex w-full items-center gap-2 transition-transform duration-(--d-2) lg:gap-6"
           >
-            <MobileNav data={mobileNav} />
+            <MobileNav
+              data={{
+                ...mobileNav,
+                menu: toDrawerEntries(mobileNav.menu),
+                topBar: toDrawerEntries(mobileNav.topBar),
+              }}
+            />
             <Wordmark name={siteName} className="max-lg:mx-auto" />
             {device === 'desktop' ? (
               <nav aria-label="Main" className="hidden min-w-0 flex-1 justify-center lg:flex">
