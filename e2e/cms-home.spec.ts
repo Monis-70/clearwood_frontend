@@ -1,0 +1,169 @@
+import { devices } from '@playwright/test';
+
+import { home as fallbackHome } from './fake-api/fixtures';
+import { axe, heroHydrated, LAYOUT_SHIFT_SCRIPT, setScenario } from './support/cms';
+import { expect, test } from './support/guard';
+import { SHOT, settle } from './support/settle';
+
+/**
+ * Prompt 07, the `cms` project (playwright.config.ts): runs after every other project, switches
+ * the fake API to its CMS home (with stores and a live cancellation page), expires the cached
+ * reads the way an admin write does (`/_cw/revalidate`), and switches back at the end.
+ */
+const SITE = 'http://localhost:3201';
+const HOME_ORDER = [
+  'HERO_SLIDER',
+  'CATEGORY_CIRCLES',
+  'USP_STRIP',
+  'PRODUCT_CAROUSEL',
+  'IMAGE_WITH_TEXT',
+  'TESTIMONIALS',
+  'FAQ_ACCORDION',
+  'LEAD_FORM_CTA',
+];
+
+type Probe = Record<string, unknown>;
+
+test.describe.configure({ mode: 'serial' });
+
+test.beforeAll(async ({ request }) => {
+  await setScenario(request, { home: 'cms', clockOffsetMs: 0 });
+});
+
+test.afterAll(async ({ request }) => {
+  await setScenario(request, { home: 'fallback', clockOffsetMs: 0 });
+});
+
+test.describe('the CMS home', () => {
+  test('renders its blocks on the server in the admin order, with one h1 and one priority image', async ({
+    page,
+  }) => {
+    const response = await page.goto('/');
+    expect(response?.status()).toBe(200);
+    const types = await page
+      .locator('[data-block]')
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-block')));
+    expect(types).toEqual(HOME_ORDER);
+    await expect(page.locator('h1')).toHaveCount(1);
+    await expect(page.locator('h1')).toHaveText('Fixture home');
+    await expect(page).toHaveTitle(fallbackHome.seo.title);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', SITE);
+    await expect(page.locator('img[fetchpriority="high"]')).toHaveCount(1);
+    await expect(page.locator('[data-hero-slide="0"] img[fetchpriority="high"]')).toHaveCount(1);
+    // The fallback composition is gone; nothing empty, unknown or scheduled is drawn.
+    await expect(page.locator('#home-new')).toHaveCount(0);
+    for (const absent of ['An empty fixture grid', 'Scheduled fixture text.', 'Never rendered']) {
+      await expect(page.locator('main').getByText(absent), absent).toHaveCount(0);
+    }
+    // The FAQ block keeps the anchor the admin gave it.
+    await expect(page.locator('#questions')).toHaveAttribute('data-block', 'FAQ_ACCORDION');
+  });
+
+  test('a block scheduled into its window appears after revalidation, without shifting the page', async ({
+    page,
+    request,
+  }) => {
+    await setScenario(request, { clockOffsetMs: Date.parse('2030-01-01T00:00:01Z') - Date.now() });
+    await page.addInitScript(LAYOUT_SHIFT_SCRIPT);
+    await page.goto('/');
+    await expect(page.getByText('Scheduled fixture text.')).toBeVisible();
+    const types = await page
+      .locator('[data-block]')
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-block')));
+    expect(types).toEqual([...HOME_ORDER, 'RICH_TEXT']);
+    await heroHydrated(page);
+    await page.waitForLoadState('networkidle');
+    expect(await page.evaluate(() => (window as unknown as Probe).__cls)).toBe(0);
+
+    await setScenario(request, { clockOffsetMs: 0 });
+    await page.reload();
+    await expect(page.locator('[data-block]')).toHaveCount(HOME_ORDER.length);
+    await expect(page.getByText('Scheduled fixture text.')).toHaveCount(0);
+  });
+
+  test('a form only a home call to action offers has its page, titled by that call', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const cta = page.getByRole('link', { name: 'Ask the fixture workshop' });
+    await expect(cta).toHaveAttribute('href', '/enquiry/fixture-consult');
+    const response = await page.goto('/enquiry/fixture-consult');
+    expect(response?.status()).toBe(200);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('A fixture home consultation');
+  });
+
+  test('axe is clean with the slider playing and paused', async ({ page }) => {
+    await page.goto('/');
+    await heroHydrated(page);
+    expect(await axe(page), 'playing').toEqual([]);
+    await page.getByRole('button', { name: 'Pause slides' }).click();
+    expect(await axe(page, '[data-hero]'), 'paused').toEqual([]);
+  });
+});
+
+test.describe('policy pages and showrooms', () => {
+  test('the made-to-order note links the live cancellation page', async ({ page }) => {
+    await page.goto('/products/fixture-card-6');
+    const terms = page.getByRole('link', { name: /Cancellation terms/ });
+    await expect(terms).toHaveAttribute('href', '/cancellation-policy');
+    await terms.click();
+    await expect(page).toHaveURL(`${SITE}/cancellation-policy`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fixture cancellation policy');
+  });
+
+  test('the stores page lists every showroom; the footer shows three and links the rest', async ({
+    page,
+  }) => {
+    await page.goto('/stores');
+    await expect(page.locator('main').getByRole('heading', { level: 2 })).toHaveText([
+      'Fixture Flagship Showroom',
+      'Fixture Second Showroom',
+      'Fixture Third Showroom',
+      'Fixture Fourth Showroom',
+    ]);
+    expect(await axe(page)).toEqual([]);
+    const footer = page.locator('footer');
+    await expect(footer.getByText('Fixture Flagship Showroom')).toBeVisible();
+    await expect(footer.getByText('Fixture Fourth Showroom')).toHaveCount(0);
+    const more = footer.getByRole('link', { name: '+1 more showroom' });
+    await expect(more).toHaveAttribute('href', '/stores');
+  });
+});
+
+test.describe('visual baselines (CMS scenario), desktop', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+  for (const [name, path] of [
+    ['home-cms', '/'],
+    ['stores', '/stores'],
+  ] as const) {
+    test(`${name} (1440)`, async ({ page }) => {
+      await page.goto(path);
+      await settle(page);
+      await expect(page).toHaveScreenshot(`${name}-1440.png`, { ...SHOT, fullPage: true });
+    });
+  }
+});
+
+test.describe('visual baselines (CMS scenario), phone', () => {
+  const { userAgent, deviceScaleFactor, isMobile, hasTouch } = devices['Pixel 7'];
+  test.use({
+    userAgent,
+    deviceScaleFactor,
+    isMobile,
+    hasTouch,
+    viewport: { width: 390, height: 844 },
+    contextOptions: { reducedMotion: 'reduce' },
+  });
+
+  for (const [name, path] of [
+    ['home-cms', '/'],
+    ['stores', '/stores'],
+  ] as const) {
+    test(`${name} (390)`, async ({ page }) => {
+      await page.goto(path);
+      await settle(page);
+      await expect(page).toHaveScreenshot(`${name}-390.png`, { ...SHOT, fullPage: true });
+    });
+  }
+});
