@@ -3,10 +3,10 @@ import Link from 'next/link';
 
 import { Container } from '@/components/layout/container';
 import { Icon } from '@/components/ui/icon';
+import { telHref, whatsappHref } from '@/lib/contact';
 import type { NavEntry } from '@/lib/navigation';
 
-export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
-export const whatsappHref = (digits: string) => `https://wa.me/${digits}`;
+export { telHref, whatsappHref };
 
 /** §5.2 utility bar (≥ 1024 only): TOP_BAR items left; phone, WhatsApp, Track order right. */
 export function UtilityBar({

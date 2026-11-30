@@ -22,6 +22,8 @@ import { useEnquiryContact } from './enquiry-contact';
 export interface EnquiryContext {
   categorySlug?: string;
   productSlug?: string;
+  /** Pre-fills the message (the PDP's "Customise this": product, variant and link). */
+  message?: string;
 }
 
 /** Forms that ask for a company, quantities and a budget (§5.17). */
@@ -177,7 +179,7 @@ export default function EnquiryDialog({
       pincode: '',
       city: '',
       companyName: '',
-      message: '',
+      message: context?.message ?? '',
       quantity: '',
       budgetRupees: '',
       categorySlug: context?.categorySlug ?? '',
