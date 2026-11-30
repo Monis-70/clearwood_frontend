@@ -36,7 +36,7 @@ as written. Finish with the handoff it specifies.
 | 04 | [04-stand-in-photography.md](04-stand-in-photography.md): licensed stock photos in the **local** admin only | — | **NOT NEEDED** (owner, 2026-10-07): the owner will upload real photos through the admin later. The UI is built and reviewed with the seed's demo images and its designed no-image states | — |
 | 03B | [03B-structure-responsive-pass.md](03B-structure-responsive-pass.md): two-pane mega panel, card v2 structure, shorter home, clean dev console | `frontend_clearwood` | **DONE + verified** (2026-10-07): HEAD `1fa70b2`; the lead re-ran `npm run verify` (193 tests, 7/7 gates) and `npm run e2e:dev` (2/2) | sent to the reviewer |
 | 05 | [05-catalog-browse.md](05-catalog-browse.md): landings, listings, filters, collections | `frontend_clearwood` | **DONE** (2026-11-30): `npm run verify`, `npm run e2e`, `npm run e2e:dev` and `npm run e2e:real` green; B9 proofs restored; see `docs/PROGRESS.md` | lead + reviewer |
-| 06 | [06-product-detail.md](06-product-detail.md): product detail page | `frontend_clearwood` | **DRAFT** (2026-11-30, from PLAN-NEXT-PROMPTS §4.5): the lead finalises it before it is run | lead + reviewer |
+| 06 | [06-product-detail.md](06-product-detail.md): product detail page | `frontend_clearwood` | **READY** (finalised 2026-11-30 with the lead's 14 decisions): run after 05 | lead + reviewer |
 | 07 | home-cms-content | `frontend_clearwood` | PLANNED | lead + reviewer |
 | 08 | search | `frontend_clearwood` | PLANNED | lead |
 | 09 | cart-wishlist | `frontend_clearwood` | PLANNED | lead |
