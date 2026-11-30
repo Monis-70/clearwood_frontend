@@ -28,9 +28,28 @@ async function visit(page: Page, path: string) {
   await page.waitForTimeout(1500);
 }
 
+/** A product with options and a customisable one, from the API (whatever the local data is). */
+async function productSlugs(page: Page): Promise<string[]> {
+  const response = await page.request.get('/api/v1/catalog/products?limit=100');
+  const items = (
+    (await response.json()) as {
+      data: { items: Array<{ slug: string; variantCount: number; allowCustomization: boolean }> };
+    }
+  ).data.items;
+  const withOptions = items.find((item) => item.variantCount > 1);
+  const customisable = items.find((item) => item.allowCustomization);
+  if (!withOptions || !customisable) {
+    throw new Error('No live product with options, or none customisable, in the local data.');
+  }
+  return [...new Set([withOptions.slug, customisable.slug])];
+}
+
 test.describe('dev console (next dev, local stack)', () => {
   test('pages, the mega panel and the enquiry dialog log nothing', async ({ page, guard }) => {
     guard.allow(/status of 404/);
+    // The dev stack's origin (:3301) is not in the local backend's CORS allowlist (:3001 and
+    // :3101 are), so the product view beacon is refused there; e2e:real checks it on :3101.
+    guard.allow(/status of 403/, /\/catalog\/products\/[^/]+\/view$/);
     // next dev only: global-not-found preloads its own globals.css chunk while the page uses the
     // app's combined chunk (Turbopack); production 404s are checked clean in e2e-real (D27).
     guard.allow(/src_app_globals_[a-z0-9]+\.css was preloaded using link preload but not used/);
@@ -48,12 +67,33 @@ test.describe('dev console (next dev, local stack)', () => {
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
+
+    // Prompt 06: product pages (picked from the API, D32), a variant change and the lightbox.
+    for (const slug of await productSlugs(page)) {
+      await visit(page, `/products/${slug}`);
+      const option = page.locator('[role="radio"][aria-checked="false"]:not([aria-disabled])');
+      if ((await option.count()) > 0) {
+        await option.first().click();
+        await expect(page).toHaveURL(/variant=/);
+      }
+      const photo = page.getByRole('button', { name: /^Open photo 1 of/ });
+      if ((await photo.count()) > 0) {
+        await photo.click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toBeHidden();
+      }
+    }
   });
 
   test('@mobile pages, the drawer and the enquiry dialog log nothing', async ({ page, guard }) => {
     guard.allow(/status of 404/);
+    // The dev stack's origin (:3301) is not in the local backend's CORS allowlist (:3001 and
+    // :3101 are), so the product view beacon is refused there; e2e:real checks it on :3101.
+    guard.allow(/status of 403/, /\/catalog\/products\/[^/]+\/view$/);
     guard.allow(/src_app_globals_[a-z0-9]+\.css was preloaded using link preload but not used/);
     for (const path of PAGES) await visit(page, path);
+    for (const slug of await productSlugs(page)) await visit(page, `/products/${slug}`);
 
     await visit(page, '/');
     await page.getByRole('button', { name: 'Open menu' }).click();

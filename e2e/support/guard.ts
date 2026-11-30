@@ -7,8 +7,11 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 const NETWORK_PROTOCOLS = new Set(['http:', 'https:', 'ws:', 'wss:']);
 
 export interface Guard {
-  /** Tolerate a console message the test provokes on purpose (for example a 404's resource log). */
-  allow(pattern: RegExp): void;
+  /**
+   * Tolerate a console message the test provokes on purpose (for example a 404's resource log),
+   * optionally only when it comes from a URL matching rom.
+   */
+  allow(pattern: RegExp, from?: RegExp): void;
 }
 
 /**
@@ -20,11 +23,14 @@ export const test = base.extend<{ guard: Guard }>({
   guard: [
     async ({ page }, use) => {
       const problems: string[] = [];
-      const allowed: RegExp[] = [];
+      const allowed: Array<{ pattern: RegExp; from?: RegExp }> = [];
       page.on('console', (message) => {
         if (message.type() !== 'error' && message.type() !== 'warning') return;
         const text = message.text();
-        if (!allowed.some((pattern) => pattern.test(text))) {
+        const url = message.location().url;
+        if (
+          !allowed.some((rule) => rule.pattern.test(text) && (!rule.from || rule.from.test(url)))
+        ) {
           problems.push(`console.${message.type()}: ${text}`);
         }
       });
@@ -35,7 +41,7 @@ export const test = base.extend<{ guard: Guard }>({
           problems.push(`external request: ${request.url()}`);
         }
       });
-      await use({ allow: (pattern) => allowed.push(pattern) });
+      await use({ allow: (pattern, from) => allowed.push({ pattern, from }) });
       expect(problems, 'console errors/warnings, page errors or external requests').toEqual([]);
     },
     { auto: true },
