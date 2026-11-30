@@ -4,6 +4,81 @@
 
 ---
 
+## 2026-11-30 — Prompt 06 (product detail): COMPLETE
+
+**Complete.** `npm run verify` green (285 tests, 7/7 gates, `/` 144.4 KB JS, CSS 13.3 KB);
+`npm run e2e` 72/72 (10 new product page baselines; the 16 existing ones unchanged);
+`npm run e2e:dev` 4/4; `npm run e2e:real` 18/18. The prompt was finalised with the lead's 14
+decisions (READY), then run.
+
+**Done**
+
+* Route: `/products/{slug}` is decided in the proxy: a live product renders, a renamed slug 301s,
+  anything else is the branded 404. Cards link and prefetch on hover intent
+  (`PRODUCT_PAGES_LIVE`) (D33).
+* Data: four cached reads per render (the detail with its embedded options and related, the
+  gallery, `/price`, the product's FAQs), `catalog`/`cms` tags, zero API calls on a warm render;
+  one view beacon per view (sendBeacon, 429 ignored) (D33).
+* Price only from the pricing engine (`/price` on the server, again on each variant change);
+  MRP and "% off" only when the API returns a saving and the settings allow it (D33).
+* Variants cascade without dead ends; impossible values stay focusable with the reason; option
+  groups are radio groups that work as `GET ?variant=` links without JavaScript; `replaceState`,
+  canonical without `?variant`; `/price` and `/gallery` load in parallel. Availability is one
+  plain line; `stockQty` never reaches the browser (D34).
+* Gallery in the API's order; lightbox (largest rendition, 2× zoom with pan and pinch, arrow keys,
+  Esc, focus returns); dimension sheets in Dimensions; video only on request; 360 as a still; the
+  designed empty state; only the first image is priority.
+* Description, care and the manufacturing note as plain-text paragraphs; specification table;
+  dimensions in cm and inches; FAQs sanitised again on the server (D38), hidden when none;
+  relation rails hydrate near the viewport; no ratings (the API has none).
+* Customise (WhatsApp and call from settings), delivery check (pincode remembered on the device,
+  ETA and COD as returned), phone sticky bar (WhatsApp rides above it, safe area, no layout
+  shift) (D36). Add to cart with one Idempotency-Key per click, guest cart, mini cart (lines,
+  quantity, subtotal, remove); "View cart" and "Checkout" wait for `CART_PAGE_LIVE` (D35).
+* SEO: title and description with fallbacks, absolute JSON-LD Product + Offer (price from
+  `/price`) + BreadcrumbList. Back from a product page restores the listing (filters, pages,
+  scroll), e2e-tested.
+* JS: product page 151.7 KB vs `/` 144.7 KB (+7.0, budget +8) (D37); on demand: variant change
+  7.2 KB, lightbox 15.2 KB, mini cart 11.7 KB. HTML 45.0–46.5 KB gzip (budget 60).
+* B11 (production build, 390, 4× CPU, 150 ms RTT): LCP 1.10–1.20 s, CLS 0. At 1440: LCP 912 ms,
+  CLS 0.0021 (the header's "More" measuring, D25, not the product page).
+* B10 captures at 1366/1440/1920/412/390/375 in `.artifacts/screens/06/` (with `NOTES.md` and the
+  design QA). B12: 10 baselines (in stock, out of stock, made to order, customisable, lightbox
+  open, at 1440 and 390).
+* Fake API product fixtures (variants, impossible combinations, out of stock, made to order,
+  customisable, no images, cart writes); 20 product e2e tests incl. axe on the page, lightbox and
+  mini cart and a keyboard walkthrough; `e2e:real` picks qualifying products from the API (D32);
+  `e2e:dev` covers a product page; `verify-production.sh` checks a live product (200) and an
+  unknown one (404), documented in DEPLOY.md step 8.
+* B9: eight admin-UI proofs, each visible on the storefront through instant refresh and restored:
+
+  | Proof (admin UI) | Visible after |
+  | --- | --- |
+  | Base price ₹32,999 → ₹33,499 | page 1.5 s, card 2.3 s |
+  | Gallery: "Make primary" on the 3rd photo | 1.9 s |
+  | Specification (Ashoka: Leg type) | 1.2 s |
+  | Product FAQ added, then deleted | 0.7 s / 1.9 s (other products unaffected) |
+  | One variant out of stock (7 → 0) | 1.8 s |
+  | Customisation available | 1.4 s |
+  | Slug renamed (old URL 301s) | 1.3 s / 1.4 s |
+  | Hidden (deactivate) | 404 1.0 s, gone from the listing 1.6 s |
+
+  `probe:local` identical before and after. The admin snapshot diff shows only the expected
+  `SlugRedirect` (`amber-…-proof` → `amber-2-seater-fabric-sofa`). Also left behind: the
+  soft-deleted proof FAQ, the stock ledger entries (7 → 0 → 7) and the guest carts from tests.
+  Evidence is in `.artifacts/b9-06/`.
+* Backend gaps: BC-17 (no customisation enquiry form key on any live surface: WhatsApp and call
+  only), BC-18 (the admin gallery cannot move a photo across roles; "Save gallery" renumbers
+  positions). Data notes: Amber's specifications are not linked to its primary category (the
+  admin's spec save answers 422, which also blocks its publishing); no XLARGE renditions yet.
+* Test fix: the card swipe e2e waits for the transition to settle before measuring (a timing race
+  on a loaded machine; the card markup is unchanged).
+* Prompt 07 drafted (`docs/prompts/07-home-cms.md`, DRAFT, not run).
+
+**Next step**: the lead finalises Prompt 07 (home and CMS content).
+
+---
+
 ## 2026-11-30 — Prompt 05 (catalog browse): COMPLETE
 
 **Complete.** `npm run verify` green (258 tests, 7/7 gates, `/` 143.6 KB JS, CSS 12.5 KB);
