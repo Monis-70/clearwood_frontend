@@ -109,7 +109,7 @@ export function SiteHeader({
           </div>
         </Container>
       </div>
-      <HeaderBehaviour headerId={id} />
+      <HeaderBehaviour headerId={id} publish={id === HEADER_ID} />
     </header>
   );
 }
