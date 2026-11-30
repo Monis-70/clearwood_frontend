@@ -42,4 +42,17 @@ test.describe('smoke (fake API)', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(home.seo.description);
   });
+
+  test('without JavaScript the home shows its sections, not a loading placeholder', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto('/');
+    const main = page.locator('main');
+    await expect(main.locator('[aria-busy="true"]')).toHaveCount(0);
+    await expect(main.getByRole('heading', { level: 1 })).toHaveText(home.seo.description);
+    await expect(main.locator('[data-product-card]').first()).toBeVisible();
+    await context.close();
+  });
 });

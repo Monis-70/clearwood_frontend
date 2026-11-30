@@ -99,6 +99,23 @@ test.describe('the CMS home', () => {
     await page.getByRole('button', { name: 'Pause slides' }).click();
     expect(await axe(page, '[data-hero]'), 'paused').toEqual([]);
   });
+
+  test('without JavaScript every block is there, in order, with no loading placeholder', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto('/');
+    const main = page.locator('main');
+    await expect(main.locator('[aria-busy="true"]')).toHaveCount(0);
+    const types = await main
+      .locator('[data-block]')
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-block')));
+    expect(types).toEqual(HOME_ORDER);
+    await expect(main.locator('h1')).toHaveText('Fixture home');
+    await expect(main.locator('[data-hero-slide="0"]')).toBeVisible();
+    await context.close();
+  });
 });
 
 test.describe('policy pages and showrooms', () => {

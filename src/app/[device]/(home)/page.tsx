@@ -50,6 +50,8 @@ export async function generateMetadata({ params }: PageProps<'/[device]'>): Prom
  * Prompt 07, lead decision 1: the CMS home when any of its blocks renders something (in the
  * admin's order, on the server; the first hero slide is the one priority image), otherwise the
  * fallback below, unchanged. One `h1`: the home page's title, for screen readers, above the blocks.
+ * No `loading.tsx` (as for every content page, D28): its Suspense fallback put the whole home in a
+ * hidden chunk that only JavaScript reveals, so without it a shopper saw the skeleton forever.
  */
 export default async function HomePage({ params }: PageProps<'/[device]'>) {
   const { device } = await params;
