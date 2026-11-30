@@ -10,14 +10,26 @@ export function devWarn(message: string): void {
   console.warn(`[clearwood] ${message}`);
 }
 
-const warned = new Set<string>();
+const WARNED = Symbol.for('clearwood.serverWarnOnce');
+
+/**
+ * The messages already written, kept on `globalThis`: a production server loads this module once
+ * per route bundle, and a module-level set would let each copy write the same warning again.
+ */
+function warnedMessages(): Set<string> {
+  const store = globalThis as typeof globalThis & { [WARNED]?: Set<string> };
+  store[WARNED] ??= new Set<string>();
+  return store[WARNED];
+}
 
 /**
  * A server-side warning written once per process in every environment (an unknown CMS block type
  * is worth knowing about in production too). Never in the browser.
  */
 export function serverWarnOnce(message: string): void {
-  if (typeof window !== 'undefined' || warned.has(message)) return;
+  if (typeof window !== 'undefined') return;
+  const warned = warnedMessages();
+  if (warned.has(message)) return;
   warned.add(message);
   console.warn(`[clearwood] ${message}`);
 }

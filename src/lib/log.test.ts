@@ -25,3 +25,21 @@ describe('devWarn', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 });
+
+describe('serverWarnOnce', () => {
+  it('writes a message once per process, even from a second copy of the module', async () => {
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.resetModules();
+    const first = await import('./log');
+    vi.resetModules();
+    const second = await import('./log');
+    expect(second.serverWarnOnce).not.toBe(first.serverWarnOnce);
+    first.serverWarnOnce('log-test: unknown block');
+    second.serverWarnOnce('log-test: unknown block');
+    second.serverWarnOnce('log-test: another block');
+    expect(spy.mock.calls.map((call) => call[0])).toEqual([
+      '[clearwood] log-test: unknown block',
+      '[clearwood] log-test: another block',
+    ]);
+  });
+});
