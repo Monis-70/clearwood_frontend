@@ -39,6 +39,7 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-hook-form": "7.88.0",
+    "sanitize-html": "2.17.7",
     "server-only": "0.0.1",
     "tailwind-merge": "3.7.0",
     "zod": "3.25.76"
@@ -54,6 +55,7 @@
     "@types/node": "24.13.6",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "@types/sanitize-html": "2.16.1",
     "@vitest/coverage-v8": "5.0.2",
     "axe-core": "4.13.0",
     "eslint": "9.39.5",
