@@ -609,6 +609,116 @@ html[data-header-condensed] [data-listing-toolbar] {
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * Prompt 07: CMS HTML (rich text, custom HTML, page bodies, help articles), sanitised on the
+ * server without the admin's classes, styled here from its tags. One class keeps the HTML small.
+ */
+.cw-prose {
+  color: var(--cw-ink);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.cw-prose > * + * {
+  margin-top: 1em;
+}
+
+.cw-prose :where(h2) {
+  margin-top: 1.8em;
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  line-height: 1.25;
+}
+
+.cw-prose :where(h3) {
+  margin-top: 1.6em;
+  font-size: var(--text-h4);
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.cw-prose :where(h4, h5, h6) {
+  margin-top: 1.4em;
+  font-weight: 600;
+}
+
+.cw-prose > :first-child {
+  margin-top: 0;
+}
+
+.cw-prose :where(a) {
+  color: var(--cw-action);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.cw-prose :where(a:hover) {
+  color: var(--cw-action-hover);
+}
+
+.cw-prose :where(ul) {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+
+.cw-prose :where(ol) {
+  list-style: decimal;
+  padding-left: 1.25rem;
+}
+
+.cw-prose :where(li + li) {
+  margin-top: 0.4em;
+}
+
+.cw-prose :where(blockquote) {
+  border-left: 3px solid var(--cw-walnut);
+  padding-left: 1rem;
+  color: var(--cw-ink-soft);
+}
+
+.cw-prose :where(table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-small);
+}
+
+.cw-prose :where(th, td) {
+  border-bottom: 1px solid var(--cw-line);
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.cw-prose :where(img) {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--r-md);
+}
+
+.cw-prose :where(iframe) {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: var(--r-md);
+}
+
+.cw-prose :where(hr) {
+  border-color: var(--cw-line);
+}
+
+.cw-prose :where(code) {
+  border-radius: var(--r-sm);
+  background: var(--cw-oat);
+  padding: 0.1em 0.35em;
+  font-size: 0.9em;
+}
+
+.cw-prose :where(pre) {
+  overflow-x: auto;
+}
+
 /* Prices, quantities, counts and dimensions (§1.2). */
 @utility tabular {
   font-variant-numeric: tabular-nums;
