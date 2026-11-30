@@ -193,12 +193,12 @@ describe('FooterStores', () => {
     expect(footerStores(stores).visible.map((item) => item.id)).toEqual(['c', 'a', 'b']);
     expect(footerStores(stores).more).toBe(2);
 
-    render(<FooterStores stores={stores} />);
+    render(<FooterStores stores={stores} moreHref={null} />);
     const list = screen.getByRole('list');
     expect(within(list).getAllByRole('listitem')).toHaveLength(3);
     expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('Store c');
     expect(screen.getByText('+2 more showrooms')).toBeInTheDocument();
-    // No store page yet: the remainder is named, not linked.
+    // Without a store page the remainder is named, not linked.
     expect(screen.queryByRole('link', { name: /more showroom/ })).toBeNull();
   });
 

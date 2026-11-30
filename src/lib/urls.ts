@@ -80,10 +80,9 @@ export function isDeviceHref(href: string): boolean {
 }
 
 /**
- * The store list page, once it exists (Prompt 07). Until then nothing links to it and the footer
- * names the other showrooms as text.
+ * The store list page (Prompt 07): the footer's "+N more showrooms" links here.
  */
-export const STORES_PATH: string | null = null;
+export const STORES_PATH: string | null = '/stores';
 
 /**
  * Whether `/products/{slug}` exists (it does since Prompt 06). Card links are prefetched on hover
