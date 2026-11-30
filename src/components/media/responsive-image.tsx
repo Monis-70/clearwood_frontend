@@ -1,8 +1,12 @@
 import type { CSSProperties } from 'react';
 
-import { objectPositionOf, srcSetOf, type ResolvedImage } from '@/lib/media/resolve';
+import { objectPositionOf, srcSetOf, type ResolvedImage } from '@/lib/media/markup';
 import { sizesFor, type ImageSlot } from '@/lib/media/sizes';
-import { cn } from '@/lib/cn';
+import { clsx } from 'clsx';
+
+/** A caller's own height or width replaces the natural h-auto / w-full (as tailwind-merge did). */
+const OWN_HEIGHT = /(?:^|\s)(?:size|h)-/;
+const OWN_WIDTH = /(?:^|\s)(?:size|w)-/;
 
 export interface ArtDirection {
   /** e.g. `(max-width: 767px)`, for Prompt 07's hero (DESKTOP vs MOBILE renditions). */
@@ -72,8 +76,12 @@ export function ResponsiveImage({
         data-fade={priority ? undefined : ''}
         // PRE_PAINT_SCRIPT (src/lib/preferences.ts) adds data-loaded before hydration on purpose.
         suppressHydrationWarning={!priority}
-        className={cn(
-          'block h-auto w-full',
+        // clsx, not tailwind-merge: this also renders in client islands (the PDP gallery), where
+        // the merge library would cost 8.6 KB gzip; the class attribute comes out the same.
+        className={clsx(
+          'block',
+          !OWN_HEIGHT.test(className ?? '') && 'h-auto',
+          !OWN_WIDTH.test(className ?? '') && 'w-full',
           fit === 'cover' ? 'object-cover' : 'object-contain',
           className,
         )}

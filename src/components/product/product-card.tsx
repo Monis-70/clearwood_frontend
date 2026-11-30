@@ -3,7 +3,6 @@ import Link from 'next/link';
 import type { ProductBadgeDto, ProductCardDto, ProductSwatchDto } from '@shared/types/storefront';
 
 import { ProductGridLayout } from '@/components/layout/grid';
-import { Rail } from '@/components/layout/rail';
 import { ResponsiveImage } from '@/components/media/responsive-image';
 import { Badge } from '@/components/ui/badge';
 import { Price } from '@/components/ui/price';
@@ -261,28 +260,5 @@ export function ProductGrid({
         </li>
       ))}
     </ProductGridLayout>
-  );
-}
-
-/** One row of cards that scrolls (03B T4): 4 visible on desktop, 3 on tablets, 2.2 on phones. */
-export function ProductRail({
-  label,
-  cards,
-  showSavings,
-  monogram,
-}: {
-  label: string;
-  cards: ProductCardDto[];
-  showSavings: boolean;
-  monogram?: string | null;
-}) {
-  return (
-    <Rail label={label} variant="cards">
-      {cards.map((card) => (
-        <li key={card.slug} className={`snap-start ${CARD_ROWS}`}>
-          <ProductCard card={card} showSavings={showSavings} monogram={monogram} />
-        </li>
-      ))}
-    </Rail>
   );
 }

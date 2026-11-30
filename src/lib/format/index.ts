@@ -1,21 +1,19 @@
 import { formatINR } from '@shared/money';
 
+import { formatNumber, LOCALE } from './number';
+
+export { formatNumber, LOCALE, plural } from './number';
+
 /**
  * Display formatting with a fixed `en-IN` locale and the IST time zone, so the server and the
  * browser always produce the same text (no hydration differences).
  */
-export const LOCALE = 'en-IN';
 export const TIME_ZONE = 'Asia/Kolkata';
 
 /** Integer paise → Indian-grouped rupees with the symbol (the vendored formatter). */
 export { formatINR };
 
-const number = new Intl.NumberFormat(LOCALE);
 const oneDecimal = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
-
-export function formatNumber(value: number): string {
-  return number.format(value);
-}
 
 export type LengthUnit = 'cm' | 'in';
 const MM_PER_INCH = 25.4;
@@ -77,14 +75,6 @@ export function formatDate(value: string | Date, style: 'long' | 'short' = 'long
 /** "5 Oct 2026, 3:04 pm" in IST. */
 export function formatDateTime(value: string | Date): string {
   return dateTime.format(toDate(value));
-}
-
-const pluralRules = new Intl.PluralRules(LOCALE);
-
-/** "1 product", "1,240 products". */
-export function plural(count: number, forms: { one: string; other: string }): string {
-  const word = pluralRules.select(count) === 'one' ? forms.one : forms.other;
-  return `${formatNumber(count)} ${word}`;
 }
 
 /** Grams (the API's unit) → "25 kg" or "800 g". */

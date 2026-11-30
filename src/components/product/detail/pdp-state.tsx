@@ -11,7 +11,7 @@ import {
 } from 'react';
 
 import { announce } from '@/lib/announce';
-import { formatINR } from '@/lib/format';
+import { formatPaise } from '@/lib/format/number';
 import type { Slide } from '@/lib/media/gallery';
 import {
   availabilityOf,
@@ -56,6 +56,8 @@ interface PdpState {
   selection: Selection;
   price: PriceView | null;
   slides: Slide[];
+  /** True until a variant change replaces the server-rendered gallery. */
+  pristine: boolean;
   availability: Availability | null;
   status: PdpStatus;
   choose: (attributeId: string, valueId: string) => void;
@@ -118,7 +120,7 @@ export function PdpProvider({
             setPrice(view);
             if (next) setSlides(next);
             setStatus(view ? 'idle' : 'failed');
-            if (view) announce(`Price ${formatINR(view.pricePaise)}`);
+            if (view) announce(`Price ${formatPaise(view.pricePaise)}`);
           },
           () => {
             if (mine === ticket.current) setStatus('failed');
@@ -149,12 +151,24 @@ export function PdpProvider({
       selection,
       price,
       slides,
+      pristine: slides === initialSlides,
       availability,
       status,
       choose,
       retry: () => refresh(variantId),
     }),
-    [data, variantId, selection, price, slides, availability, status, choose, refresh],
+    [
+      data,
+      variantId,
+      selection,
+      price,
+      slides,
+      initialSlides,
+      availability,
+      status,
+      choose,
+      refresh,
+    ],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

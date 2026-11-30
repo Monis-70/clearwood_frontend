@@ -1,5 +1,6 @@
 'use client';
 
+import { clsx as cn } from 'clsx';
 import { Minus, Plus } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import {
@@ -14,25 +15,25 @@ import {
 
 import type { CartDto } from '@shared/types/cart';
 
-import { EnquiryButton } from '@/components/enquiry/enquiry-button';
-import { ResponsiveImage } from '@/components/media/responsive-image';
-import { Button, buttonClasses, IconButton } from '@/components/ui/button';
+import { Button, IconButton } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
-import { Price } from '@/components/ui/price';
 import { announce } from '@/lib/announce';
-import { cn } from '@/lib/cn';
-import { telHref, whatsappHref } from '@/lib/contact';
-import { formatINR } from '@/lib/format';
-import type { ResolvedImage } from '@/lib/media/resolve';
+import { formatPaise } from '@/lib/format/number';
 import type { AvailabilityTone } from '@/lib/product/display';
 import { choose, isPossible, unavailableReason } from '@/lib/product/variants';
 
 import { DeliveryCheck } from './delivery-check';
 import { usePdp } from './pdp-state';
 
+/** Only customisable pieces download the customise panel (it still renders on the server). */
+const CustomisePanel = dynamic(() => import('./customise-panel'));
+
 /** The mini cart and the cart calls download on the first "Add to cart". */
-const MiniCart = dynamic(() => import('./mini-cart'), { ssr: false });
 const loadCart = () => import('./mini-cart');
+const MiniCart = dynamic(loadCart, { ssr: false });
+
+/** Only phones ever show the sticky bar. */
+const StickyBar = dynamic(() => import('./sticky-bar'), { ssr: false });
 
 const subscribeNever = () => () => undefined;
 
@@ -44,9 +45,8 @@ const TONE: Record<AvailabilityTone, string> = {
   'pre-order': 'text-walnut',
 };
 
-export interface SwatchImages {
-  [valueId: string]: ResolvedImage;
-}
+/** Swatch pictures, rendered on the server (so the image component stays out of this island). */
+export type SwatchImages = Record<string, ReactNode>;
 
 /** The price block (§5.9.3): the API's price, MRP and savings when allowed, the tax note. */
 function PriceBlock({ note }: { note: string | null }) {
@@ -54,17 +54,28 @@ function PriceBlock({ note }: { note: string | null }) {
   return (
     <div
       aria-busy={status === 'pending'}
-      className="transition-opacity duration-(--d-1) aria-busy:opacity-55"
+      className={cn(
+        'transition-opacity duration-(--d-1) aria-busy:opacity-55',
+        status === 'failed' && 'opacity-55',
+      )}
     >
       {price ? (
         <>
-          <Price
-            pricePaise={price.pricePaise}
-            compareAtPricePaise={price.mrpPaise}
-            savingsPercentBp={price.savingsPercentBp}
-            showSavings={price.savingsPercentBp !== null}
-            size="lg"
-          />
+          {/* The Price component's look, without its class-merging dependency (a client island). */}
+          <p className="flex flex-wrap items-baseline gap-x-2 text-ink tabular">
+            <span className="text-h4 font-medium">{formatPaise(price.pricePaise)}</span>
+            {price.mrpPaise !== null ? (
+              <s className="text-small text-ink-soft">
+                <span className="sr-only">Was </span>
+                {formatPaise(price.mrpPaise)}
+              </s>
+            ) : null}
+            {price.savingsPercentBp !== null && Math.round(price.savingsPercentBp / 100) > 0 ? (
+              <span className="text-small font-medium text-success">
+                {Math.round(price.savingsPercentBp / 100)}% off
+              </span>
+            ) : null}
+          </p>
           {price.taxNote || note ? (
             <p className="mt-1 text-small text-ink-soft">
               {[price.taxNote, note].filter(Boolean).join(' · ')}
@@ -148,7 +159,7 @@ function OptionGroups({ swatches }: { swatches: SwatchImages }) {
             const reason = possible ? null : unavailableReason(data.options, selection, index);
             const delta =
               value.priceDeltaPaise && value.priceDeltaPaise > 0
-                ? `+${formatINR(value.priceDeltaPaise)}`
+                ? `+${formatPaise(value.priceDeltaPaise)}`
                 : null;
             const name = [value.label, delta, soldOut ? 'out of stock' : null, reason]
               .filter(Boolean)
@@ -171,9 +182,7 @@ function OptionGroups({ swatches }: { swatches: SwatchImages }) {
                 className="relative size-8 overflow-hidden rounded-pill"
                 style={{ backgroundColor: value.colorHex ?? undefined }}
               >
-                {image ? (
-                  <ResponsiveImage image={image} slot="swatch" alt="" className="size-full" />
-                ) : null}
+                {image ?? null}
               </span>
             ) : (
               <>
@@ -265,66 +274,6 @@ function AvailabilityLine({ madeNote }: { madeNote: string | null }) {
   );
 }
 
-/** §5.9.9 "Customise this": WhatsApp with the product, variant and link pre-filled, the phone, and the enquiry when a form is offered. */
-function CustomisePanel({
-  whatsapp,
-  phone,
-  enquiry,
-}: {
-  whatsapp: string | null;
-  phone: string | null;
-  enquiry: { formKey: string; title: string } | null;
-}) {
-  const { data, selection, variantId } = usePdp();
-  const choice = data.options.attributes
-    .map(
-      (attribute) =>
-        attribute.values.find((value) => value.valueId === selection[attribute.attributeId])?.label,
-    )
-    .filter(Boolean)
-    .join(' / ');
-  const link = variantId ? `${data.url}?variant=${encodeURIComponent(variantId)}` : data.url;
-  const message = `Hello! I'd like to customise ${data.name}${choice ? ` (${choice})` : ''}: ${link}`;
-  if (!whatsapp && !phone && !enquiry) return null;
-  return (
-    <section aria-labelledby="customise-heading" className="rounded-md bg-cream p-5">
-      <h2 id="customise-heading" className="text-body font-semibold text-ink">
-        Customise this
-      </h2>
-      <p className="mt-1 text-small text-ink-soft">
-        Want a different size, wood or fabric? Talk to our workshop.
-      </p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {whatsapp ? (
-          <a
-            href={whatsappHref(whatsapp, message)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonClasses({ variant: 'secondary', size: 'compact' })}
-          >
-            WhatsApp the workshop
-          </a>
-        ) : null}
-        {phone ? (
-          <a href={telHref(phone)} className={buttonClasses({ variant: 'quiet', size: 'compact' })}>
-            Call {phone}
-          </a>
-        ) : null}
-        {enquiry ? (
-          <EnquiryButton
-            formKey={enquiry.formKey}
-            title={enquiry.title}
-            context={{ productSlug: data.slug, message }}
-            className={buttonClasses({ variant: 'quiet', size: 'compact' })}
-          >
-            Send a request
-          </EnquiryButton>
-        ) : null}
-      </div>
-    </section>
-  );
-}
-
 /**
  * The purchase panel's interactive part (§5.9): price, options, availability, quantity, "Add to
  * cart" (one Idempotency-Key per click; a second click while one is in flight does nothing),
@@ -358,18 +307,20 @@ export function BuyBox({
   const [cart, setCart] = useState<CartDto | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [barShown, setBarShown] = useState(false);
+  const [barUsed, setBarUsed] = useState(false);
   const inFlight = useRef(false);
   const button = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const max = data.maxQty ?? 99;
 
-  const reason = !price
-    ? 'The price for this choice is not available right now'
-    : status === 'pending'
-      ? 'Updating the price for this choice'
-      : availability && !availability.purchasable
-        ? 'This option is out of stock'
-        : undefined;
+  const reason =
+    !price || status === 'failed'
+      ? 'The price for this choice is not available right now'
+      : status === 'pending'
+        ? 'Updating the price for this choice'
+        : availability && !availability.purchasable
+          ? 'This option is out of stock'
+          : undefined;
 
   const add = async () => {
     if (inFlight.current) return;
@@ -396,9 +347,14 @@ export function BuyBox({
   useEffect(() => {
     const target = button.current;
     if (!target) return;
-    const observer = new IntersectionObserver(([entry]) =>
-      setBarShown(entry ? !entry.isIntersecting : false),
-    );
+    // Only phones get the sticky bar; its chunk loads the first time it is needed.
+    const observer = new IntersectionObserver(([entry]) => {
+      const shown = entry
+        ? !entry.isIntersecting && matchMedia('(max-width: 1023px)').matches
+        : false;
+      setBarShown(shown);
+      if (shown) setBarUsed(true);
+    });
     observer.observe(target);
     // The desktop panel sticks by its bottom edge when it is taller than the viewport (CSS).
     const panel = box.current?.parentElement;
@@ -412,16 +368,6 @@ export function BuyBox({
       sizes.disconnect();
     };
   }, []);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (barShown && matchMedia('(max-width: 1023px)').matches)
-      root.style.setProperty('--cw-fab-lift', '76px');
-    else root.style.removeProperty('--cw-fab-lift');
-    return () => {
-      root.style.removeProperty('--cw-fab-lift');
-    };
-  }, [barShown]);
 
   const action = (compact: boolean) => (
     <Button
@@ -471,7 +417,7 @@ export function BuyBox({
               <Icon icon={Plus} size={20} />
             </IconButton>
           </div>
-          <div ref={button} className="min-w-0 flex-1">
+          <div ref={button} data-main-action className="min-w-0 flex-1">
             {action(false)}
           </div>
         </div>
@@ -481,27 +427,17 @@ export function BuyBox({
           </p>
         ) : null}
       </div>
-      <DeliveryCheck madeToOrder={availability?.tone === 'made-to-order'} />
+      <DeliveryCheck slug={data.slug} madeToOrder={availability?.tone === 'made-to-order'} />
       {customise ? <CustomisePanel whatsapp={whatsapp} phone={phone} enquiry={enquiry} /> : null}
       {footer}
-      <div
-        data-shown={barShown || undefined}
-        aria-hidden={!barShown}
-        inert={!barShown}
-        className="invisible fixed inset-x-0 bottom-0 z-30 translate-y-full border-t border-line bg-porcelain px-(--cw-gutter) pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-2 transition-[translate,visibility] duration-(--d-2) data-shown:visible data-shown:translate-y-0 lg:hidden"
-      >
-        <div className="flex min-h-13 items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="truncate text-small text-ink-soft">{data.name}</p>
-            {price ? (
-              <p className="text-body font-medium text-ink tabular">
-                {formatINR(price.pricePaise)}
-              </p>
-            ) : null}
-          </div>
-          {action(true)}
-        </div>
-      </div>
+      {barUsed ? (
+        <StickyBar
+          shown={barShown}
+          name={data.name}
+          pricePaise={price?.pricePaise ?? null}
+          action={action(true)}
+        />
+      ) : null}
       {cart ? (
         <MiniCart cart={cart} open={drawer} onOpenChange={setDrawer} onCart={setCart} />
       ) : null}

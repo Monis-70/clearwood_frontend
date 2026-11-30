@@ -6,7 +6,7 @@ import { EnquiryButton } from '@/components/enquiry/enquiry-button';
 import { Container } from '@/components/layout/container';
 import { Rail } from '@/components/layout/rail';
 import { Section } from '@/components/layout/section';
-import { ProductRail } from '@/components/product/product-card';
+import { ProductRail } from '@/components/product/product-rail';
 import { buttonClasses } from '@/components/ui/button';
 import { getBestSellers, getNewArrivals, getRootCategories } from '@/lib/data/catalog';
 import { getHomeSummary } from '@/lib/data/content';

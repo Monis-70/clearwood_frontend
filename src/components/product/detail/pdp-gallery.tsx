@@ -1,17 +1,27 @@
 'use client';
 
+import { clsx as cn } from 'clsx';
 import dynamic from 'next/dynamic';
-import { useEffect, useRef, useState } from 'react';
-
-import { ResponsiveImage } from '@/components/media/responsive-image';
-import { cn } from '@/lib/cn';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { usePdp } from './pdp-state';
+
+/**
+ * The server renders the first pictures (pictures); only a variant's new gallery is drawn here,
+ * with the image component downloaded then.
+ */
+const Picture = dynamic(
+  () => import('@/components/media/responsive-image').then((module) => module.ResponsiveImage),
+  { ssr: false },
+);
+
+export type GalleryPictures = Record<string, { main: ReactNode; thumb: ReactNode }>;
 
 /** The lightbox (zoom, pan, pinch) downloads on the first click. */
 const Lightbox = dynamic(() => import('./lightbox'), { ssr: false });
 
-const FRAME = 'relative block aspect-[4/3] w-full overflow-hidden bg-oat lg:rounded-md';
+/** One frame for every slide; each use adds its own display and fill. */
+const FRAME = 'relative aspect-[4/3] w-full overflow-hidden lg:rounded-md';
 
 /**
  * §5.9 gallery, one markup for every width: below 1024 a full-bleed scroll-snap swipe rail with
@@ -19,8 +29,15 @@ const FRAME = 'relative block aspect-[4/3] w-full overflow-hidden bg-oat lg:roun
  * thumbnail rail pinned left from 1280. Every image opens the lightbox. Only the first image is
  * the page's priority image.
  */
-export function PdpGallery({ monogram }: { monogram: string | null }) {
-  const { slides, data } = usePdp();
+export function PdpGallery({
+  monogram,
+  pictures,
+}: {
+  monogram: string | null;
+  pictures: GalleryPictures;
+}) {
+  const { slides, data, pristine } = usePdp();
+  const drawn = (key: string) => (pristine ? pictures[key] : undefined);
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [requested, setRequested] = useState(false);
   const [current, setCurrent] = useState(0);
@@ -76,12 +93,9 @@ export function PdpGallery({ monogram }: { monogram: string | null }) {
                   aria-label={`Show photo ${index + 1}`}
                   className="block size-16 overflow-hidden rounded-sm bg-oat outline-offset-2"
                 >
-                  <ResponsiveImage
-                    image={slide.image}
-                    slot="pdpThumb"
-                    alt=""
-                    className="size-full"
-                  />
+                  {drawn(slide.key)?.thumb ?? (
+                    <Picture image={slide.image} slot="pdpThumb" alt="" className="size-full" />
+                  )}
                 </button>
               </li>
             ) : null,
@@ -105,18 +119,19 @@ export function PdpGallery({ monogram }: { monogram: string | null }) {
                   type="button"
                   onClick={() => open(index)}
                   aria-label={`Open photo ${index + 1} of ${slides.length} full screen`}
-                  className={cn(FRAME, 'cursor-zoom-in outline-offset-[-4px]')}
+                  className={cn(FRAME, 'block cursor-zoom-in bg-oat outline-offset-[-4px]')}
                 >
-                  <ResponsiveImage
-                    image={slide.image}
-                    slot={index === 0 ? 'pdpHero' : 'pdpPair'}
-                    priority={index === 0}
-                    fit="contain"
-                    className="absolute inset-0 size-full"
-                  />
+                  {drawn(slide.key)?.main ?? (
+                    <Picture
+                      image={slide.image}
+                      slot={index === 0 ? 'pdpHero' : 'pdpPair'}
+                      fit="contain"
+                      className="absolute inset-0 size-full"
+                    />
+                  )}
                 </button>
               ) : (
-                <div className={FRAME}>
+                <div className={cn(FRAME, 'block bg-oat')}>
                   <video
                     src={slide.url}
                     controls

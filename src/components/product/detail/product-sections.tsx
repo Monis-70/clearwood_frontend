@@ -3,13 +3,21 @@ import type { ReactNode } from 'react';
 
 import type { ProductDetailDto } from '@shared/types/storefront';
 
+import { LazyRail } from '@/components/layout/lazy-rail';
 import { Section } from '@/components/layout/section';
 import { ResponsiveImage } from '@/components/media/responsive-image';
-import { ProductRail } from '@/components/product/product-card';
+import { CARD_ROWS, ProductCard } from '@/components/product/product-card';
 import { Badge } from '@/components/ui/badge';
 import { Icon } from '@/components/ui/icon';
 import type { ProductFaq } from '@/lib/data/product';
-import { formatDimensions, formatLength, formatWeight, paragraphs, plural } from '@/lib/format';
+import {
+  formatDimensions,
+  formatLength,
+  formatNumber,
+  formatWeight,
+  paragraphs,
+  plural,
+} from '@/lib/format';
 import type { ResolvedImage } from '@/lib/media/resolve';
 
 /** Plain text (F2): one `<p>` per paragraph, single line breaks kept, never HTML. */
@@ -56,15 +64,16 @@ export function ProductHeader({ detail }: { detail: ProductDetailDto }) {
   );
 }
 
-const years = (months: number) =>
+/** "2-year warranty", "18-month warranty". */
+const warranty = (months: number) =>
   months % 12 === 0
-    ? `${plural(months / 12, { one: 'year', other: 'years' })} warranty`
-    : `${plural(months, { one: 'month', other: 'months' })} warranty`;
+    ? `${formatNumber(months / 12)}-year warranty`
+    : `${formatNumber(months)}-month warranty`;
 
 /** §5.9.10 the quiet assurance row, only from real data (no returns promise). */
 export function AssuranceRow({ detail }: { detail: ProductDetailDto }) {
   const facts = [
-    detail.warrantyMonths ? years(detail.warrantyMonths) : null,
+    detail.warrantyMonths ? warranty(detail.warrantyMonths) : null,
     detail.manufacturedInHouse ? 'Made in our own workshop' : null,
     detail.assemblyRequired ? 'Assembly required' : null,
   ].filter((fact): fact is string => fact !== null);
@@ -232,7 +241,10 @@ const GROUP_TITLES: Partial<Record<string, string>> = {
   VARIANT_OF_STYLE: 'In the same style',
 };
 
-/** Relation rails below the fold: curated groups, else "You may also like" (§5.9). */
+/**
+ * Relation rails below the fold: curated groups, else "You may also like" (§5.9). Server-rendered
+ * cards in a lazy rail: the arrows' code loads only when a rail nears the viewport.
+ */
 export function ProductRails({
   detail,
   showSavings,
@@ -254,18 +266,14 @@ export function ProductRails({
         ? [{ key: 'related', title: 'You may also like', cards: detail.related }]
         : [];
   return rails.map((rail) => (
-    <Section
-      key={rail.key}
-      title={rail.title}
-      width="wide"
-      className="[contain-intrinsic-size:auto_560px] [content-visibility:auto]"
-    >
-      <ProductRail
-        label={rail.title}
-        cards={rail.cards}
-        showSavings={showSavings}
-        monogram={monogram}
-      />
+    <Section key={rail.key} title={rail.title} width="wide">
+      <LazyRail label={rail.title} variant="cards">
+        {rail.cards.map((card) => (
+          <li key={card.slug} className={`snap-start ${CARD_ROWS}`}>
+            <ProductCard card={card} showSavings={showSavings} monogram={monogram} />
+          </li>
+        ))}
+      </LazyRail>
     </Section>
   ));
 }

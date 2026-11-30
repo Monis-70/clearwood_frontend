@@ -299,7 +299,9 @@ describe('URL integrity', () => {
   );
 
   it('the resolver source never builds a URL by concatenation or reads a storage path', () => {
-    const code = readFileSync(path.join(import.meta.dirname, 'resolve.ts'), 'utf8');
+    const code = ['resolve.ts', 'markup.ts', 'gallery.ts']
+      .map((file) => readFileSync(path.join(import.meta.dirname, file), 'utf8'))
+      .join('\n');
     const interpolatedUrls = code.match(/\$\{[^}]*\burl\b[^}]*\}[^`]*/g) ?? [];
     expect(interpolatedUrls).toEqual(['${candidate.url} ${candidate.width}w']);
     expect(code).not.toMatch(/\.path\b/);

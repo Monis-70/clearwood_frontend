@@ -1,6 +1,6 @@
 import type { PriceBreakdown } from '@shared/types/pricing';
 
-import { formatNumber, plural } from '@/lib/format';
+import { formatNumber, plural } from '@/lib/format/number';
 
 /**
  * What the buy box says about price and availability, from API data only (Prompt 06 lead

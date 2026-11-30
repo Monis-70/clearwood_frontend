@@ -445,6 +445,13 @@
  * until its end is in view and then sticks by its bottom edge, clear of the WhatsApp button, so
  * nothing in it is ever out of reach and nothing scrolls inside it.
  */
+@media (max-width: 1023px) {
+  /* The phone's sticky add-to-cart bar never covers the end of the page (68 px + safe area). */
+  html.cw-buybar body {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+}
+
 @media (min-width: 1024px) {
   html.js .cw-pdp-panel {
     position: sticky;

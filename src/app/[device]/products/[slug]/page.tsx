@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation';
 
 import { Container } from '@/components/layout/container';
 import { BuyBox, type SwatchImages } from '@/components/product/detail/buy-box';
-import { PdpGallery } from '@/components/product/detail/pdp-gallery';
+import { ResponsiveImage } from '@/components/media/responsive-image';
+import { PdpGallery, type GalleryPictures } from '@/components/product/detail/pdp-gallery';
 import { PdpProvider, type PdpData } from '@/components/product/detail/pdp-state';
 import {
   AssuranceRow,
@@ -83,9 +84,31 @@ export default async function ProductPage({
   for (const attribute of detail.options.attributes) {
     for (const value of attribute.values) {
       const image = resolveImage(value.swatchImage, { frame: 1, slot: 'pdp-swatch', crop: true });
-      if (image) swatches[value.valueId] = image;
+      if (image) {
+        swatches[value.valueId] = (
+          <ResponsiveImage image={image} slot="swatch" alt="" className="size-full" />
+        );
+      }
     }
   }
+  const initialSlides = gallerySlides(items ?? [], detail.name);
+  // The first gallery is drawn here; the browser draws only a later variant's (pdp-gallery.tsx).
+  const pictures: GalleryPictures = {};
+  initialSlides.forEach((slide, index) => {
+    if (slide.kind !== 'image') return;
+    pictures[slide.key] = {
+      main: (
+        <ResponsiveImage
+          image={slide.image}
+          slot={index === 0 ? 'pdpHero' : 'pdpPair'}
+          priority={index === 0}
+          fit="contain"
+          className="absolute inset-0 size-full"
+        />
+      ),
+      thumb: <ResponsiveImage image={slide.image} slot="pdpThumb" alt="" className="size-full" />,
+    };
+  });
   const data: PdpData = {
     slug: detail.slug,
     name: detail.name,
@@ -125,10 +148,10 @@ export default async function ProductPage({
           data={data}
           initialVariantId={variantId}
           initialPrice={priceView(breakdown, data.showSavings)}
-          initialSlides={gallerySlides(items ?? [], detail.name)}
+          initialSlides={initialSlides}
         >
           <div className="mt-4 flex flex-col gap-8 lg:grid lg:grid-cols-[58fr_38fr] lg:gap-[4%]">
-            <PdpGallery monogram={monogram} />
+            <PdpGallery monogram={monogram} pictures={pictures} />
             <div className="cw-pdp-panel">
               <BuyBox
                 header={<ProductHeader detail={detail} />}
@@ -153,8 +176,6 @@ export default async function ProductPage({
         </div>
       </Container>
       <ProductRails detail={detail} showSavings={data.showSavings} monogram={monogram} />
-      {/* Keeps the phone's sticky add-to-cart bar from covering the end of the page. */}
-      <div aria-hidden="true" className="h-[calc(68px+env(safe-area-inset-bottom))] lg:hidden" />
       <ViewBeacon
         url={`${API_PREFIX}${fillPath(catalogRoutes.view.path, { slug: detail.slug })}`}
         variantId={variantId}
