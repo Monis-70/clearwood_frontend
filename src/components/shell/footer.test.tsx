@@ -63,6 +63,7 @@ const store = (id: string, overrides: Partial<Store> = {}): Store => ({
   state: null,
   pincode: null,
   phone: null,
+  email: null,
   mapsUrl: null,
   isFlagship: false,
   position: 0,

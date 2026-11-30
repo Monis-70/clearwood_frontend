@@ -9,7 +9,7 @@ import { Section } from '@/components/layout/section';
 import { ProductRail } from '@/components/product/product-rail';
 import { buttonClasses } from '@/components/ui/button';
 import { getBestSellers, getNewArrivals, getRootCategories } from '@/lib/data/catalog';
-import { getHomeSummary } from '@/lib/data/content';
+import { getCmsHome } from '@/lib/data/cms';
 import { getMenu } from '@/lib/data/navigation';
 import { getSettings } from '@/lib/data/settings';
 import { isDevice } from '@/lib/device';
@@ -36,10 +36,10 @@ async function soft<T>(what: string, read: Promise<T>, fallback: T): Promise<T> 
 
 export async function generateMetadata({ params }: PageProps<'/[device]'>): Promise<Metadata> {
   const { device } = await params;
-  const home = isDevice(device) ? await soft('home', getHomeSummary(device), null) : null;
+  const home = isDevice(device) ? await soft('home', getCmsHome(device), null) : null;
   return {
-    title: home?.title ? { absolute: home.title } : undefined,
-    description: home?.description ?? undefined,
+    title: home?.seo.title ? { absolute: home.seo.title } : undefined,
+    description: home?.seo.description ?? undefined,
     alternates: { canonical: '/' },
   };
 }
@@ -55,7 +55,7 @@ export default async function HomePage({ params }: PageProps<'/[device]'>) {
   const safeDevice = isDevice(device) ? device : 'desktop';
   const [settings, home, categories, newArrivals, bestSellers, main] = await Promise.all([
     getSettings(),
-    soft('home content', getHomeSummary(safeDevice), null),
+    soft('home content', getCmsHome(safeDevice), null),
     soft('categories', getRootCategories(), []),
     soft('new arrivals', getNewArrivals(RAIL_SIZE), []),
     soft('best sellers', getBestSellers(RAIL_SIZE), []),
@@ -69,7 +69,7 @@ export default async function HomePage({ params }: PageProps<'/[device]'>) {
   const newArrivalsLink =
     items.find((item) => item.highlighted && item.href && item.children.length === 0) ?? null;
   const monogram = settings.name?.charAt(0) ?? null;
-  const headline = home?.description ?? settings.description ?? settings.name;
+  const headline = home?.seo.description ?? settings.description ?? settings.name;
   const usp = settings.uspLines;
   // New Arrivals has its own rail below and a SERVICE root opens an enquiry: neither is a shelf.
   const shelves = categories.filter(

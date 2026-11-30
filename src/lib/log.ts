@@ -9,3 +9,15 @@ export function devWarn(message: string): void {
   seen.add(message);
   console.warn(`[clearwood] ${message}`);
 }
+
+const warned = new Set<string>();
+
+/**
+ * A server-side warning written once per process in every environment (an unknown CMS block type
+ * is worth knowing about in production too). Never in the browser.
+ */
+export function serverWarnOnce(message: string): void {
+  if (typeof window !== 'undefined' || warned.has(message)) return;
+  warned.add(message);
+  console.warn(`[clearwood] ${message}`);
+}
