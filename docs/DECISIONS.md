@@ -564,7 +564,7 @@ returned URL is not a `sources[].url` exactly as sent, or if the source builds a
 * **`export const instant = false` on `[device]/layout.tsx`.** Cache Components otherwise treats
   the `params` read as blocking outside Suspense; the shell is cached data, so nothing is lost.
 * **`loading.tsx` lives in `(home)`, not `[device]`.** At `[device]` it streamed a 200 before
-  `notFound()` could set 404.
+  `notFound()` could set 404. (Superseded on 2026-12-01: the home has no `loading.tsx`, D39.)
 * **`font-src 'self' data:`.** The only `data:` font is the inline `'CW Rupee'` face (D17 as built).
 * **tailwind-merge only on the server.** Client islands use `clsx`; this kept `/` under the JS
   budget (150.3 → 141.7 KB gzip).
@@ -955,12 +955,21 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
 * `/` renders the CMS home when any of its blocks renders something (`isSubstantive`), otherwise
   the fallback composition, unchanged. Both are server-rendered; the CMS home has one `h1` (the
   page title, for screen readers) and exactly one priority image: the first hero's first slide.
+* The home has no `loading.tsx` (verification pass, 2026-12-01; this supersedes D20's
+  `(home)/loading.tsx`). Its Suspense boundary held the whole page, and React outlines a completed
+  boundary that large into a hidden chunk that a script moves into `<main>`. Without JavaScript,
+  `<main>` kept the skeleton (no `h1`, no blocks, no products), on the fallback home since
+  Prompt 03 and on the CMS home. It is the D28 rule for listings, now on every content page: one
+  static document. A client navigation to `/` keeps the current page until the prefetched home
+  arrives. A no-JavaScript e2e covers each home (`smoke.spec.ts`, `cms-home.spec.ts`).
 * One registry (`src/components/cms/cms-blocks.tsx`) maps every `BlockType` of the pinned
   contracts to a renderer and is typed by `BlockType`, so a type added to the contracts without a
   renderer fails to compile. Blocks keep the admin's order; the API already drops inactive,
   out-of-window and other-device blocks. An unknown type is dropped by the reader
-  (`src/lib/cms/blocks.ts`) with one server warning per type (`serverWarnOnce`), never a browser
-  message. `NEWSLETTER_SIGNUP` renders nothing until a newsletter API exists; a block whose data
+  (`src/lib/cms/blocks.ts`) with one server warning per type and process, never a browser
+  message (`serverWarnOnce` keeps what it wrote on `globalThis`: a production server loads the
+  module once per route bundle, and a module-level set wrote the same warning twice).
+  `NEWSLETTER_SIGNUP` renders nothing until a newsletter API exists; a block whose data
   is empty (no products, no image, no items) renders nothing, never an empty frame.
 * Containers follow DESIGN_LANGUAGE §2.1: text-led blocks in `--cw-container`, product rails,
   grids and card rows in `--cw-container-wide`, hero, full banner and spacer edge to edge. Cream
@@ -986,6 +995,15 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
   `GET /api/v1/version`, carried forward with `performance.now()`, never the device clock. It has
   its own pause button and starts paused under reduced motion. That one call is the only browser
   API call on a home with a deal; the Prompt 03 "no browser API calls on /" test allows exactly it.
+* Countdown, after the verification pass (2026-12-01; lead decision 3 asks for pause on hover and
+  focus for both blocks): the running timer holds while the pointer or keyboard focus is on it
+  (the timer and its button, not the deal's products) and shows the true time again when they
+  leave. A press of its button applies at once, even with the pointer or focus still there: the
+  button sits inside the area it would hold, so a resume that waited for focus to leave would look
+  broken. Its `Suspense` fallback prints the same deadline as the timer's first render: a server
+  whose timer chunk has not loaded yet (the first render after a start) sends that instead of an
+  empty box, which a page without JavaScript keeps, and a client navigation shows it until the
+  gate opens.
 
 ## D41 — CMS HTML, links and embeds (Prompt 07, 2026-12-01)
 
@@ -1077,3 +1095,11 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
   1.11 s; CLS 0 on all. At 1440 the home's LCP is 1.84 s; CLS 0.0007 comes from the header's
   priority+ row re-fitting when the web fonts arrive (the centred row narrows), on every page,
   not from the CMS blocks (a known shell risk).
+* Verification pass (2026-12-01): without `(home)/loading.tsx` (D39) the home's HTML is 58.3 KB
+  gzip on desktop and 45.9 KB on phones, since the skeleton and its reveal script are gone. Home
+  LCP at 390 re-measured on a slower machine: medians 1.99–2.50 s, CLS 0. At this throttling the
+  home is main-thread bound: first paint = LCP, after the scripts have downloaded (about 1.8 s),
+  while the hero image is in by about 0.6 s. An interleaved A/B with `loading.tsx` restored stayed
+  within the noise (1.97 vs 2.22 s, 2.28 vs 2.50 s). The 2.5 s budget holds with little margin
+  here; what would buy it back is less main-thread work before first paint (less HTML to parse,
+  D30, or less script), not a faster image.

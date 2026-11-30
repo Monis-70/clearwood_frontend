@@ -48,6 +48,11 @@
 
 * Decide 404/301 before rendering (D27); no `loading.tsx` on document pages (D28); the listing's
   state survives back navigation (D29); the card island and compact card markup (D31, D45).
+* From the Prompt 07 verification pass: the home still had a `loading.tsx` and showed only its
+  skeleton without JavaScript (D39), so give `/search` a no-JavaScript e2e from the start. A
+  gated island's `Suspense` fallback should repeat its server HTML, or a cold server sends an
+  empty box (D40). Keyboard e2e waits for a hydration signal (such as a roving `tabindex`) before
+  it presses keys.
 * Budgets: JS ≤ `/` + 8 KB (the combobox must be lazy: it loads on the first focus of the search
   field, like the delivery check, D37); HTML ≤ 60 KB gzip for a 24-card result page (D30, D45).
 * e2e on the real stack picks queries by precondition from the API (D32): a query with results,

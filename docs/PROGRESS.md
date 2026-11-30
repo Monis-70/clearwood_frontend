@@ -4,6 +4,62 @@
 
 ---
 
+## 2026-12-01 — Prompt 07 (home and CMS content): verification pass, four fixes
+
+**Complete.** The same brief was sent again after Prompt 07 had been finished and pushed
+(`eb9f401`), so this session re-checked it instead of redoing it. Baseline on `eb9f401`
+(= `origin/main`): `npm run contracts:check` OK (pin `7a87ffb`; backend `main` `524633b`);
+`npm run verify` green (328 tests, 7/7 gates); `npm run e2e` 121/121; `npm run e2e:real` 27/27.
+Checking the code against the lead's 10 decisions, and then the failures the re-runs showed,
+found four gaps, each fixed in its own commit with tests that fail without it:
+
+* `cc63c9e`, lead decision 2: the unknown-type warning was written twice per fake e2e run (one
+  copy of `src/lib/log.ts` per route bundle). It is now written once per process (D39).
+* `e45ecc2`, lead decision 3 (pause on hover and focus, for both motion blocks): only the hero
+  held. The countdown now holds while the pointer or keyboard focus is on it and shows the true
+  time again when they leave. A press of its button applies at once (D40).
+* `fda9e15`, §1 "a timed deal: without JavaScript the end date is printed": the countdown's
+  `Suspense` fallback was empty, so the first render after a server start streamed the deadline
+  in a hidden chunk. A page without JavaScript never showed it; the no-JS test failed both times
+  it ran on a fresh server on its own. The fallback now prints the deadline (D40).
+* `2d09efc`, lead decision 1 and §2.1 (the server renders the home): with JavaScript off, `/`
+  showed only the loading skeleton (no `h1`, no blocks, no products) on desktop and phones. The
+  home's `loading.tsx` boundary was outlined into a hidden chunk only a script reveals, the D28
+  trap the listings had already left. Found through an e2e:real failure: the definition-of-done
+  test read the home's cards right after `load`, before the script ran ("checked: none"). The
+  home has no `loading.tsx` now (D39); a no-JS e2e covers each home.
+
+**Gates after the fixes** (HEAD `b3f862d` plus this entry): `npm run verify` green (332 tests,
+7/7 gates, `/` 146.8 KB JS; home HTML gzip 58.3 KB desktop and 45.9 KB phone, down from 59.4 and
+46.6 without the skeleton and its reveal script); `npm run e2e` 123/123 (two new no-JS home tests;
+the PDP budget guard green; no baseline changed); `npm run e2e:real` 27/27; `npm run e2e:dev`
+4/4; each of the five new commits typechecks on its own. One more test-only commit, `b3f862d`:
+two Prompt 06 keyboard tests now wait for the options to hydrate (the roving `tabindex`). One fake
+run failed when an arrow key landed before hydration.
+B9 evidence re-checked: the admin snapshots and probes in `.artifacts/b9-07/` are byte-identical,
+and `npm run probe:local` today matches the post-proof probe line for line.
+
+**Vitals, re-measured** (production build against the local API, 390 Pixel 7 profile, 4× CPU,
+150 ms RTT, cache off): home LCP medians 1.99–2.50 s over five runs, CLS 0; at 1440, LCP 1.33 s,
+CLS 0.0007 (the header re-fit, D25). The machine was slower than in the first run (`/about-us`
+1.33–1.45 s against 1.14 s then). An interleaved A/B against the same code with `loading.tsx`
+restored gave 1.97 vs 2.22 s (6 loads each) and 2.28 vs 2.50 s (4 loads each), with overlapping
+spreads. In both, first paint = LCP comes after the scripts have downloaded (about 1.8 s), while
+the hero image is in by about 0.6 s: on a 4× slower CPU the main thread decides, not the image.
+
+**Noted, not changed**:
+
+* One fake e2e run (of five) timed out in Prompt 05's `catalog.spec.ts` "unknown categories ...
+  are the server-rendered 404": the second `page.goto` (`/a/b/no-such-thing`) never reached its
+  load event, though its trace shows every request finished (404 in 12 ms). It runs first on a
+  cold server and is slow there (8.6, 13.1, 8.7 and 23.2 s in the passing runs, against a 30 s
+  limit).
+* Prompt 06's gated islands (`LazyRail`, `DeliveryCheck`) also have empty `Suspense` fallbacks.
+  On the first render after a server start, their server HTML (the relation rails) streams in a
+  hidden chunk that a page without JavaScript never shows. Same fix as the countdown if wanted.
+
+---
+
 ## 2026-12-01 — Prompt 07 (home and CMS content): COMPLETE
 
 **Complete.** `npm run verify` green (328 tests, 7/7 gates, `/` 146.8 KB JS, CSS 14.8 KB, desktop
