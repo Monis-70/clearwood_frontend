@@ -31,6 +31,8 @@ export const settings: Record<string, unknown> = {
   'site.announcement_enabled': true,
   'site.newsletter_enabled': false,
   'pricing.free_shipping_threshold_paise': 100000,
+  // Small, so a fixture listing has pages for "Show more" (Prompt 05).
+  'catalog.default_page_size': 12,
 };
 
 export const version = {
@@ -282,6 +284,14 @@ export const home = {
 
 /* -------------------------------------------------- Prompt 05: catalog routing and listings */
 
+/** A SERVICE category (it enquires, it does not list); outside the tree, so menus stay as they are. */
+const service = {
+  id: 'cat-service',
+  slug: 'fixture-interiors',
+  name: 'Fixture interiors',
+  shortDescription: 'A fixture service category.',
+};
+
 /** The backend resolver: by the LAST segment (product, then category, then collection). */
 export function resolve(path: string): ResolveResultDto {
   const last = path.split('/').filter(Boolean).pop() ?? '';
@@ -289,7 +299,7 @@ export function resolve(path: string): ResolveResultDto {
   if (last === 'old-fixture-seating') {
     return { ...base, type: 'CATEGORY', redirectTo: '/fixture-seating', statusCode: 301 };
   }
-  const node = tree.find((item) => item.slug === last);
+  const node = tree.find((item) => item.slug === last) ?? (last === service.slug ? service : null);
   if (node) {
     return {
       ...base,
@@ -316,7 +326,10 @@ const seo = (title: string, canonicalPath: string) => ({
 });
 
 export function landing(slug: string): CategoryLandingDto | null {
-  const node = tree.find((item) => item.slug === slug);
+  const isService = slug === service.slug;
+  const node = isService
+    ? { ...service, path: service.slug }
+    : tree.find((item) => item.slug === slug);
   if (!node) return null;
   return {
     category: {
@@ -325,8 +338,8 @@ export function landing(slug: string): CategoryLandingDto | null {
       name: node.name,
       path: node.path,
       depth: 0,
-      kind: 'STANDARD',
-      leadFormKey: null,
+      kind: isService ? 'SERVICE' : 'STANDARD',
+      leadFormKey: isService ? 'fixture-enquiry' : null,
       description: `${node.name} fixture description.\n\nA second paragraph.`,
       shortDescription: node.shortDescription,
       bannerMediaId: null,
@@ -338,7 +351,7 @@ export function landing(slug: string): CategoryLandingDto | null {
     children: [],
     facetDefaults: [],
     featured: [],
-    productCount: cards.length,
+    productCount: isService ? 0 : listingCards.length,
     seo: seo(node.name, `/${node.slug}`),
     jsonLd: [
       {
@@ -351,41 +364,154 @@ export function landing(slug: string): CategoryLandingDto | null {
   };
 }
 
-export const listing: ProductListDto = {
-  items: cards,
-  facets: [
-    {
-      key: 'availability',
-      kind: 'AVAILABILITY',
-      label: 'Availability',
-      attributeId: null,
-      inputType: null,
-      values: [
-        {
-          value: 'IN_STOCK',
-          label: 'In stock',
-          count: cards.filter((card) => card.inStock).length,
-          disabled: false,
-          selected: false,
-          colorHex: null,
-          swatchMediaId: null,
-          swatchImage: null,
-        },
-      ],
-    },
-  ],
-  appliedFilters: [],
-  availableSorts: [
-    { value: 'POPULARITY', label: 'Most popular', available: true },
-    { value: 'PRICE_ASC', label: 'Price: low to high', available: true },
-  ],
-  sort: 'POPULARITY',
-  pricingBasis: 'DEFAULT_GROUP',
-  priceBounds: { minPaise: 0, maxPaise: 0 },
-  nextCursor: null,
-  query: null,
-  totalCount: cards.length,
-};
+/** The admin page size above; the pool is the rail cards, then plain pieces (40 in all). */
+export const LISTING_PAGE_SIZE = 12;
+
+const FINISHES = [
+  ['fin-walnut', 'Walnut', '#5B3A29'],
+  ['fin-oak', 'Oak', '#C8A27A'],
+  ['fin-ash', 'Ash', '#D9CBB8'],
+  ['fin-ebony', 'Ebony', '#2B2522'],
+  ['fin-teak', 'Teak', '#A0703F'],
+  ['fin-maple', 'Maple', '#E3C9A0'],
+  ['fin-cherry', 'Cherry', '#8E4A35'],
+  ['fin-birch', 'Birch', '#EDE0C8'],
+  ['fin-pine', 'Pine', '#D8B57E'],
+  ['fin-beech', 'Beech', '#D2A877'],
+] as const;
+/** No product has this finish: selecting it is the zero-results state. */
+export const EMPTY_FINISH = 'fin-ebony';
+/** The only piece with a room shot (the touch track, B1); not a rail card, so home is unchanged. */
+export const HOVER_SLUG = 'fixture-card-9';
+
+export const listingCards: ProductCardDto[] = [
+  ...cards,
+  ...Array.from({ length: 32 }, (_, index) => {
+    const n = index + 9;
+    return productCard({
+      id: `card-${n}`,
+      slug: `fixture-card-${n}`,
+      name: `Fixture piece ${n}`,
+      primaryCategoryName: 'Fixture seating',
+      image: n % 3 === 0 ? squareImage(n) : null,
+      hoverImage: `fixture-card-${n}` === HOVER_SLUG ? squareImage(100 + n) : null,
+      pricePaise: 250_000 + n * 97_000,
+      stockStatus: n % 5 === 0 ? 'OUT_OF_STOCK' : 'IN_STOCK',
+      inStock: n % 5 !== 0,
+    });
+  }),
+];
+
+// Products carry only the first three finishes; the rest show as zero-count values.
+const finishOf = (index: number) => FINISHES[index % 3]?.[0] ?? 'fin-walnut';
+const available = (card: ProductCardDto) => card.stockStatus !== 'OUT_OF_STOCK';
+const facetValue = (value: string, label: string, count: number, selected: boolean) => ({
+  value,
+  label,
+  count,
+  disabled: false,
+  selected,
+  colorHex: null as string | null,
+  swatchMediaId: null,
+  swatchImage: null,
+});
+
+/**
+ * The listing API for one request: filters (finish, in stock, price), sort, page and limit, with
+ * facet counts that ignore their own group's selection, like the API's.
+ */
+export function listingFor(url: URL): ProductListDto {
+  const search = url.searchParams;
+  const finishes = (search.get('attributeValueIds') ?? '').split(',').filter(Boolean);
+  const inStockOnly = search.get('inStockOnly') === 'true';
+  const priceMin = Number(search.get('priceMin')) || 0;
+  const priceMax = Number(search.get('priceMax')) || Number.POSITIVE_INFINITY;
+  const sort = search.get('sort') ?? 'POPULARITY';
+  const limit = Math.min(100, Number(search.get('limit')) || 20);
+  const page = Math.max(1, Number(search.get('page')) || 1);
+
+  const pool = listingCards.map((card, index) => ({ card, finish: finishOf(index) }));
+  type Entry = (typeof pool)[number];
+  const byFinish = (entry: Entry) => finishes.length === 0 || finishes.includes(entry.finish);
+  const byStock = (entry: Entry) => !inStockOnly || available(entry.card);
+  const byPrice = (entry: Entry) =>
+    entry.card.pricePaise >= priceMin && entry.card.pricePaise <= priceMax;
+  const matching = pool.filter((entry) => byFinish(entry) && byStock(entry) && byPrice(entry));
+  if (sort === 'PRICE_ASC') matching.sort((a, b) => a.card.pricePaise - b.card.pricePaise);
+  const finishBase = pool.filter((entry) => byStock(entry) && byPrice(entry));
+  const stockBase = pool.filter((entry) => byFinish(entry) && byPrice(entry));
+  const prices = pool.map((entry) => entry.card.pricePaise);
+  const minPaise = Math.min(...prices);
+  const maxPaise = Math.max(...prices);
+  const step = Math.ceil((maxPaise - minPaise) / 4);
+
+  return {
+    items: matching.slice((page - 1) * limit, page * limit).map((entry) => entry.card),
+    facets: [
+      {
+        key: 'availability',
+        kind: 'AVAILABILITY',
+        label: 'Availability',
+        attributeId: null,
+        inputType: null,
+        values: [
+          facetValue(
+            'IN_STOCK',
+            'In stock',
+            stockBase.filter((entry) => available(entry.card)).length,
+            inStockOnly,
+          ),
+        ],
+      },
+      {
+        key: 'FINISH',
+        kind: 'ATTRIBUTE',
+        label: 'Finish',
+        attributeId: 'attr-finish',
+        inputType: 'SWATCH',
+        values: FINISHES.map(([value, label, colorHex]) => ({
+          ...facetValue(
+            value,
+            label,
+            finishBase.filter((entry) => entry.finish === value).length,
+            finishes.includes(value),
+          ),
+          colorHex,
+        })),
+      },
+      {
+        key: 'price',
+        kind: 'PRICE',
+        label: 'Price',
+        attributeId: null,
+        inputType: null,
+        values: [],
+        minPaise,
+        maxPaise,
+        buckets: [0, 1, 2, 3].map((bucket) => {
+          const fromPaise = minPaise + bucket * step;
+          const toPaise = bucket === 3 ? maxPaise : fromPaise + step;
+          return {
+            fromPaise,
+            toPaise,
+            count: prices.filter((price) => price >= fromPaise && price <= toPaise).length,
+          };
+        }),
+      },
+    ],
+    appliedFilters: [],
+    availableSorts: [
+      { value: 'POPULARITY', label: 'Most popular', available: true },
+      { value: 'PRICE_ASC', label: 'Price: low to high', available: true },
+    ],
+    sort: sort === 'PRICE_ASC' ? 'PRICE_ASC' : 'POPULARITY',
+    pricingBasis: 'DEFAULT_GROUP',
+    priceBounds: { minPaise, maxPaise },
+    nextCursor: null,
+    query: null,
+    totalCount: matching.length,
+  };
+}
 
 export const collections: CollectionDto[] = [
   {

@@ -1,12 +1,22 @@
 import type { Page } from '@playwright/test';
 
+import { EMPTY_FINISH } from './fake-api/fixtures';
 import { expect, test } from './support/guard';
 
 /**
  * 03B T6 visual baselines on the fake API: the structure this prompt fixed (header and mega
- * panel, drawer, home, and the card in each density with and without an image).
+ * panel, drawer, home, and the card in each density with and without an image), and the
+ * Prompt 05 listing states.
  */
 const SHOT = { animations: 'disabled', maxDiffPixelRatio: 0.01 } as const;
+
+/** Prompt 05 B12: the listing states (fake API: a 40-piece pool, 12 per page). */
+const LISTINGS = [
+  ['listing', '/fixture-seating'],
+  ['listing-filtered', '/fixture-seating?attributeValueIds=fin-oak&inStockOnly=true'],
+  ['listing-zero', `/fixture-seating?attributeValueIds=${EMPTY_FINISH}`],
+  ['service', '/fixture-interiors'],
+] as const;
 
 /** Loads every lazy image (down the page, and across each rail), then returns to the top. */
 async function settle(page: Page) {
@@ -62,6 +72,15 @@ test.describe('visual baselines, desktop', () => {
     await settle(page);
     await expect(page.locator('#home-new')).toHaveScreenshot('cards-mid-768.png', SHOT);
   });
+
+  // Prompt 05 B12: listings (from 1024 the filters are a rail, so there is no sheet state).
+  for (const [name, path] of LISTINGS) {
+    test(`listing: ${name} (1440)`, async ({ page }) => {
+      await page.goto(path);
+      await settle(page);
+      await expect(page).toHaveScreenshot(`${name}-1440.png`, { ...SHOT, fullPage: true });
+    });
+  }
 });
 
 test.describe('visual baselines, phone', () => {
@@ -85,5 +104,21 @@ test.describe('visual baselines, phone', () => {
     await page.goto('/');
     await settle(page);
     await expect(page.locator('#home-new')).toHaveScreenshot('cards-min-390.png', SHOT);
+  });
+
+  for (const [name, path] of LISTINGS) {
+    test(`@mobile listing: ${name} (390)`, async ({ page }) => {
+      await page.goto(path);
+      await settle(page);
+      await expect(page).toHaveScreenshot(`${name}-390.png`, { ...SHOT, fullPage: true });
+    });
+  }
+
+  test('@mobile listing: the filter sheet open (390)', async ({ page }) => {
+    await page.goto('/fixture-seating?inStockOnly=true');
+    await settle(page);
+    await page.locator('[data-open-filters]').click();
+    await expect(page.locator('[data-filters]')).toHaveAttribute('data-open', '');
+    await expect(page).toHaveScreenshot('listing-sheet-390.png', SHOT);
   });
 });

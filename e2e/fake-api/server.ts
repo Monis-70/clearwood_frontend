@@ -7,7 +7,7 @@ import {
   collections,
   home,
   landing,
-  listing,
+  listingFor,
   menus,
   resolve,
   settings,
@@ -40,12 +40,13 @@ const routes: Record<string, Route> = {
   [`${API}/catalog/new-arrivals`]: () => ok(cards),
   [`${API}/catalog/best-sellers`]: () => ok([...cards].reverse()),
   [`${API}/catalog/resolve`]: (url) => ok(resolve(url.searchParams.get('path') ?? '/')),
-  [`${API}/catalog/products`]: () => ok(listing),
+  [`${API}/catalog/products`]: (url) => ok(listingFor(url)),
   [`${API}/catalog/collections`]: () => ok(collections),
 };
 
 /** Routes with a slug in the path (Prompt 05). */
-function dynamicRoute(pathname: string): { status: number; data: unknown } | null {
+function dynamicRoute(url: URL): { status: number; data: unknown } | null {
+  const { pathname } = url;
   const landingSlug = /^\/api\/v1\/catalog\/categories\/([^/]+)\/landing$/.exec(pathname)?.[1];
   if (landingSlug) {
     const data = landing(decodeURIComponent(landingSlug));
@@ -54,7 +55,7 @@ function dynamicRoute(pathname: string): { status: number; data: unknown } | nul
   const collectionSlug = /^\/api\/v1\/catalog\/collections\/([^/]+)$/.exec(pathname)?.[1];
   if (collectionSlug) {
     const collection = collections.find((item) => item.slug === collectionSlug);
-    return collection ? ok({ collection, products: listing }) : null;
+    return collection ? ok({ collection, products: listingFor(url) }) : null;
   }
   return null;
 }
@@ -125,7 +126,7 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
     ? route(url)
     : url.pathname.startsWith(`${API}/navigation/`)
       ? navigation(url.pathname)
-      : dynamicRoute(url.pathname);
+      : dynamicRoute(url);
   if (!answer) {
     return send(response, 404, {
       success: false,
