@@ -12,6 +12,8 @@ export interface Guard {
    * optionally only when it comes from a URL matching rom.
    */
   allow(pattern: RegExp, from?: RegExp): void;
+  /** Tolerate a request to another host the test provokes on purpose (a video facade's frame). */
+  allowRequest(pattern: RegExp): void;
 }
 
 /**
@@ -24,6 +26,7 @@ export const test = base.extend<{ guard: Guard }>({
     async ({ page }, use) => {
       const problems: string[] = [];
       const allowed: Array<{ pattern: RegExp; from?: RegExp }> = [];
+      const allowedRequests: RegExp[] = [];
       page.on('console', (message) => {
         if (message.type() !== 'error' && message.type() !== 'warning') return;
         const text = message.text();
@@ -37,11 +40,18 @@ export const test = base.extend<{ guard: Guard }>({
       page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
       page.on('request', (request) => {
         const url = new URL(request.url());
-        if (NETWORK_PROTOCOLS.has(url.protocol) && !LOCAL_HOSTS.has(url.hostname)) {
+        if (
+          NETWORK_PROTOCOLS.has(url.protocol) &&
+          !LOCAL_HOSTS.has(url.hostname) &&
+          !allowedRequests.some((pattern) => pattern.test(request.url()))
+        ) {
           problems.push(`external request: ${request.url()}`);
         }
       });
-      await use({ allow: (pattern, from) => allowed.push({ pattern, from }) });
+      await use({
+        allow: (pattern, from) => allowed.push({ pattern, from }),
+        allowRequest: (pattern) => allowedRequests.push(pattern),
+      });
       expect(problems, 'console errors/warnings, page errors or external requests').toEqual([]);
     },
     { auto: true },

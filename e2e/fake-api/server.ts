@@ -2,11 +2,22 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { crc32, deflateSync } from 'node:zlib';
 
 import {
+  FAQ_GROUPS,
+  cmsHome,
+  cmsPage,
+  control,
+  generalFaqs,
+  helpArticle,
+  helpCategory,
+  helpOverview,
+  resolvePage,
+  stores,
+} from './cms';
+import {
   BROKEN_SLUG,
   announcement,
   cards,
   collections,
-  home,
   landing,
   listingFor,
   menus,
@@ -47,13 +58,17 @@ const routes: Record<string, Route> = {
   [`${API}/settings/public`]: () => ok(settings),
   [`${API}/catalog/categories/tree`]: () => ok(tree),
   [`${API}/content/announcement`]: () => ok(announcement),
-  [`${API}/content/home`]: () => ok(home),
-  [`${API}/content/stores`]: () => ok([]),
+  [`${API}/content/home`]: () => ok(cmsHome()),
+  [`${API}/content/stores`]: () => ok(stores()),
   [`${API}/content/banners`]: () => ok([]),
+  [`${API}/content/faq-categories`]: () => ok(FAQ_GROUPS),
+  [`${API}/content/help`]: () => ok(helpOverview),
   [`${API}/catalog/new-arrivals`]: () => ok(cards),
   [`${API}/catalog/best-sellers`]: () => ok([...cards].reverse()),
   [`${API}/catalog/resolve`]: (url) => ok(resolveWithProducts(url.searchParams.get('path') ?? '/')),
-  [`${API}/content/faqs`]: (url) => ok(productFaqs(url)),
+  // The product page asks for one product's FAQs; the FAQ page for all of them (Prompt 07).
+  [`${API}/content/faqs`]: (url) =>
+    ok(url.searchParams.has('productSlug') ? productFaqs(url) : generalFaqs(url)),
   [`${API}/catalog/products`]: (url) =>
     url.searchParams.get('categorySlug') === BROKEN_SLUG
       ? { status: 500, data: null, error: 'Fixture listing failure (raw backend text)' }
@@ -63,6 +78,8 @@ const routes: Record<string, Route> = {
 
 /** The resolver, plus a renamed product slug (Prompt 06): its old slug 301s to the product. */
 function resolveWithProducts(path: string) {
+  const page = resolvePage(path);
+  if (page) return page;
   const last = path.split('/').filter(Boolean).pop() ?? '';
   if (last !== RENAMED_PRODUCT.from) return resolve(path);
   const target = productDetail(RENAMED_PRODUCT.to);
@@ -105,6 +122,22 @@ function dynamicRoute(url: URL): { status: number; data: unknown; error?: string
   }
   const pincode = /^\/api\/v1\/shipping\/serviceability\/([^/]+)$/.exec(pathname)?.[1];
   if (pincode) return ok(serviceability(pincode));
+  // Prompt 07: CMS pages and the help centre.
+  const pageSlug = /^\/api\/v1\/content\/pages\/([^/]+)$/.exec(pathname)?.[1];
+  if (pageSlug) {
+    const data = cmsPage(decodeURIComponent(pageSlug));
+    return data ? ok(data) : null;
+  }
+  const articleSlug = /^\/api\/v1\/content\/help\/articles\/([^/]+)$/.exec(pathname)?.[1];
+  if (articleSlug) {
+    const data = helpArticle(decodeURIComponent(articleSlug));
+    return data ? ok(data) : null;
+  }
+  const helpSlug = /^\/api\/v1\/content\/help\/([^/]+)$/.exec(pathname)?.[1];
+  if (helpSlug) {
+    const data = helpCategory(decodeURIComponent(helpSlug));
+    return data ? ok(data) : null;
+  }
   const landingSlug = /^\/api\/v1\/catalog\/categories\/([^/]+)\/landing$/.exec(pathname)?.[1];
   if (landingSlug) {
     const data = landing(decodeURIComponent(landingSlug));
@@ -231,8 +264,15 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
   const url = new URL(request.url ?? '/', `http://127.0.0.1:${PORT}`);
   calls.push(`${request.method} ${url.pathname}`);
   if (url.pathname === '/__calls') return send(response, 200, { calls });
+  // Prompt 07: the CMS scenario and the fake clock (used by the `cms` Playwright project only).
+  if (url.pathname === '/__control' && request.method === 'POST') {
+    void readJson(request).then((body) => send(response, 200, control(body)));
+    return;
+  }
   if (request.method === 'GET' && url.pathname.startsWith('/media/')) {
     response.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' });
+    // Prompt 07: an image that fails to decode, so an `onerror` that survived would run.
+    if (url.pathname.startsWith('/media/broken-')) return response.end('not a png');
     return response.end(png(url.pathname));
   }
   if (request.method !== 'GET' || url.pathname === `${API}/cart`) {

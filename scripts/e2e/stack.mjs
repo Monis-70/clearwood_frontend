@@ -52,6 +52,11 @@ const env = {
   CLEARWOOD_PREVIEW_TOOLS: '1',
   CLEARWOOD_DIST_DIR: settings.distDir,
   PORT: settings.port,
+  // Prompt 07: the fake stack's own revalidate secret, so tests can expire cached CMS reads after
+  // switching the fake API's scenario (e2e/support/cms.ts). Test-only; never a real secret.
+  ...(mode === 'fake'
+    ? { CLEARWOOD_REVALIDATE_SECRET: 'e2e-fake-stack-revalidate-secret-not-a-real-one' }
+    : {}),
 };
 
 const children = [];

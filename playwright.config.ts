@@ -11,6 +11,9 @@ const channel = process.env.PW_CHANNEL ?? 'msedge';
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
+  // One production server answers every worker: beyond five they only queue behind it, and the
+  // slower hydration that follows races tests that act right after a page load.
+  workers: 5,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
   reporter: [['list']],
@@ -26,11 +29,21 @@ export default defineConfig({
       name: 'desktop',
       use: { ...devices['Desktop Edge'], channel, viewport: { width: 1440, height: 900 } },
       grepInvert: /@mobile/,
+      testIgnore: /cms-home\.spec\.ts/,
     },
     {
       name: 'mobile',
       use: { ...devices['Pixel 7'], channel, defaultBrowserType: 'chromium' },
       grep: /@mobile/,
+      testIgnore: /cms-home\.spec\.ts/,
+    },
+    {
+      // Prompt 07: switches the fake API to its CMS home (and stores, and the cancellation page),
+      // so it runs after every other project: the existing baselines stay the fallback.
+      name: 'cms',
+      dependencies: ['desktop', 'mobile'],
+      testMatch: /cms-home\.spec\.ts/,
+      use: { ...devices['Desktop Edge'], channel, viewport: { width: 1440, height: 900 } },
     },
   ],
   webServer: {
