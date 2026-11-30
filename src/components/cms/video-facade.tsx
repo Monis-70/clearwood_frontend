@@ -29,8 +29,8 @@ export function VideoFacade({
         ref={(element) => element?.focus()}
         src={url.toString()}
         title={title}
+        // `fullscreen` in `allow` (an `allowfullscreen` beside it only draws a console warning).
         allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-        allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"
         className="absolute inset-0 size-full border-0"
       />
