@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { CmsHtml } from '@/components/cms/cms-html';
 import { Container } from '@/components/layout/container';
 import { Breadcrumbs } from '@/components/seo/structured-data';
+import { repeatsBody } from '@/lib/cms/excerpt';
 import { getHelpArticle, getHelpOverview, type HelpCategory } from '@/lib/data/cms';
 import { formatDate } from '@/lib/format';
 import { HELP_PATH, helpArticlePath, helpCategoryPath } from '@/lib/urls';
@@ -59,7 +60,9 @@ export default async function HelpArticlePage({
       />
       <article className="mt-6 max-w-(--cw-prose)">
         <h1 className="font-display text-h1 text-ink">{article.title}</h1>
-        {article.excerpt ? <p className="mt-4 text-body-lg text-ink-soft">{article.excerpt}</p> : null}
+        {article.excerpt && !repeatsBody(article.excerpt, article.bodyHtml) ? (
+          <p className="mt-4 text-body-lg text-ink-soft">{article.excerpt}</p>
+        ) : null}
         {article.publishedAt ? (
           <p className="mt-4 text-small text-ink-soft">
             Published <time dateTime={article.publishedAt}>{formatDate(article.publishedAt)}</time>
