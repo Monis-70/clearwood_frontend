@@ -4,6 +4,86 @@
 
 ---
 
+## 2026-12-01 — Prompt 07 (home and CMS content): COMPLETE
+
+**Complete.** `npm run verify` green (328 tests, 7/7 gates, `/` 146.8 KB JS, CSS 14.8 KB, desktop
+home HTML 59.4 KB); `npm run e2e` 121/121 (10 new baselines; the 26 existing ones unchanged);
+`npm run e2e:dev` 4/4; `npm run e2e:real` 27/27. The prompt was finalised with the lead's 10
+decisions (READY), then run.
+
+**Done**
+
+* Home: the CMS home when any block renders, otherwise the fallback composition, unchanged; both
+  server-rendered with one `h1` and exactly one priority image (the first hero slide) (D39).
+* One block registry for the 22 block types of the pinned contracts, typed by `BlockType`;
+  unknown types dropped with one server warning; NEWSLETTER_SIGNUP and empty blocks render
+  nothing; admin order kept; cream bands never touch; BC-20 (testimonial and store selection)
+  applied by the reader (D39).
+* Hero slider: fixed frame, server-rendered slides, pause/play, previous/next, dots (or "n / N"),
+  no autoplay under reduced motion, holds on hover, focus, off screen and hidden tab. Countdown:
+  deadline printed on the server, the live timer counts against the API's clock (one `GET
+  /version`), with its own pause (D40).
+* CMS HTML only through `CmsHtml` (sanitised on the server): `class` dropped, `h1` → `h2`, a
+  repeated title dropped; site links stay in the app (prefetch, client navigation), external ones
+  get `rel`, tel/mailto open in place; FAQ answers and help articles never embed; video as a
+  facade (D41).
+* Root CMS pages decided in the proxy (live → render with SEO and canonical, `/pages/{slug}` →
+  301, unpublished or unknown → branded 404); policy pages as documents; the made-to-order
+  "Cancellation terms" link appears only while the cancellation page is live (D42).
+* FAQ (grouped, topic links, deep links, GET search `noindex`), help centre (index, topic,
+  article), stores page (footer "+N more showrooms" links it), lead-form pages for offered forms
+  (dialog in place with JavaScript, the page without) (D43).
+* HTML budget: the desktop CMS home was 62.7 KB gzip; card and shell class lists are now written
+  once (`@utility` + `@apply`, identical rendering) and the hover picture keeps only its WebP
+  source: home 59.4 KB, `/products` 53.2 KB, product page 44.6 KB (D45).
+* B11 (production build, 390, 4× CPU, 150 ms RTT, median of 3): home LCP 1.49 s, CMS page 1.14 s,
+  FAQ 1.09 s, help article 1.03 s, stores 1.11 s; CLS 0 on all. At 1440 the home's LCP is 1.84 s;
+  CLS 0.0007, the header's priority+ row re-fitting when the fonts arrive (every page, D25).
+  JS: content pages 143.1–146.8 KB (≤ `/`), the product page 149.7 KB (the e2e guard green).
+* B10 captures at 1366/1440/1920/412/390/375 in `.artifacts/screens/07/` (with `NOTES.md` and the
+  design QA; a help article no longer repeats an excerpt cut from its own body). B12: 10
+  baselines (CMS home and stores in the `cms` project; a CMS page, the FAQ and a help article; at
+  1440 and 390).
+* Fake API: every block type plus an unknown, empty, newsletter and scheduled block, pages (live,
+  renamed, retired), FAQs, help articles with HTML to sanitise, stores; the CMS home, stores and
+  the cancellation page behind a scenario switch used by the `cms` Playwright project, which runs
+  last and restores the default (D44). 32 CMS e2e tests (registry, sanitising, links, hero and
+  countdown with fake clocks, video facade, lead forms with and without JavaScript, routing and
+  SEO, FAQ, help, stores, axe and 12-width overflow per page, keyboard walkthroughs, CLS) plus 10
+  in the `cms` project (6 checks, 4 baselines). `e2e:real` picks pages, questions, articles,
+  stores and forms from the API (D32); the Prompt 03 definition-of-done tests now take their cards
+  from whatever the home shows. `verify-production.sh` checks a live CMS page (from the API's
+  sitemap) 200, `/pages/…` 301, `/faq`, `/help`, `/stores` 200 (DEPLOY.md step 8).
+* B9: eight admin-UI proofs, each visible on the storefront through instant refresh and restored:
+
+  | Proof (admin UI) | Visible after |
+  | --- | --- |
+  | Block added to the home (no recipe UI: a Rich text block), then deleted | 2.4 s / 1.9 s |
+  | Block text edited (Trust badges, item 1 label), then restored | 1.8 s / 2.5 s |
+  | Two blocks reordered ("Move up" + "Save order"), then back | 1.8 s / 2.3 s |
+  | Block scheduled for tomorrow ("Show from"): gone, then cleared | 1.7 s / 1.8 s |
+  | Block deactivated ("Show on the page" off), then on | 1.7 s / 1.8 s |
+  | Page created and published: 200 with its body | 1.2 s |
+  | Page slug renamed: new URL 200; old URL **404** (BC-19) | 0.5 s |
+  | Page unpublished: 404, then deleted | 1.2 s |
+  | FAQ added (shown under its group on `/faq`), then deleted | 1.4 s / 1.3 s |
+
+  `probe:local` identical before and after; the admin snapshot (the home page with every block's
+  config, the pages list, the FAQs, the public home, FAQs and the proof page's status) is
+  byte-identical. Left behind: the home page's history entries, the proof page's PAGE
+  `SlugRedirect` and any soft-deleted rows the admin keeps. Evidence in `.artifacts/b9-07/`.
+* Backend gaps: BC-19 (a renamed page's old URL 404s: the resolver's `findEntity` ignores PAGE
+  redirects), BC-20 (TESTIMONIALS and STORE_LOCATOR hydration ignore the block's selection),
+  BC-3 still open for PDP_SIDEBAR and CART_PROMO banners (not built, lead decision 7). Data
+  note: the QA store photo is 1.6 : 1 in the 3:2 store frame (cropped, with a dev hint).
+* Test fixes: the fake suite runs 5 workers (one server answers them all; more only slowed
+  hydration enough to race tests), and the sticky-toolbar test scrolls once the header's island
+  listens.
+* Prompt 08 drafted (`docs/prompts/08-search.md`, DRAFT, not run).
+
+**Next step**: the lead finalises Prompt 08 (search).
+
+---
 ## 2026-11-30 — Prompt 06 (product detail): COMPLETE
 
 **Complete.** `npm run verify` green (285 tests, 7/7 gates, `/` 144.4 KB JS, CSS 13.3 KB);

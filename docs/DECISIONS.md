@@ -949,3 +949,130 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
   (`src/lib/security/sanitize.ts`, server only): `sanitize-html` 2.17.7, the backend's version,
   with the backend's allowlist mirrored; FAQ answers drop iframes. Product description, care and
   the manufacturing note stay plain text, never HTML (F2).
+
+## D39 — The CMS home and the block registry (Prompt 07, 2026-12-01)
+
+* `/` renders the CMS home when any of its blocks renders something (`isSubstantive`), otherwise
+  the fallback composition, unchanged. Both are server-rendered; the CMS home has one `h1` (the
+  page title, for screen readers) and exactly one priority image: the first hero's first slide.
+* One registry (`src/components/cms/cms-blocks.tsx`) maps every `BlockType` of the pinned
+  contracts to a renderer and is typed by `BlockType`, so a type added to the contracts without a
+  renderer fails to compile. Blocks keep the admin's order; the API already drops inactive,
+  out-of-window and other-device blocks. An unknown type is dropped by the reader
+  (`src/lib/cms/blocks.ts`) with one server warning per type (`serverWarnOnce`), never a browser
+  message. `NEWSLETTER_SIGNUP` renders nothing until a newsletter API exists; a block whose data
+  is empty (no products, no image, no items) renders nothing, never an empty frame.
+* Containers follow DESIGN_LANGUAGE §2.1: text-led blocks in `--cw-container`, product rails,
+  grids and card rows in `--cw-container-wide`, hero, full banner and spacer edge to edge. Cream
+  bands alternate so no two touch (§6.1); the first block under a page header loses its top padding.
+* BC-20: the API hydrates every featured testimonial and every store whatever the block chose;
+  the reader applies the block's own `testimonialIds` / `featuredOnly` / `limit` and `storeIds`.
+* A scheduled block shows or hides at once when the admin saves (the save revalidates `cms`), but
+  nothing revalidates when its window opens or closes on its own: it appears or disappears within
+  the CMS cache life (5 minutes).
+
+## D40 — Motion: the hero and the countdown (Prompt 07, 2026-12-01)
+
+* Hero: all slides are server-rendered in one fixed frame (4:5 up to 560 px below 768, 16:9 up to
+  640 px from 768), so changing slides never moves the page; slides out of turn are `hidden`, the
+  next one is primed `inert` so its image loads before its turn. The control bar (dots or "n / N",
+  previous, pause/play, next) has its height reserved before paint (`html.js`). Autoplay waits for
+  hydration, never starts under `prefers-reduced-motion` (the shopper can still press play), and
+  holds while the pointer or focus is on the hero, while it is off screen and while the tab is
+  hidden (WCAG 2.2.2).
+* Countdown: the server prints the deadline in the shop's time zone and leaves out a deal already
+  over at render time (a 60-second render clock). The live timer is a lazy island (it downloads
+  when the deal comes within 600 px) that counts against the API's clock: the `Date` header of one
+  `GET /api/v1/version`, carried forward with `performance.now()`, never the device clock. It has
+  its own pause button and starts paused under reduced motion. That one call is the only browser
+  API call on a home with a deal; the Prompt 03 "no browser API calls on /" test allows exactly it.
+
+## D41 — CMS HTML, links and embeds (Prompt 07, 2026-12-01)
+
+* RICH_TEXT, CUSTOM_HTML, page bodies, help articles and FAQ answers reach the page only through
+  `CmsHtml` (`sanitizeCmsHtml` on the server, D38). The storefront's pass also drops `class` (admin
+  HTML could otherwise reach utility classes such as `fixed inset-0`), turns `h1` into `h2` (the
+  page owns its `h1`) and, on a page, drops a leading heading that repeats the page title.
+* Links: a site link (a path, or an absolute URL of this site) becomes a path without `target`
+  and is marked for hover prefetch and a client navigation (one delegated listener, `CmsLinks`);
+  other http(s) links get `rel="noopener noreferrer"` (plus `nofollow` with `target=_blank`);
+  `tel:` and `mailto:` open in place; anything else loses its `href`.
+* FAQ answers and help articles never embed (no iframes). VIDEO_EMBED is a facade: the poster and
+  a play button (without JavaScript, a link to the video); the frame, from the CSP's `frame-src`
+  allow-list only, loads when asked and nothing plays by itself.
+
+## D42 — CMS pages at the root (Prompt 07, 2026-12-01)
+
+* `/{slug}` is decided in `src/proxy.ts` (D27): the resolver first (categories, redirects, and
+  `PAGE` once it answers for pages), then a cached existence check of `GET /content/pages/{slug}`;
+  a live page is rewritten to `/{device}/pages/{slug}`, anything else is the branded 404. External
+  `/pages/{slug}` 301s to `/{slug}`. Unpublished, archived and deleted pages are 404s (the API
+  answers 404 for them). The path cache is cleared on `catalog`, `nav` and `cms` revalidation.
+* BC-19: a page slug rename writes a PAGE `SlugRedirect`, but the resolver's `findEntity` ignores
+  pages, so the old URL is a 404 on the real stack (B9 proof); the storefront already follows a
+  resolver `REDIRECT` for pages (fake e2e) and needs no change when the backend fixes it.
+* Metadata: the SEO title as written when it differs from the page title (else the site's title
+  template), the description falling back to the excerpt, the canonical the page's own path unless
+  the admin set one on this site, `noindex` honoured without turning indexing on anywhere it is off.
+* POLICY pages read as documents with "Last updated". The made-to-order "Cancellation terms" link
+  goes to the backend's protected `cancellation-policy` page and is drawn only while the API
+  serves it live.
+* Banner placements that need BC-3's image fields (PDP_SIDEBAR, CART_PROMO) are not built; home,
+  category and footer placements keep working.
+
+## D43 — FAQ, help centre, stores and lead-form pages (Prompt 07, 2026-12-01)
+
+* `/faq`: the admin's groups in order (questions targeted at products or categories are left to
+  those pages; ungrouped ones last), topic jump links, each answer deep-linkable (`#q-{id}` opens
+  its `<details>`), FAQPage JSON-LD, and a GET search (`?q=`, the API's own search) that works
+  without JavaScript and is `noindex` with the base canonical.
+* `/help`, `/help/{category}`, `/help/articles/{slug}`: the API's help centre; unknown or draft
+  slugs are rewritten to the 404 in the proxy (cached existence checks).
+* `/stores`: every active showroom from `GET /content/stores` (address, phone, email, hours, a
+  directions link, no map embed). `STORES_PATH` is set, so the footer's "+N more showrooms" links it.
+* `/enquiry/{formKey}`: the enquiry dialog's twin as a page, for keys a live surface offers (MAIN,
+  TOP_BAR, FOOTER and MOBILE menus, live categories' `leadFormKey`, the home's LEAD_FORM_CTA
+  blocks); others 404 in the proxy. Its title is the offering surface's own words (category name,
+  then menu label, then the call to action's headline). The form needs JavaScript (the API takes
+  JSON); without it the page says so and offers the shop's phone and WhatsApp. A lead-form call to
+  action is a link to this page that opens the dialog in place once hydrated.
+
+## D44 — Prompt 07 tests: the fake CMS scenario and real content by precondition
+
+* The fake API serves every block type (plus an unknown type, empty blocks, a newsletter block and
+  a scheduled block) on `/fixture-blocks`, pages (live, renamed via the resolver, retired), FAQs,
+  help articles with HTML to sanitise, and stores. Its CMS home, stores and cancellation page sit
+  behind a scenario switch (`POST /__control`, plus a fake clock offset for block windows); the
+  `cms` Playwright project runs after every other project, switches the scenario, expires the
+  storefront's caches through `/_cw/revalidate` (the fake stack has its own test-only secret) and
+  switches back, so the existing baselines (fallback home, footer, product pages) never change.
+* e2e:real picks its content from the API (live pages from the sitemap, groups and questions,
+  featured articles, stores, offered forms); the home test asserts the CMS blocks in the API's
+  order, or the fallback, and then skips its CMS-only checks saying why. The Prompt 03
+  definition-of-done tests now take their cards from whatever the home shows (CMS rails or the
+  fallback rails) and ignore images in hero slides that are out of turn (`hidden`).
+
+## D45 — Prompt 07 budgets: the home's HTML and the shell (Prompt 07, 2026-12-01)
+
+* Measured on the production build against the local API (`bundle:report` method, D30/D37):
+  content pages ship 143.1–146.8 KB of initial JS, never more than `/` (146.8 KB: the CMS
+  home's hero controls and enquiry link, +2.4 KB against Prompt 06's 144.4); the product page
+  149.7 KB (under its 150 KB cap; the e2e guard stays green). HTML gzip: CMS pages, FAQ, help,
+  stores and lead-form pages 31–43 KB on desktop, 18–30 KB on phones.
+* The desktop CMS home, as the local admin composed it (12 blocks, 28 product cards in three
+  rails, 5 hero slides), was **62.7 KB** of HTML gzip against the 60 KB budget; about 30 KB of it
+  is the desktop shell (the mega menu's ~150 links, the footer, the router state). Every
+  server-rendered byte ships twice (D30), so the longest repeated utility lists are now written
+  once: the card's (`cw-rows`, `cw-card-link`, `cw-card-media`, `cw-card-hover`, `cw-card-name`,
+  `cw-card-eyebrow`, `cw-swatches`, `cw-swatch`, `cw-badge`) and the shell's mega and footer links
+  (`cw-mega-link`, `cw-foot-link`), as `@utility` blocks that `@apply` the very same utilities, so
+  every baseline is unchanged. The hover picture keeps only its WebP/AVIF source when it has one
+  (Prompt 03's spec: one `<source>`; every supported browser decodes WebP). Result: desktop home
+  **59.4 KB** (phones 46.6), `/products` 53.2 KB, a product page 44.6 KB. Each further product
+  card costs about 0.4 KB, so the admin's composition decides how close the home stays to the
+  budget (recorded as a risk).
+* Vitals at 390 px (4× CPU, 150 ms RTT, cache off, median of 3): home LCP 1.49 s (the first hero
+  slide, the one priority image), CMS page 1.14 s, FAQ 1.09 s, help article 1.03 s, stores
+  1.11 s; CLS 0 on all. At 1440 the home's LCP is 1.84 s; CLS 0.0007 comes from the header's
+  priority+ row re-fitting when the web fonts arrive (the centred row narrows), on every page,
+  not from the CMS blocks (a known shell risk).
