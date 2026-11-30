@@ -188,10 +188,13 @@ API's path resolver (`CLEARWOOD_API_ORIGIN`): the first root category of
 `/api/v1/catalog/categories/tree` answers 200, `/products` answers 200, a live product page
 (`/products/{slug}`, the first new arrival) answers 200, an unknown product answers 404, an
 unknown path answers 404 and a nested category path (`/{root}/{child}`, from the tree's `path`)
-answers 301 to `https://www…/{child}`. A 404 for a live category or product means the proxy
-cannot reach the API; a 301 to `http://` or `localhost` means nginx is not passing `Host` and
-`X-Forwarded-Proto`. WARN lines for pages that are not built yet are expected. For a dry run
-against a local production build:
+answers 301 to `https://www…/{child}`. Since Prompt 07 it also checks the content pages: it says
+how many live blocks the CMS home has (none that renders: `/` shows the fallback home), takes the
+first live CMS page from the API's `/sitemap-pages.xml` and expects 200 for it and a 301 from
+`/pages/{slug}` to `/{slug}`, and expects 200 for `/faq`, `/help` and `/stores`. A 404 for a live
+category, product or CMS page means the proxy cannot reach the API; a 301 to `http://` or
+`localhost` means nginx is not passing `Host` and `X-Forwarded-Proto`. WARN lines for pages that
+are not built yet are expected. For a dry run against a local production build:
 `SCHEME=http WWW_HOST=localhost:3101 API_PORT=7181 APP_PORT=3101 bash deploy/scripts/verify-production.sh`
 (TLS, robots and `/_cw/status` lines then fail by design).
 

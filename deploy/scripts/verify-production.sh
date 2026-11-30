@@ -101,7 +101,7 @@ echo "== Storefront pages"
 tree="$(curl -s --max-time 20 "${API}/catalog/categories/tree")"
 rail="$(curl -s --max-time 20 "${API}/catalog/new-arrivals?limit=1")"
 product="$(grep -oE '"slug":"[^"]+"' <<<"$rail" | head -n 1 | cut -d'"' -f4)"
-for path in /collections /search /cart /checkout /account /wishlist /track-order /help /faq /stores /contact-us /about-us; do
+for path in /collections /search /cart /checkout /account /wishlist /track-order /contact-us /about-us; do
   code="$(status_of "$SITE$path")"
   case "$code" in
     200) pass "$path -> 200" ;;
@@ -142,6 +142,26 @@ else
   expected="$SITE/${nested##*/}"
   [[ "$answer" == "301 $expected" ]] && pass "nested /$nested -> 301 /${nested##*/}" || fail "nested /$nested answered '$answer', expected '301 $expected' (nginx must pass Host and X-Forwarded-Proto)"
 fi
+
+# CMS pages live at the root and are decided in the proxy too (Prompt 07): a live page -> 200,
+# /pages/{slug} -> 301 /{slug}; an unknown root path -> 404 is checked just above. The live page
+# comes from the API's own sitemap of pages.
+echo "== Content pages"
+home_blocks="$(curl -s --max-time 20 "${API}/content/home?device=DESKTOP" | grep -oE '"anchorId"' | wc -l | tr -d ' ')"
+info "the CMS home has ${home_blocks:-0} live block(s); with none that renders, / shows the fallback home"
+cms_page="$(curl -s --max-time 20 "http://127.0.0.1:${API_PORT}/sitemap-pages.xml" | grep -oE '<loc>[^<]+</loc>' | sed -E 's#</?loc>##g; s#^https?://[^/]+##' | grep -E '^/[^/]+$' | head -n 1)"
+if [[ -z "$cms_page" ]]; then
+  warn "the API's sitemap lists no live CMS page: no content page was checked"
+else
+  code="$(status_of "$SITE$cms_page")"
+  [[ "$code" == "200" ]] && pass "live CMS page $cms_page -> 200" || fail "live CMS page $cms_page -> $code (can the storefront reach the API? CLEARWOOD_API_ORIGIN)"
+  answer="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/pages$cms_page")"
+  [[ "$answer" == "301 $SITE$cms_page" ]] && pass "/pages$cms_page -> 301 $cms_page" || fail "/pages$cms_page answered '$answer', expected '301 $SITE$cms_page'"
+fi
+for path in /faq /help /stores; do
+  code="$(status_of "$SITE$path")"
+  [[ "$code" == "200" ]] && pass "$path -> 200" || fail "$path -> $code"
+done
 
 echo "== Sitemap and robots"
 robots="$(curl -s --max-time 20 "$SITE/robots.txt")"
