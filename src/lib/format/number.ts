@@ -30,8 +30,9 @@ const whole = rupees(0);
 const fractional = rupees(2);
 
 /**
- * Integer paise → "₹32,999" (or "₹32,999.05"): exactly the vendored `formatINR`'s output (a test
- * pins the two together), for client islands. Formatting only; it never computes money.
+ * Integer paise → rupees with the symbol and Indian grouping, paise only when there are any:
+ * exactly the vendored `formatINR`'s output (a test pins the two together), for client islands.
+ * Formatting only; it never computes money.
  */
 export function formatPaise(paise: number): string {
   return (paise % 100 === 0 ? whole : fractional)

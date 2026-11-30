@@ -24,8 +24,9 @@ export default function CustomisePanel({
     )
     .filter(Boolean)
     .join(' / ');
-  const link = variantId ? `${data.url}?variant=${encodeURIComponent(variantId)}` : data.url;
-  const message = `Hello! I'd like to customise ${data.name}${choice ? ` (${choice})` : ''}: ${link}`;
+  const link = new URL(data.url);
+  if (variantId) link.searchParams.set('variant', variantId);
+  const message = `Hello! I'd like to customise ${data.name}${choice ? ` (${choice})` : ''}: ${link.toString()}`;
   if (!whatsapp && !phone && !enquiry) return null;
   return (
     <section aria-labelledby="customise-heading" className="rounded-md bg-cream p-5">
