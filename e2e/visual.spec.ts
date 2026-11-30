@@ -18,6 +18,13 @@ const LISTINGS = [
   ['service', '/fixture-interiors'],
 ] as const;
 
+/** Prompt 06 B12: the product page states (in stock, out of stock, made to order). */
+const PRODUCTS = [
+  ['in-stock', '/products/fixture-card-1'],
+  ['out-of-stock', '/products/fixture-card-4'],
+  ['made-to-order', '/products/fixture-card-6'],
+] as const;
+
 /** Loads every lazy image (down the page, and across each rail), then returns to the top. */
 async function settle(page: Page) {
   await page.evaluate(async () => {
@@ -120,5 +127,55 @@ test.describe('visual baselines, phone', () => {
     await page.locator('[data-open-filters]').click();
     await expect(page.locator('[data-filters]')).toHaveAttribute('data-open', '');
     await expect(page).toHaveScreenshot('listing-sheet-390.png', SHOT);
+  });
+
+  // Prompt 06: the product page's first screen (the sticky bar is part of it on a phone).
+  for (const [name, path] of PRODUCTS) {
+    test(`@mobile product: ${name} (390)`, async ({ page }) => {
+      await page.goto(path);
+      await settle(page);
+      await expect(page).toHaveScreenshot(`pdp-${name}-390.png`, SHOT);
+    });
+  }
+
+  test('@mobile product: customisable (390)', async ({ page }) => {
+    await page.goto('/products/fixture-card-6');
+    await settle(page);
+    const panel = page.getByRole('region', { name: 'Customise this' });
+    await panel.scrollIntoViewIfNeeded();
+    await expect(panel).toHaveScreenshot('pdp-customisable-390.png', SHOT);
+  });
+
+  test('@mobile product: the lightbox open (390)', async ({ page }) => {
+    await page.goto('/products/fixture-card-1');
+    await settle(page);
+    await page.getByRole('button', { name: /Open photo 1 of/ }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page).toHaveScreenshot('pdp-lightbox-390.png', SHOT);
+  });
+});
+
+/** Prompt 06 B12: product page states on the fake API (e2e/fake-api/pdp.ts). */
+test.describe('visual baselines, product page (1440)', () => {
+  for (const [name, path] of PRODUCTS) {
+    test(`product: ${name} (1440)`, async ({ page }) => {
+      await page.goto(path);
+      await settle(page);
+      await expect(page).toHaveScreenshot(`pdp-${name}-1440.png`, { ...SHOT, fullPage: true });
+    });
+  }
+
+  test('product: customisable (1440)', async ({ page }) => {
+    await page.goto('/products/fixture-card-6');
+    await settle(page);
+    await expect(page.locator('.cw-pdp-panel')).toHaveScreenshot('pdp-customisable-1440.png', SHOT);
+  });
+
+  test('product: the lightbox open (1440)', async ({ page }) => {
+    await page.goto('/products/fixture-card-1');
+    await settle(page);
+    await page.getByRole('button', { name: /Open photo 1 of/ }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page).toHaveScreenshot('pdp-lightbox-1440.png', SHOT);
   });
 });
