@@ -1,8 +1,15 @@
+import { randomBytes } from 'node:crypto';
+
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 3201;
 /** The installed browser channel; nothing is downloaded. */
 const channel = process.env.PW_CHANNEL ?? 'msedge';
+/**
+ * Prompt 07: a fresh revalidation secret per run, so the tests can expire the fake stack's cached
+ * CMS reads after switching the fake API's scenario (e2e/support/cms.ts). Workers inherit it.
+ */
+const REVALIDATE_SECRET = (process.env.E2E_REVALIDATE_SECRET ??= randomBytes(24).toString('hex'));
 
 /**
  * Browser tests against a production build whose API is a contract-faithful fake
@@ -51,6 +58,7 @@ export default defineConfig({
     url: `http://localhost:${PORT}/`,
     reuseExistingServer: false,
     timeout: 240_000,
+    env: { CLEARWOOD_REVALIDATE_SECRET: REVALIDATE_SECRET },
     stdout: 'ignore',
     stderr: 'pipe',
   },

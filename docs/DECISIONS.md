@@ -1044,8 +1044,9 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
   help articles with HTML to sanitise, and stores. Its CMS home, stores and cancellation page sit
   behind a scenario switch (`POST /__control`, plus a fake clock offset for block windows); the
   `cms` Playwright project runs after every other project, switches the scenario, expires the
-  storefront's caches through `/_cw/revalidate` (the fake stack has its own test-only secret) and
-  switches back, so the existing baselines (fallback home, footer, product pages) never change.
+  storefront's caches through `/_cw/revalidate` (with a random secret per run, set in
+  `playwright.config.ts` and handed to the fake stack) and switches back, so the existing
+  baselines (fallback home, footer, product pages) never change.
 * e2e:real picks its content from the API (live pages from the sitemap, groups and questions,
   featured articles, stores, offered forms); the home test asserts the CMS blocks in the API's
   order, or the fallback, and then skips its CMS-only checks saying why. The Prompt 03

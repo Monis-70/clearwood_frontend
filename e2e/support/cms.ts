@@ -1,9 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { APIRequestContext, Page } from '@playwright/test';
 
-/** The fake API (scripts/e2e/stack.mjs) and the fake stack's test-only revalidate secret. */
+/** The fake API (scripts/e2e/stack.mjs); the run's revalidation secret comes from playwright.config.ts. */
 export const FAKE_API = 'http://127.0.0.1:7998';
-const REVALIDATE_SECRET = 'e2e-fake-stack-revalidate-secret-not-a-real-one';
 
 /** axe at WCAG 2.2 AA, as the catalog and product specs run it. */
 export async function axe(page: Page, include?: string): Promise<string[]> {
@@ -37,8 +36,10 @@ export async function setScenario(
 ): Promise<void> {
   const answer = await request.post(`${FAKE_API}/__control`, { data: change });
   if (!answer.ok()) throw new Error(`fake API control failed: ${answer.status()}`);
+  const secret = process.env.E2E_REVALIDATE_SECRET;
+  if (!secret) throw new Error('E2E_REVALIDATE_SECRET is not set (playwright.config.ts sets it)');
   const revalidated = await request.post('/_cw/revalidate', {
-    headers: { 'x-cw-revalidate-secret': REVALIDATE_SECRET },
+    headers: { 'x-cw-revalidate-secret': secret },
     data: { tags: ['cms', 'catalog', 'nav', 'settings'] },
   });
   if (!revalidated.ok()) throw new Error(`revalidation failed: ${revalidated.status()}`);
