@@ -31,7 +31,11 @@ export async function generateMetadata({
   };
 }
 
-const plain = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+const plain = (html: string) =>
+  html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 export default async function FaqPage({ searchParams }: PageProps<'/[device]/faq'>) {
   const q = queryOf((await searchParams).q);
@@ -60,7 +64,10 @@ export default async function FaqPage({ searchParams }: PageProps<'/[device]/faq
           placeholder="Search the questions"
           className="block h-13 w-full min-w-0 rounded-sm border border-input bg-porcelain px-3.5 text-[16px] text-ink placeholder:text-ink-soft/80"
         />
-        <button type="submit" className={buttonClasses({ variant: 'secondary', className: 'shrink-0' })}>
+        <button
+          type="submit"
+          className={buttonClasses({ variant: 'secondary', className: 'shrink-0' })}
+        >
           Search
         </button>
       </form>
@@ -77,7 +84,10 @@ export default async function FaqPage({ searchParams }: PageProps<'/[device]/faq
           <ul className="flex flex-wrap gap-2">
             {sections.map((section) => (
               <li key={section.anchor}>
-                <a href={`#${section.anchor}`} className={buttonClasses({ variant: 'quiet', size: 'chip' })}>
+                <a
+                  href={`#${section.anchor}`}
+                  className={buttonClasses({ variant: 'quiet', size: 'chip' })}
+                >
                   {section.title}
                 </a>
               </li>
@@ -87,7 +97,9 @@ export default async function FaqPage({ searchParams }: PageProps<'/[device]/faq
       ) : null}
       {count === 0 ? (
         <p className="mt-10 max-w-(--cw-prose) text-body-lg text-ink-soft">
-          {q ? 'No answer matches those words. Try fewer or different ones.' : 'There are no questions here yet.'}
+          {q
+            ? 'No answer matches those words. Try fewer or different ones.'
+            : 'There are no questions here yet.'}
         </p>
       ) : (
         <div className="mt-10 flex flex-col gap-12">
@@ -102,7 +114,9 @@ export default async function FaqPage({ searchParams }: PageProps<'/[device]/faq
                 {section.title}
               </h2>
               {section.description ? (
-                <p className="mt-2 max-w-(--cw-prose) text-body text-ink-soft">{section.description}</p>
+                <p className="mt-2 max-w-(--cw-prose) text-body text-ink-soft">
+                  {section.description}
+                </p>
               ) : null}
               <div className="mt-4 max-w-(--cw-prose) divide-y divide-line border-y border-line">
                 {section.faqs.map((faq) => (

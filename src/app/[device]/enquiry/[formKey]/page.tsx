@@ -75,7 +75,10 @@ export default async function EnquiryPage({ params }: PageProps<'/[device]/enqui
           </div>
         </div>
         {hasContact ? (
-          <aside aria-labelledby="enquiry-contact" className="self-start rounded-md bg-bg-media p-6">
+          <aside
+            aria-labelledby="enquiry-contact"
+            className="self-start rounded-md bg-bg-media p-6"
+          >
             <h2 id="enquiry-contact" className="font-display text-h4 text-ink">
               Other ways to reach us
             </h2>

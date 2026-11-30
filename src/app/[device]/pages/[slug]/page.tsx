@@ -42,7 +42,13 @@ export default async function CmsPageRoute({ params }: PageProps<'/[device]/page
   const policy = page.type === 'POLICY';
   const hero = opensWithHero
     ? null
-    : resolveImage(page.heroMedia, { frame: 21 / 9, slot: 'page-hero', crop: true, lqip: true, alt: '' });
+    : resolveImage(page.heroMedia, {
+        frame: 21 / 9,
+        slot: 'page-hero',
+        crop: true,
+        lqip: true,
+        alt: '',
+      });
 
   return (
     <>
@@ -51,10 +57,17 @@ export default async function CmsPageRoute({ params }: PageProps<'/[device]/page
       ) : (
         <header className="pt-6 pb-(--cw-section-y)">
           <Container>
-            <Breadcrumbs trail={[{ name: 'Home', path: '/' }, { name: page.title, path: pagePath(page.slug) }]} />
+            <Breadcrumbs
+              trail={[
+                { name: 'Home', path: '/' },
+                { name: page.title, path: pagePath(page.slug) },
+              ]}
+            />
             <div className="mt-6 max-w-(--cw-prose)">
               <h1 className="font-display text-h1 text-ink">{page.title}</h1>
-              {page.excerpt ? <p className="mt-4 text-body-lg text-ink-soft">{page.excerpt}</p> : null}
+              {page.excerpt ? (
+                <p className="mt-4 text-body-lg text-ink-soft">{page.excerpt}</p>
+              ) : null}
               {policy && page.updatedAt ? (
                 <p className="mt-4 text-small text-ink-soft">
                   Last updated <time dateTime={page.updatedAt}>{formatDate(page.updatedAt)}</time>
@@ -65,7 +78,13 @@ export default async function CmsPageRoute({ params }: PageProps<'/[device]/page
           {hero ? (
             <Container width="wide" className="mt-8">
               <div className="relative aspect-[21/9] overflow-hidden rounded-md bg-oat">
-                <ResponsiveImage image={hero} slot="hero" priority alt="" className="absolute inset-0 size-full" />
+                <ResponsiveImage
+                  image={hero}
+                  slot="hero"
+                  priority
+                  alt=""
+                  className="absolute inset-0 size-full"
+                />
               </div>
             </Container>
           ) : null}
