@@ -291,6 +291,16 @@ const service = {
   name: 'Fixture interiors',
   shortDescription: 'A fixture service category.',
 };
+/** A category whose listing request fails (500): the page must say so calmly and offer a retry. */
+export const BROKEN_SLUG = 'fixture-broken';
+const broken = {
+  id: 'cat-broken',
+  slug: BROKEN_SLUG,
+  name: 'Fixture broken listing',
+  shortDescription: null,
+};
+const outsideTree = (slug: string) =>
+  slug === service.slug ? service : slug === broken.slug ? broken : null;
 
 /** The backend resolver: by the LAST segment (product, then category, then collection). */
 export function resolve(path: string): ResolveResultDto {
@@ -299,7 +309,7 @@ export function resolve(path: string): ResolveResultDto {
   if (last === 'old-fixture-seating') {
     return { ...base, type: 'CATEGORY', redirectTo: '/fixture-seating', statusCode: 301 };
   }
-  const node = tree.find((item) => item.slug === last) ?? (last === service.slug ? service : null);
+  const node = tree.find((item) => item.slug === last) ?? outsideTree(last);
   if (node) {
     return {
       ...base,
@@ -327,9 +337,8 @@ const seo = (title: string, canonicalPath: string) => ({
 
 export function landing(slug: string): CategoryLandingDto | null {
   const isService = slug === service.slug;
-  const node = isService
-    ? { ...service, path: service.slug }
-    : tree.find((item) => item.slug === slug);
+  const extra = outsideTree(slug);
+  const node = extra ? { ...extra, path: extra.slug } : tree.find((item) => item.slug === slug);
   if (!node) return null;
   return {
     category: {

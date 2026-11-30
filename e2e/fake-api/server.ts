@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { crc32, deflateSync } from 'node:zlib';
 
 import {
+  BROKEN_SLUG,
   announcement,
   cards,
   collections,
@@ -24,7 +25,7 @@ import {
 const PORT = Number(process.env.FAKE_API_PORT ?? 7998);
 const API = '/api/v1';
 
-type Route = (url: URL) => { status: number; data: unknown } | null;
+type Route = (url: URL) => { status: number; data: unknown; error?: string } | null;
 
 const ok = (data: unknown) => ({ status: 200, data });
 const routes: Record<string, Route> = {
@@ -40,7 +41,10 @@ const routes: Record<string, Route> = {
   [`${API}/catalog/new-arrivals`]: () => ok(cards),
   [`${API}/catalog/best-sellers`]: () => ok([...cards].reverse()),
   [`${API}/catalog/resolve`]: (url) => ok(resolve(url.searchParams.get('path') ?? '/')),
-  [`${API}/catalog/products`]: (url) => ok(listingFor(url)),
+  [`${API}/catalog/products`]: (url) =>
+    url.searchParams.get('categorySlug') === BROKEN_SLUG
+      ? { status: 500, data: null, error: 'Fixture listing failure (raw backend text)' }
+      : ok(listingFor(url)),
   [`${API}/catalog/collections`]: () => ok(collections),
 };
 
@@ -131,6 +135,12 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
     return send(response, 404, {
       success: false,
       error: { code: 'NOT_FOUND', message: `No fixture for ${url.pathname}`, traceId: 'fake' },
+    });
+  }
+  if ('error' in answer && answer.error) {
+    return send(response, answer.status, {
+      success: false,
+      error: { code: 'INTERNAL_ERROR', message: answer.error, traceId: 'fake' },
     });
   }
   return send(response, answer.status, { success: true, data: answer.data, meta: null });

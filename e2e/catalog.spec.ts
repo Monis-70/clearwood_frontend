@@ -1,6 +1,8 @@
+import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 
 import {
+  BROKEN_SLUG,
   EMPTY_FINISH,
   HOVER_SLUG,
   LISTING_PAGE_SIZE,
@@ -170,7 +172,8 @@ test.describe('listing experience', () => {
     await expect(group.locator('li').nth(8).locator('input')).toBeFocused();
     // Toggling a value keeps the group expanded (the swatch input itself is visually hidden).
     await group.locator('label', { hasText: 'Oak' }).click();
-    await expect(page).toHaveURL(/attributeValueIds=fin-oak.*more=FINISH/);
+    // The URL changes when the server's answer lands; give it room under a parallel run.
+    await expect(page).toHaveURL(/attributeValueIds=fin-oak.*more=FINISH/, { timeout: 15_000 });
     await expect(group.locator('li')).toHaveCount(10);
   });
 
@@ -250,5 +253,99 @@ test.describe('listing experience', () => {
     expect(Math.round(roomBox?.x ?? -1)).toBe(Math.round(box.x));
     expect(await track.boundingBox()).toEqual(box);
     await expect(page).toHaveURL(/\/fixture-seating$/);
+  });
+});
+
+const axe = async (page: Page) =>
+  (
+    await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze()
+  ).violations.map(
+    (violation) =>
+      `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`,
+  );
+
+/** Prompt 05 §1 rows not covered above: sort, aligned rows, failure, accessibility. */
+test.describe('listing quality', () => {
+  test('sorting behaves like filtering: canonical URL, noindex, the new order', async ({
+    page,
+  }) => {
+    await page.goto('/fixture-seating');
+    await page.locator('select[name="sort"]').selectOption('PRICE_ASC');
+    await expect(page).toHaveURL(/[?&]sort=PRICE_ASC(&|$)/);
+    const cheapest = [...listingCards].sort((a, b) => a.pricePaise - b.pricePaise)[0];
+    await expect(cardLink(page, 0)).toHaveAttribute('href', `/products/${cheapest?.slug}`);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  });
+
+  test('a row of cards lines up its prices, whatever the name length', async ({ page }) => {
+    await page.goto('/fixture-seating');
+    const rows = await page.locator('[data-product-card]').evaluateAll((cards) => {
+      const top = Math.round(cards[0]?.getBoundingClientRect().top ?? 0);
+      return cards
+        .filter((card) => Math.round(card.getBoundingClientRect().top) === top)
+        .map((card) =>
+          Math.round(card.querySelector('[data-card-price]')?.getBoundingClientRect().top ?? -1),
+        );
+    });
+    expect(rows.length).toBeGreaterThan(1);
+    expect(Math.max(...rows) - Math.min(...rows)).toBeLessThanOrEqual(1);
+  });
+
+  test('a listing that fails to load says so calmly, offers a retry and keeps the page', async ({
+    page,
+  }) => {
+    const response = await page.goto(`/${BROKEN_SLUG}`);
+    expect(response?.status()).toBe(200);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fixture broken listing');
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'We couldn’t load these products' }),
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Try again' })).toHaveAttribute(
+      'href',
+      `/${BROKEN_SLUG}`,
+    );
+    await expect(page.locator('body')).not.toContainText(/raw backend text|INTERNAL_ERROR/);
+  });
+
+  test('axe is clean on a landing, filtered, zero results, a collection and a SERVICE page', async ({
+    page,
+  }) => {
+    for (const path of [
+      '/fixture-seating',
+      '/fixture-seating?attributeValueIds=fin-oak&inStockOnly=true',
+      `/fixture-seating?attributeValueIds=${EMPTY_FINISH}`,
+      '/collections/fixture-edit',
+      '/fixture-interiors',
+    ]) {
+      await page.goto(path);
+      expect(await axe(page), path).toEqual([]);
+    }
+  });
+
+  test('@mobile axe is clean with the filter sheet open', async ({ page }) => {
+    await page.goto('/fixture-seating?inStockOnly=true');
+    await page.locator('[data-open-filters]').click();
+    await expect(page.locator('[data-filters]')).toHaveAttribute('data-open', '');
+    expect(await axe(page)).toEqual([]);
+  });
+
+  test('keyboard: skip to products, reach a filter, toggle it; the count is announced', async ({
+    page,
+  }) => {
+    await page.goto('/fixture-seating');
+    const skip = page.getByRole('link', { name: 'Skip to products' });
+    await skip.focus();
+    await expect(skip).toBeInViewport();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-results]')).toBeFocused();
+    const inStock = page.getByRole('checkbox', { name: /In stock/ });
+    await inStock.focus();
+    await page.keyboard.press('Space');
+    await expect(page).toHaveURL(/inStockOnly=true/);
+    await expect(inStock).toBeFocused();
+    await expect(inStock).toBeChecked();
+    await expect(page.locator('[data-result-count]')).toHaveAttribute('aria-live', 'polite');
   });
 });
