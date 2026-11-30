@@ -37,14 +37,14 @@ as written. Finish with the handoff it specifies.
 | 03B | [03B-structure-responsive-pass.md](03B-structure-responsive-pass.md): two-pane mega panel, card v2 structure, shorter home, clean dev console | `frontend_clearwood` | **DONE + verified** (2026-10-07): HEAD `1fa70b2`; the lead re-ran `npm run verify` (193 tests, 7/7 gates) and `npm run e2e:dev` (2/2) | sent to the reviewer |
 | 05 | [05-catalog-browse.md](05-catalog-browse.md): landings, listings, filters, collections | `frontend_clearwood` | **DONE** (2026-11-30): `npm run verify`, `npm run e2e`, `npm run e2e:dev` and `npm run e2e:real` green; B9 proofs restored; see `docs/PROGRESS.md` | lead + reviewer |
 | 06 | [06-product-detail.md](06-product-detail.md): product detail page | `frontend_clearwood` | **DONE** (2026-11-30): `npm run verify`, `npm run e2e`, `npm run e2e:dev` and `npm run e2e:real` green; B9 proofs restored; see `docs/PROGRESS.md` | lead + reviewer |
-| 07 | [07-home-cms.md](07-home-cms.md): home and CMS content | `frontend_clearwood` | **READY** (finalised 2026-11-30 with the lead's 10 decisions): run after 06 | lead + reviewer |
-| 08 | search | `frontend_clearwood` | PLANNED | lead |
+| 07 | [07-home-cms.md](07-home-cms.md): home and CMS content | `frontend_clearwood` | **DONE** (2026-12-01): `npm run verify`, `npm run e2e`, `npm run e2e:dev` and `npm run e2e:real` green; B9 proofs restored; see `docs/PROGRESS.md` | lead + reviewer |
+| 08 | [08-search.md](08-search.md): search combobox and results | `frontend_clearwood` | **DRAFT** (2026-12-01): the lead finalises it before it is run | lead |
 | 09 | cart-wishlist | `frontend_clearwood` | PLANNED | lead |
 | 10 | auth-account | `frontend_clearwood` | PLANNED | lead |
 | 11 | checkout-orders | `frontend_clearwood` | PLANNED | lead + reviewer |
 | 12 | hardening-launch | `frontend_clearwood` | PLANNED | lead + reviewer |
 
-**Order**: 01 ✓ → 02A ✓ → 03 ✓ → 03B ✓ → 05 ✓ → 06 ✓ → **07** → 08 → 09 → 10 → 11 → 12, with 02B in
+**Order**: 01 ✓ → 02A ✓ → 03 ✓ → 03B ✓ → 05 ✓ → 06 ✓ → 07 ✓ → **08** → 09 → 10 → 11 → 12, with 02B in
 a backend window any time before 09. Real photos come later from the owner, through the admin; no
 prompt waits for them. (The old Prompt 04, design system and shell, was merged into 03.)
 
