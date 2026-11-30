@@ -225,17 +225,30 @@ test.describe('listing experience', () => {
     const track = card.locator('[data-track]');
     await track.scrollIntoViewIfNeeded();
     const box = await track.boundingBox();
-    expect(await track.evaluate((element) => element.scrollWidth / element.clientWidth)).toBe(2);
+    if (!box) throw new Error('the track has a box');
     await page.waitForLoadState('networkidle');
     expect(requested).toEqual([]);
 
-    await track.evaluate((element) => element.scrollTo({ left: element.clientWidth }));
+    // A real swipe (touch events, right to left) across the card's frame.
+    const cdp = await page.context().newCDPSession(page);
+    const y = box.y + box.height / 2;
+    const at = (share: number) => [{ x: box.x + box.width * share, y }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0.85) });
+    for (const share of [0.8, 0.7, 0.55, 0.4, 0.25, 0.15]) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(share) });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
     const room = card.locator('img[aria-hidden="true"]');
     await expect
       .poll(() => room.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
       .toBe(true);
     expect(requested.length).toBeGreaterThan(0);
     await expect(track.locator('xpath=..')).toHaveAttribute('data-slide', '');
+    // The room shot is in the frame, the frame has not moved, and the swipe opened nothing.
+    const roomBox = await room.boundingBox();
+    expect(Math.round(roomBox?.x ?? -1)).toBe(Math.round(box.x));
     expect(await track.boundingBox()).toEqual(box);
+    await expect(page).toHaveURL(/\/fixture-seating$/);
   });
 });

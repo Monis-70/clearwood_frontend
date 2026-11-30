@@ -460,9 +460,10 @@ html[data-header-condensed] [data-listing-toolbar] {
 }
 
 /*
- * Prompt 05 B1: on touch, a card with a room shot is a two-slide scroll-snap track. Vertical
- * scrolling stays the page's (pan-x pan-y); a tap still follows the card's link. Mouse users keep
- * the zero-JavaScript crossfade.
+ * Prompt 05 B1: on touch, a card with a room shot is a two-slide track moved by transforms (the
+ * card island follows the finger and snaps; no scroll container, so no extra tab stop). Vertical
+ * scrolling and pinch-zoom stay the browser's; a tap still follows the card's link. Mouse users
+ * keep the zero-JavaScript crossfade.
  */
 .cw-dots {
   display: none;
@@ -471,16 +472,8 @@ html[data-header-condensed] [data-listing-toolbar] {
 @media (hover: none), (pointer: coarse) {
   [data-track] {
     display: flex;
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    touch-action: pan-x pan-y;
-    scrollbar-width: none;
-  }
-
-  [data-track]::-webkit-scrollbar {
-    display: none;
+    overflow: hidden;
+    touch-action: pan-y pinch-zoom;
   }
 
   [data-track] img {
@@ -489,8 +482,12 @@ html[data-header-condensed] [data-listing-toolbar] {
     flex: 0 0 100%;
     width: 100%;
     height: 100%;
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
+    transform: translateX(var(--cw-shift, 0%));
+    transition: transform var(--d-2) var(--ease-out);
+  }
+
+  [data-track][data-dragging] img {
+    transition: none;
   }
 
   [data-track] img[aria-hidden='true'] {

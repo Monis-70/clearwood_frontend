@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import Link from 'next/link';
 import { act } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { cardImage } from '@/tests/fixtures/media';
 import { productCard } from '@/tests/fixtures/product';
@@ -12,19 +12,19 @@ import { ProductCard } from './product-card';
 const { prefetch } = vi.hoisted(() => ({ prefetch: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ prefetch }) }));
 
-const pointer = (type: string, target: Element, pointerType: string, init: MouseEventInit = {}) => {
-  const event = new MouseEvent(type, { bubbles: true, ...init });
-  Object.defineProperty(event, 'pointerType', { value: pointerType });
-  target.dispatchEvent(event);
-};
+afterEach(() => vi.unstubAllGlobals());
 
-const scrollTo = (track: HTMLElement, left: number) => {
-  Object.defineProperty(track, 'scrollLeft', { value: left, configurable: true });
-  fireEvent.scroll(track);
+const pointer = (type: string, target: Element, pointerType: string, init: MouseEventInit = {}) => {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, ...init });
+  Object.defineProperty(event, 'pointerType', { value: pointerType });
+  Object.defineProperty(event, 'pointerId', { value: 1 });
+  target.dispatchEvent(event);
+  return event;
 };
 
 describe('CardInteractions (Prompt 05 B1)', () => {
-  it("loads a card's room shot only once its track is swiped, then follows the slide", () => {
+  it("fetches a card's room shot only when a swipe starts, follows the finger and snaps", () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
     const card = productCard({
       image: cardImage(),
       hoverImage: cardImage({ mediaId: 'media-hover', alt: 'In a room' }),
@@ -38,22 +38,35 @@ describe('CardInteractions (Prompt 05 B1)', () => {
     const track = container.querySelector<HTMLElement>('[data-track]');
     const hover = track?.querySelector<HTMLImageElement>('img[aria-hidden="true"]');
     if (!track || !hover) throw new Error('a card with a hover image renders a track');
+    Object.defineProperty(track, 'clientWidth', { value: 300, configurable: true });
+    const touch = (type: string, x: number, y = 100) =>
+      pointer(type, track, 'touch', { clientX: x, clientY: y });
     const webp = hover.parentElement?.querySelector('source[type="image/webp"]');
     expect(hover.getAttribute('src')).toMatch(/^data:image\/gif/);
+
+    // A finger that scrolls the page past the card costs nothing.
+    touch('pointerdown', 200);
+    touch('pointermove', 203, 160);
+    touch('pointerup', 203, 160);
     expect(hover).not.toHaveAttribute('srcset');
 
-    // A finger that only scrolls the page past the card costs nothing.
-    pointer('pointerdown', track, 'touch');
-    expect(hover).not.toHaveAttribute('srcset');
-
-    Object.defineProperty(track, 'clientWidth', { value: 300, configurable: true });
-    scrollTo(track, 240);
+    touch('pointerdown', 250);
+    touch('pointermove', 230);
     expect(hover.getAttribute('srcset')).toBe(webp?.getAttribute('srcset'));
     expect(hover.getAttribute('srcset')).toMatch(/\.webp \d+w/);
     expect(hover).toHaveAttribute('loading', 'eager');
+    expect(track.style.getPropertyValue('--cw-shift')).toBe('-20px');
+    touch('pointermove', 60);
+    touch('pointerup', 60);
+    expect(track.style.getPropertyValue('--cw-shift')).toBe('-100%');
     expect(track.parentElement).toHaveAttribute('data-slide');
+    // The click that ends the swipe does not open the product.
+    expect(pointer('click', track, 'touch').defaultPrevented).toBe(true);
 
-    scrollTo(track, 0);
+    touch('pointerdown', 60);
+    touch('pointermove', 260);
+    touch('pointerup', 260);
+    expect(track.style.getPropertyValue('--cw-shift')).toBe('0%');
     expect(track.parentElement).not.toHaveAttribute('data-slide');
   });
 
