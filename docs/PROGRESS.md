@@ -4,6 +4,41 @@
 
 ---
 
+## 2026-11-30 — Prompt 05 (catalog browse): COMPLETE
+
+**Complete.** `npm run verify` green (258 tests, 7/7 gates, `/` 143.6 KB JS, CSS 12.5 KB);
+`npm run e2e` 36/36 (9 new listing baselines; the 7 existing ones unchanged); `npm run e2e:dev`
+4/4; `npm run e2e:real` 12/12 (was 10/12).
+
+**Done (from the resume point below)**
+
+* B1: on touch, a card with a room shot is a swipeable two-slide track, fetched only on the first
+  swipe, with dots, no layout shift and reduced motion respected; one shell-level island also
+  prefetches marked site links after 150 ms of hover (never tel:, mailto:, other hosts; product
+  links once Prompt 06 exists) (D31).
+* B4: the toolbar sticks under the header and moves with its condense/reveal; the rail follows;
+  phones keep one toolbar row and reach the sheet mid-list (D31).
+* HTML: the 24-card `/products` from 60.5 to **54.8 KB gzip** (budget 60), `/` 48.8 → 44.8 KB (D30).
+* §1 rows: "Show more" keeps the scroll and focuses the first new card; back navigation restores
+  the filtered, extended listing and its scroll position. This needed fixes for Next's hidden
+  preserved pages (duplicate ids), Link clicks and scroll restoration (D29).
+* B9: eight admin-UI proofs on the real stack (rename + 301, move product, Proof collection,
+  curated order in a category and a collection, non-filterable attribute, out of stock,
+  deactivated child, category banner), each visible in 0.1–4 s through instant refresh and
+  restored; `probe:local` identical before/after; exact admin-API snapshot diff with the residuals
+  listed (`.artifacts/screens/05/NOTES.md`).
+* B10 captures at 1366/1440/1920/412/390/375 (listing, filtered, sheet, zero results, SERVICE):
+  no overflow, no console errors. B11 at 390, 4× CPU, 150 ms RTT: LCP 920–1224 ms, CLS 0.
+  JS per listing route 146.8 KB vs `/` 143.9 KB (+2.9 KB, budget +8); filter commit median 80 ms;
+  "Show more" 20.0 KB RSC.
+* `e2e:real` independent of local data (D32); `verify-production.sh` checks the catalog routes
+  (live category 200, `/products` 200, unknown 404, nested 301), documented in DEPLOY.md step 8.
+* Prompt 06 drafted (`docs/prompts/06-product-detail.md`, DRAFT, not run).
+
+**Next step**: the lead finalises Prompt 06 (product detail), then 07 (home/CMS).
+
+---
+
 ## 2026-11-30 — Prompt 05 (catalog browse): PARTIAL (Part A complete, Part B core)
 
 **Partial.** `npm run verify` green (254 tests, 7/7 gates, listing routes 144.3 KB JS vs `/`

@@ -779,7 +779,70 @@ before launch). Prompt 06 adds `/products/{slug}` the same way.
   the compact chip rail at every width, which keeps the first product row in view.
 * **Frames**: tiles and the header band use `--r-md` (14 px) (owner direction, 2026-09-30).
 
-**Not built in this session (Prompt 05 PARTIAL)**: the touch image track and the delegated
-hover-prefetch island (B1), the sticky toolbar following `--cw-header-collapse` (B4), the B9
-admin-UI proofs, the B10 full capture set, the B11 vitals, the visual-regression baselines for
-listing states (B12).
+The rest of Part B (B1, B4, B9–B12) was finished in the next session: D29–D32.
+
+## D29 — Listings next to Next's preserved pages (Prompt 05, 2026-11-30)
+
+**Context.** With `cacheComponents`, Next keeps a visited page's DOM, hidden (React
+`<Activity>`), for back/forward: after `/sofas` → `/chairs` the document holds two listings, two
+`#listing-form`, two `#results` (measured: 31 cards in the DOM, 13 visible). Back on `/sofas`, the
+hidden copy could come first, so `getElementById` bound the enhancer to the wrong form. Three more
+findings from the new e2e rows: `useTransition` never became pending (`router.replace` returns no
+promise), so the grid never dimmed and "Show more" never moved focus; the listing's links are Next
+`<Link>`s, whose React handler navigates (a push) before a bubbling document listener runs; and
+on back the browser's own scroll restoration (an element anchor) landed inside the hidden page.
+
+**Decision.** (1) Element ids are unique per rendered state: `listingIds(state)`, an FNV-1a hash
+of the state URL (`listing-form-…`, `filters-…`, `results-…`). (2) The enhancer attaches its
+listeners once, resolves elements by the current ids when an event happens, and only acts on its
+own listing (`[data-listing]` contains the link). (3) Clicks are taken in the capture phase, so
+listing links become `router.replace` (no history entry per filter) and Link sees
+`defaultPrevented`. (4) The grid is `aria-busy` from the click until the server's answer is on
+screen: an effect keyed on the state's ids runs the follow-up (focus the first new card after
+"Show more", the first new value after "Show all", re-sync uncontrolled inputs), with a 10 s
+fallback. (5) The scroll position is kept in the listing's own history entry
+(`history.replaceState({...state, cwY})`, after scrolling settles and synchronously on any link
+click). When that state is shown again the listing restores it, with `scrollRestoration` set to
+`manual` for that one traversal and once more after the swap's layout.
+
+**Evidence.** `e2e/catalog.spec.ts`: "Show more" keeps the scroll and focuses card 13; back
+navigation restores the filtered page-2 listing and its scroll (± 80 px) and the restored listing
+filters itself; "Show all" focuses value 9 and stays expanded when a value is toggled.
+
+## D30 — The listing HTML budget (Prompt 05, 2026-11-30)
+
+Every server-rendered byte ships twice (the HTML and the RSC payload, ~2/3 of the page's gzip).
+The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.8 → 44.8 KB):
+* facet options are one compact `<label class="cw-opt">` each (classes in `globals.css`);
+* a long facet group renders 8 values plus its selected ones; "Show all N" is a real `nofollow`
+  link to `?more=KEY#facet-KEY` (view state: not canonical, kept through the form's hidden
+  field and the proxy's rupee 307, validated `[A-Za-z0-9_-]{1,64}`);
+* the mobile drawer's client props carry only what it renders (`DrawerEntry`: no ids, no empty
+  fields; rows keyed by position, panels by depth);
+* card heading ids come from the slug, already in the href (gzip back-reference), not the id;
+* the More panel no longer repeats mega-item children.
+
+## D31 — One card island, and a toolbar that follows the header (Prompt 05, 2026-11-30)
+
+* **One shell-level island** (`CardInteractions`, mounted once in `DeviceShell`) for every card
+  and tile: on touch, a card with a room shot is a two-slide scroll-snap track; the room shot is
+  fetched only when that track is first swiped (a finger scrolling the page past a card costs
+  nothing), dots follow the slide, and cards keep a fixed frame (no layout shift). With a mouse,
+  links marked `data-prefetch` (category tiles, sub-category chips, related categories) prefetch
+  after 150 ms of hover intent, once, site paths only. Product cards are not prefetched until
+  `/products/{slug}` exists (`PRODUCT_PAGES_LIVE`, Prompt 06): a prefetched 404 costs a render.
+* **Sticky toolbar** (B4): the page's own header publishes `--cw-header-height`,
+  `--cw-header-collapse` and `data-header-condensed` on `:root` (`HeaderBehaviour publish`); the
+  toolbar sticks under it and the desktop rail under the toolbar, both moving with the same
+  transform, duration and easing (no overlap, CLS 0). On phones the toolbar is one row (Filters ·
+  count · sort; "Sort by" is screen-reader text below 768).
+
+## D32 — Tests that do not depend on local data (Prompt 05, 2026-11-30)
+
+* `e2e:real` picks the new arrival that meets each test's precondition (a non-square upload with
+  SQUARE renditions; a hover image the square frame can show) from the API, finds it on `/` by its
+  link, and fails with the slugs it checked when none qualifies. Local QA data is never edited.
+* The fake API's listing behaves like the API: a 40-piece pool, `page`/`limit`, finish, stock and
+  price filters with counts that ignore their own group, a 10-value swatch facet (folding), a
+  zero-results finish, a SERVICE category outside the tree (home and menus unchanged), and the
+  admin page size (12), so "Show more", back navigation and the B12 baselines run against it.
