@@ -20,6 +20,13 @@ const PAGES = [
   '/stores',
 ];
 
+/**
+ * The media resolver's dev hint when an uploaded image is cropped to its slot's ratio (it still
+ * renders): guidance about local data (a QA store photo at 1.6 in the 3:2 store frame), not a
+ * code fault. Its other hint (no usable rendition at all) still fails the test.
+ */
+const MEDIA_HINT = /no rendition matches the [\d.]+ frame; cropping the [\d.]+ image to it/;
+
 /** Loads a page, scrolls it so lazy images load, and leaves time for hydration to report. */
 async function visit(page: Page, path: string) {
   await page.goto(path);
@@ -81,6 +88,7 @@ test.describe('dev console (next dev, local stack)', () => {
     // next dev only: global-not-found preloads its own globals.css chunk while the page uses the
     // app's combined chunk (Turbopack); production 404s are checked clean in e2e-real (D27).
     guard.allow(/src_app_globals_[a-z0-9]+\.css was preloaded using link preload but not used/);
+    guard.allow(MEDIA_HINT);
     for (const path of PAGES) await visit(page, path);
     for (const path of await contentPaths(page)) await visit(page, path);
 
@@ -121,6 +129,7 @@ test.describe('dev console (next dev, local stack)', () => {
     // :3101 are), so the product view beacon is refused there; e2e:real checks it on :3101.
     guard.allow(/status of 403/, /\/catalog\/products\/[^/]+\/view$/);
     guard.allow(/src_app_globals_[a-z0-9]+\.css was preloaded using link preload but not used/);
+    guard.allow(MEDIA_HINT);
     for (const path of PAGES) await visit(page, path);
     for (const slug of await productSlugs(page)) await visit(page, `/products/${slug}`);
     for (const path of await contentPaths(page)) await visit(page, path);
