@@ -100,9 +100,8 @@ echo "== Storefront pages"
 [[ "$(status_of "$SITE/")" == "200" ]] && pass "/ answers 200" || fail "/ does not answer 200"
 tree="$(curl -s --max-time 20 "${API}/catalog/categories/tree")"
 rail="$(curl -s --max-time 20 "${API}/catalog/new-arrivals?limit=1")"
-category="$(grep -oE '"slug":"[^"]+"' <<<"$tree" | head -n 1 | cut -d'"' -f4)"
 product="$(grep -oE '"slug":"[^"]+"' <<<"$rail" | head -n 1 | cut -d'"' -f4)"
-for path in ${category:+"/$category"} ${product:+"/products/$product"} /collections /search /cart /checkout /account /wishlist /track-order /help /faq /stores /contact-us /about-us; do
+for path in ${product:+"/products/$product"} /collections /search /cart /checkout /account /wishlist /track-order /help /faq /stores /contact-us /about-us; do
   code="$(status_of "$SITE$path")"
   case "$code" in
     200) pass "$path -> 200" ;;
@@ -110,8 +109,30 @@ for path in ${category:+"/$category"} ${product:+"/products/$product"} /collecti
     *) fail "$path -> $code" ;;
   esac
 done
-[[ "$(status_of "$SITE/no-such-page-$RANDOM")" == "404" ]] && pass "unknown URL -> 404" || fail "unknown URL does not answer 404"
 [[ "$(status_of "$SITE/_cw/status")" == "404" ]] && pass "/_cw/status is not public" || fail "/_cw/status is public"
+
+# Category URLs are decided in the storefront's proxy, which asks the API's resolver: these fail
+# when the proxy cannot reach the API (CLEARWOOD_API_ORIGIN) or nginx rewrites the Host header.
+echo "== Catalog routes"
+root="$(grep -oE '"slug":"[^"]+"' <<<"$tree" | head -n 1 | cut -d'"' -f4)"
+nested="$(grep -oE '"path":"[^"/]+/[^"]+"' <<<"$tree" | head -n 1 | cut -d'"' -f4)"
+if [[ -z "$root" ]]; then
+  warn "the category tree is empty: no live category to check"
+else
+  code="$(status_of "$SITE/$root")"
+  [[ "$code" == "200" ]] && pass "live category /$root -> 200" || fail "live category /$root -> $code (can the storefront reach the API? CLEARWOOD_API_ORIGIN)"
+fi
+code="$(status_of "$SITE/products")"
+[[ "$code" == "200" ]] && pass "/products -> 200" || fail "/products -> $code"
+code="$(status_of "$SITE/no-such-page-$RANDOM")"
+[[ "$code" == "404" ]] && pass "unknown path -> 404" || fail "unknown path -> $code (expected 404)"
+if [[ -z "$nested" ]]; then
+  warn "no nested category in the tree: the 301 for nested paths was not checked"
+else
+  answer="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$SITE/$nested")"
+  expected="$SITE/${nested##*/}"
+  [[ "$answer" == "301 $expected" ]] && pass "nested /$nested -> 301 /${nested##*/}" || fail "nested /$nested answered '$answer', expected '301 $expected' (nginx must pass Host and X-Forwarded-Proto)"
+fi
 
 echo "== Sitemap and robots"
 robots="$(curl -s --max-time 20 "$SITE/robots.txt")"

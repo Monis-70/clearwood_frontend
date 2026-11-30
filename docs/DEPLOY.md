@@ -173,6 +173,26 @@ curl -sI https://www.clearwoodfurnitures.shop/_cw/status | head -n 1            
 pm2 ls && pm2 logs clearwood-storefront --lines 30 --nostream
 ```
 
+Then the full read-only check (it changes nothing and prints no secret; run it after every
+release too):
+
+```bash
+cd /var/www/clearwood-storefront/kit
+WWW_HOST=www.clearwoodfurnitures.shop ADMIN_HOST=admin.clearwoodfurnitures.shop \
+APEX_HOST=clearwoodfurnitures.shop BACKEND_ENV=/path/to/the/api/.env \
+  bash deploy/scripts/verify-production.sh      # ends with "Summary: 0 FAIL, n WARN"
+```
+
+Among others it checks the catalog routes, which depend on the storefront's proxy reaching the
+API's path resolver (`CLEARWOOD_API_ORIGIN`): the first root category of
+`/api/v1/catalog/categories/tree` answers 200, `/products` answers 200, an unknown path answers
+404 and a nested category path (`/{root}/{child}`, from the tree's `path`) answers 301 to
+`https://www…/{child}`. A 404 for a live category means the proxy cannot reach the API; a 301 to
+`http://` or `localhost` means nginx is not passing `Host` and `X-Forwarded-Proto`. WARN lines for
+pages that are not built yet are expected. For a dry run against a local production build:
+`SCHEME=http WWW_HOST=localhost:3101 API_PORT=7181 APP_PORT=3101 bash deploy/scripts/verify-production.sh`
+(TLS, robots and `/_cw/status` lines then fail by design).
+
 ## 9. Every later release
 
 ```bash
