@@ -17,6 +17,13 @@ export const SIZES = {
   hero: '100vw',
   /** PDP hero image (58 % column from 1024). */
   pdpHero: '(min-width: 1024px) 58vw, 100vw',
+  /** PDP gallery images after the first: pairs in the 58 % column; full-bleed slides on phones. */
+  pdpPair: '(min-width: 1024px) 29vw, 100vw',
+  /** PDP thumbnails (64 px squares) and the dimension sheet. */
+  pdpThumb: '64px',
+  pdpSheet: '(min-width: 1024px) 640px, 92vw',
+  /** The lightbox: the whole viewport, so the largest rendition wins on large screens. */
+  lightbox: '100vw',
   /** Footer image panel, alone: the wide container minus its gutters. */
   footerPanel:
     '(min-width: 1440px) 1360px, (min-width: 1280px) calc(100vw - 80px), (min-width: 1024px) calc(100vw - 64px), (min-width: 768px) calc(100vw - 48px), (min-width: 480px) calc(100vw - 40px), calc(100vw - 32px)',

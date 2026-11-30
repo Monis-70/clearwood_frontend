@@ -68,7 +68,14 @@ export const catalogRoutes = {
     auth: 'opt',
     cache: c(120, 'catalog', 'product:{slug}'),
   }),
-  price: e('GET', '/catalog/products/{slug}/price', { auth: 'opt' }),
+  /**
+   * Server renders only (guests, quantity 1): kept 60 s and expired with the product by the
+   * `catalog` tag, so a warm render makes no API call. The browser asks again on every change.
+   */
+  price: e('GET', '/catalog/products/{slug}/price', {
+    auth: 'opt',
+    cache: c(60, 'catalog', 'product:{slug}'),
+  }),
   related: e('GET', '/catalog/products/{slug}/related', {
     auth: 'opt',
     cache: c(120, 'catalog', 'product:{slug}'),
