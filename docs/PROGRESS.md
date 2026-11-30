@@ -7,7 +7,7 @@
 ## 2026-11-30 — Prompt 06 (product detail): COMPLETE
 
 **Complete.** `npm run verify` green (285 tests, 7/7 gates, `/` 144.4 KB JS, CSS 13.3 KB);
-`npm run e2e` 72/72 (10 new product page baselines; the 16 existing ones unchanged);
+`npm run e2e` 73/73 (10 new product page baselines; the 16 existing ones unchanged);
 `npm run e2e:dev` 4/4; `npm run e2e:real` 18/18. The prompt was finalised with the lead's 14
 decisions (READY), then run.
 
@@ -38,16 +38,20 @@ decisions (READY), then run.
 * SEO: title and description with fallbacks, absolute JSON-LD Product + Offer (price from
   `/price`) + BreadcrumbList. Back from a product page restores the listing (filters, pages,
   scroll), e2e-tested.
-* JS: product page 151.7 KB vs `/` 144.7 KB (+7.0, budget +8) (D37); on demand: variant change
-  7.2 KB, lightbox 15.2 KB, mini cart 11.7 KB. HTML 45.0–46.5 KB gzip (budget 60).
-* B11 (production build, 390, 4× CPU, 150 ms RTT): LCP 1.10–1.20 s, CLS 0. At 1440: LCP 912 ms,
-  CLS 0.0021 (the header's "More" measuring, D25, not the product page).
+* JS (measured like `bundle:report`): product page 149.9 KB vs `/` 144.4 KB (+5.5; budgets
+  `/` + 8 and the 150 KB cap), now guarded by an e2e test on the production build (D37); on
+  demand: variant change 7.4 KB, lightbox 15.2 KB, mini cart 11.9 KB. HTML 45.0–46.5 KB gzip
+  (budget 60).
+* B11 (production build, 390, 4× CPU, 150 ms RTT): LCP medians 1.08–1.13 s, CLS 0 (three
+  products). At 1440: LCP 0.90–0.91 s, CLS 0.0007–0.0044, all of it the header's main
+  navigation measuring its "More" menu (D25), on `/` and `/products` too, not the product page.
 * B10 captures at 1366/1440/1920/412/390/375 in `.artifacts/screens/06/` (with `NOTES.md` and the
   design QA). B12: 10 baselines (in stock, out of stock, made to order, customisable, lightbox
   open, at 1440 and 390).
 * Fake API product fixtures (variants, impossible combinations, out of stock, made to order,
-  customisable, no images, cart writes); 20 product e2e tests incl. axe on the page, lightbox and
-  mini cart and a keyboard walkthrough; `e2e:real` picks qualifying products from the API (D32);
+  customisable, no images, cart writes); 21 product e2e tests incl. axe on the page, lightbox and
+  mini cart, a keyboard walkthrough and the JS/HTML budgets; `e2e:real` picks qualifying products
+  from the API (D32);
   `e2e:dev` covers a product page; `verify-production.sh` checks a live product (200) and an
   unknown one (404), documented in DEPLOY.md step 8.
 * B9: eight admin-UI proofs, each visible on the storefront through instant refresh and restored:

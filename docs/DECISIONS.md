@@ -922,17 +922,26 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
 
 ## D37 — The product page's JavaScript (Prompt 06, 2026-11-30)
 
-* Budget `/` + 8 KB gzip. Measured: 151.7 KB against `/` 144.7 (+7.0). This is 1.7 KB above the
-  150 KB per-page figure of DESIGN_LANGUAGE §11; the lead's per-prompt budget allows it.
+* Budgets: `/` + 8 KB gzip and the 150 KB per-page cap (DESIGN_LANGUAGE §11). Measured like
+  `bundle:report` (the scripts the HTML loads, `noModule` excluded, gzip level 9): **149.9 KB**
+  against `/` 144.4 (+5.5), 0.1 KB under the cap. In the browser until network idle (gzip level
+  6) it is 151.3 KB against 144.7: the gzip level, plus the relation rails' 1.1 KB chunk, which
+  loads when the rails come within 600 px.
+* `bundle:report` sees only prerendered pages, so an e2e test on the production build measures
+  the product page the same way and fails above either budget or above 60 KB of HTML
+  (`e2e/product.spec.ts`, "product page budgets"). The margin under the cap is thin: growth in
+  the shared shell reaches the product page first.
 * How: client islands use `clsx`, not tailwind-merge (8.6 KB; `ResponsiveImage` keeps its exact
   class output); picture helpers (`src/lib/media/markup.ts`) and a dependency-free number and
   money formatter (`formatPaise`, pinned to `formatINR` by a test) stay apart from heavier
   modules; the first gallery and the swatches are drawn on the server (the image component loads
-  with the first variant change); the lightbox, mini cart, API client, customise panel and sticky
-  bar load on first use; the delivery check (first focus, a remembered pincode, or 4 s) and the
-  relation rails (near the viewport) hydrate through a gated `React.lazy` that keeps the server's
-  HTML in place. `ProductRail` moved to its own module, so listings no longer reference the rail's
-  client code (`/products` 147.6 → 146.8 KB).
+  with the first variant change); each variant's availability line is worded on the server, and
+  the price view for a variant change is built in the lazy API chunk; the lightbox, mini cart,
+  API client, customise panel and sticky bar load on first use; the delivery check (first focus,
+  a remembered pincode, or 4 s) and the relation rails (near the viewport) hydrate through a
+  gated `React.lazy` that keeps the server's HTML in place. `ProductRail` moved to its own
+  module, so listings no longer reference the rail's client code (`/products` 147.6 → 146.8 KB
+  in the browser).
 
 ## D38 — CMS HTML is sanitised again on the server (Prompt 06, 2026-11-30)
 
