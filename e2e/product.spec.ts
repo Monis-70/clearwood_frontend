@@ -118,6 +118,8 @@ test.describe('product page: options, price and availability', () => {
     const velvet = page.getByRole('radio', { name: /^Velvet/ });
     await expect(velvet).toHaveAttribute('aria-disabled', 'true');
     await expect(velvet).toHaveAccessibleName(/Not available in Walnut/);
+    // Arrow keys work once the options have hydrated: roving focus leaves one tab stop per group.
+    await expect(velvet).toHaveAttribute('tabindex', '-1');
     await page.getByRole('radio', { name: 'Linen' }).focus();
     await page.keyboard.press('ArrowRight');
     await expect(velvet).toBeFocused();
@@ -390,9 +392,11 @@ test.describe('product page accessibility and the way back', () => {
     page,
   }) => {
     await page.goto('/products/fixture-card-6');
+    const four = page.getByRole('radio', { name: /^4-seater/ });
+    // Arrow keys work once the options have hydrated: roving focus leaves one tab stop per group.
+    await expect(four).toHaveAttribute('tabindex', '-1');
     await page.getByRole('radio', { name: '3-seater' }).focus();
     await page.keyboard.press('ArrowRight');
-    const four = page.getByRole('radio', { name: /^4-seater/ });
     await expect(four).toBeFocused();
     await expect(four).toHaveAttribute('aria-checked', 'true');
     await expect(page).toHaveURL(/variant=fx6-4/);
