@@ -82,4 +82,39 @@ describe('CountdownTimer (Prompt 07, lead decision 3)', () => {
     await act(async () => vi.advanceTimersByTime(1_000));
     expect(screen.getByRole('timer')).toHaveTextContent('00:00:54');
   });
+
+  it('holds while the pointer is on it, and shows the true time again when it leaves', async () => {
+    apiSays(ENDS_AT - 60_000);
+    render(<CountdownTimer endsAt={ENDS_AT} deadline={DEADLINE} />);
+    await act(async () => {});
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    await user.hover(screen.getByRole('timer'));
+    await act(async () => vi.advanceTimersByTime(3_000));
+    expect(screen.getByRole('timer')).toHaveTextContent('00:01:00');
+    await user.unhover(screen.getByRole('timer'));
+    expect(screen.getByRole('timer')).toHaveTextContent('00:00:57');
+    await act(async () => vi.advanceTimersByTime(1_000));
+    expect(screen.getByRole('timer')).toHaveTextContent('00:00:56');
+  });
+
+  it('holds while its button has keyboard focus; pressing it applies at once', async () => {
+    apiSays(ENDS_AT - 60_000);
+    render(<CountdownTimer endsAt={ENDS_AT} deadline={DEADLINE} />);
+    await act(async () => {});
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Pause the countdown' })).toHaveFocus();
+    await act(async () => vi.advanceTimersByTime(3_000));
+    expect(screen.getByRole('timer')).toHaveTextContent('00:01:00');
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Resume the countdown' })).toHaveFocus();
+    expect(screen.getByRole('timer')).toHaveTextContent('00:00:57');
+    await act(async () => vi.advanceTimersByTime(2_000));
+    expect(screen.getByRole('timer')).toHaveTextContent('00:00:57');
+    // Resumed with focus still on the button: it counts at once.
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('timer')).toHaveTextContent('00:00:55');
+    await act(async () => vi.advanceTimersByTime(1_000));
+    expect(screen.getByRole('timer')).toHaveTextContent('00:00:54');
+  });
 });

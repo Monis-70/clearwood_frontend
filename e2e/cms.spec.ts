@@ -199,7 +199,7 @@ test.describe('CMS blocks: motion (WCAG 2.2.2)', () => {
     await expect(hero.getByRole('button', { name: 'Pause slides' })).toBeVisible();
   });
 
-  test('the countdown counts against the API clock, not a device clock set years ahead', async ({
+  test('the countdown counts against the API clock, pauses, and holds while hovered or focused', async ({
     page,
   }) => {
     await page.clock.install({ time: new Date('2045-06-01T00:00:00Z') });
@@ -217,6 +217,30 @@ test.describe('CMS blocks: motion (WCAG 2.2.2)', () => {
     await deal.getByRole('button', { name: 'Resume the countdown' }).click();
     await page.clock.fastForward(3_000);
     await expect(timer).not.toHaveText(frozen ?? '');
+
+    // It holds while the pointer is on it, and shows the true time again when the pointer leaves.
+    // Held means two reads 3 s of clock apart agree (a tick already in flight just retries).
+    const holds = async () => {
+      let shown = '';
+      await expect(async () => {
+        shown = (await timer.textContent()) ?? '';
+        await page.clock.fastForward(3_000);
+        expect(await timer.textContent()).toBe(shown);
+      }).toPass({ timeout: 10_000 });
+      return shown;
+    };
+    await page.mouse.move(5, 450);
+    await timer.hover();
+    const hovered = await holds();
+    await page.mouse.move(5, 450);
+    await expect(timer).not.toHaveText(hovered);
+    // The same while keyboard focus is on its button.
+    const pause = deal.getByRole('button', { name: 'Pause the countdown' });
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await pause.focus();
+    const focused = await holds();
+    await pause.blur();
+    await expect(timer).not.toHaveText(focused);
   });
 
   test('the video loads only when asked for, from its allow-listed host', async ({
