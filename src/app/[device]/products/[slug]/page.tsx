@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { Container } from '@/components/layout/container';
@@ -14,10 +15,12 @@ import {
 } from '@/components/product/detail/product-sections';
 import { ViewBeacon } from '@/components/product/detail/view-beacon';
 import { Breadcrumbs, JsonLd } from '@/components/seo/structured-data';
+import { textLinkClasses } from '@/components/ui/button';
 import { fillPath } from '@/lib/api/endpoint';
 import { catalogRoutes } from '@/lib/api/endpoints';
 import { API_PREFIX } from '@/lib/api/prefix';
 import { getCategoryTree } from '@/lib/data/catalog';
+import { getCmsPage } from '@/lib/data/cms';
 import { getGallery, getProduct, getProductFaqs, getProductPrice } from '@/lib/data/product';
 import { getSettings } from '@/lib/data/settings';
 import { dimensionSheets, gallerySlides } from '@/lib/media/gallery';
@@ -25,7 +28,7 @@ import { resolveImage } from '@/lib/media/resolve';
 import { availabilityOf, priceView } from '@/lib/product/display';
 import { customisationFormKey, productJsonLd, productTrail } from '@/lib/product/seo';
 import { initialVariant, variantParam } from '@/lib/product/variants';
-import { absoluteUrl, productPath } from '@/lib/urls';
+import { absoluteUrl, CANCELLATION_PAGE_SLUG, pagePath, productPath } from '@/lib/urls';
 
 /**
  * Prompt 06: the product page. 200 / 301 / 404 are decided in the proxy before rendering (D27);
@@ -64,13 +67,38 @@ export default async function ProductPage({
     variantParam(detail.options, search.variant),
     fallback,
   );
-  const [items, breakdown, faqs, settings, tree] = await Promise.all([
+  const madeToOrder =
+    detail.stockStatus === 'MADE_TO_ORDER' ||
+    detail.variants.some((variant) => variant.stockStatus === 'MADE_TO_ORDER');
+  const [items, breakdown, faqs, settings, tree, terms] = await Promise.all([
     getGallery(detail.slug, deviceClass, variantId),
     getProductPrice(detail.slug, variantId),
     getProductFaqs(detail.slug),
     getSettings(),
     getCategoryTree(),
+    // Prompt 07: the made-to-order notice links the live cancellation page, when there is one.
+    madeToOrder ? getCmsPage(CANCELLATION_PAGE_SLUG, deviceClass).catch(() => null) : null,
   ]);
+  const madeNote =
+    detail.manufacturingNote || terms ? (
+      <>
+        {detail.manufacturingNote ? (
+          <p className="mt-1 text-small text-ink-soft">{detail.manufacturingNote}</p>
+        ) : null}
+        {terms ? (
+          <p className="mt-2 text-small">
+            <Link
+              href={pagePath(terms.slug)}
+              prefetch={false}
+              data-prefetch=""
+              className={textLinkClasses}
+            >
+              Cancellation terms<span aria-hidden="true"> →</span>
+            </Link>
+          </p>
+        ) : null}
+      </>
+    ) : null;
 
   const active = detail.variants.filter((variant) => variant.isActive);
   // Each variant's availability line is worded here, so the buy box carries no wording code.
@@ -163,7 +191,7 @@ export default async function ProductPage({
                 header={<ProductHeader detail={detail} />}
                 footer={<AssuranceRow detail={detail} />}
                 priceNote={detail.priceNote}
-                madeNote={detail.manufacturingNote}
+                madeNote={madeNote}
                 swatches={swatches}
                 customise={detail.allowCustomization}
                 whatsapp={settings.whatsapp}

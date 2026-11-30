@@ -252,7 +252,7 @@ function OptionGroups({ swatches }: { swatches: SwatchImages }) {
 }
 
 /** §5.10 availability: one plain line, or the made-to-order notice. */
-function AvailabilityLine({ madeNote }: { madeNote: string | null }) {
+function AvailabilityLine({ madeNote }: { madeNote: ReactNode }) {
   const { availability } = usePdp();
   if (!availability) return null;
   if (availability.tone === 'made-to-order') {
@@ -260,7 +260,7 @@ function AvailabilityLine({ madeNote }: { madeNote: string | null }) {
       <div className="rounded-sm border-l-3 border-walnut bg-cream px-5 py-4">
         <p className="text-body font-medium text-ink">Made in our workshop, to your order</p>
         <p className="mt-1 text-small text-ink-soft">{availability.text}.</p>
-        {madeNote ? <p className="mt-1 text-small text-ink-soft">{madeNote}</p> : null}
+        {madeNote}
       </div>
     );
   }
@@ -293,7 +293,8 @@ export function BuyBox({
   header: ReactNode;
   footer: ReactNode;
   priceNote: string | null;
-  madeNote: string | null;
+  /** The made-to-order note and the "Cancellation terms" link, drawn on the server. */
+  madeNote: ReactNode;
   swatches: SwatchImages;
   customise: boolean;
   whatsapp: string | null;
