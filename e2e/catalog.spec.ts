@@ -187,6 +187,14 @@ test.describe('listing experience', () => {
     page,
   }) => {
     await page.goto('/fixture-seating');
+    // The header's island publishes its collapse on mount; scroll only once it listens.
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          document.documentElement.style.getPropertyValue('--cw-header-collapse'),
+        ),
+      )
+      .not.toBe('');
     const gap = async () => {
       const toolbar = await page.locator('[data-listing-toolbar]').boundingBox();
       const header = await page.locator('#site-header').boundingBox();
