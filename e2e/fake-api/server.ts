@@ -38,6 +38,14 @@ import {
   RENAMED_PRODUCT,
   serviceability,
 } from './pdp';
+import {
+  FAILING_SUGGEST,
+  SLOW_SUGGEST,
+  SLOW_SUGGEST_MS,
+  queryFilter,
+  searchFor,
+  suggestFor,
+} from './search';
 
 /**
  * A small, contract-faithful stand-in for the ClearWood API: the same envelopes
@@ -48,7 +56,8 @@ import {
 const PORT = Number(process.env.FAKE_API_PORT ?? 7998);
 const API = '/api/v1';
 
-type Route = (url: URL) => { status: number; data: unknown; error?: string } | null;
+type Answer = { status: number; data: unknown; error?: string; code?: string; details?: unknown };
+type Route = (url: URL) => Answer | null;
 
 const ok = (data: unknown) => ({ status: 200, data });
 const routes: Record<string, Route> = {
@@ -72,7 +81,10 @@ const routes: Record<string, Route> = {
   [`${API}/catalog/products`]: (url) =>
     url.searchParams.get('categorySlug') === BROKEN_SLUG
       ? { status: 500, data: null, error: 'Fixture listing failure (raw backend text)' }
-      : ok(listingFor(url)),
+      : ok(listingFor(url, queryFilter(url))),
+  // Prompt 08: one product listing for both, as the backend's `listProducts`.
+  [`${API}/search`]: (url) =>
+    searchFor(url, (request) => listingFor(request, queryFilter(request))),
   [`${API}/catalog/collections`]: () => ok(collections),
 };
 
@@ -262,8 +274,24 @@ async function write(request: IncomingMessage, response: ServerResponse, url: UR
 
 const server = createServer((request: IncomingMessage, response: ServerResponse) => {
   const url = new URL(request.url ?? '/', `http://127.0.0.1:${PORT}`);
-  calls.push(`${request.method} ${url.pathname}`);
+  calls.push(`${request.method} ${url.pathname}${url.search}`);
   if (url.pathname === '/__calls') return send(response, 200, { calls });
+  // Prompt 08: suggest answers late or fails for its fixture queries.
+  if (request.method === 'GET' && url.pathname === `${API}/search/suggest`) {
+    const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
+    if (q.startsWith(FAILING_SUGGEST)) {
+      return send(response, 500, {
+        success: false,
+        error: { code: 'INTERNAL_ERROR', message: 'Fixture suggest failure', traceId: 'fake' },
+      });
+    }
+    const answer = () => send(response, 200, { success: true, data: suggestFor(url), meta: null });
+    if (q.startsWith(SLOW_SUGGEST)) {
+      setTimeout(answer, SLOW_SUGGEST_MS);
+      return;
+    }
+    return answer();
+  }
   // Prompt 07: the CMS scenario and the fake clock (used by the `cms` Playwright project only).
   if (url.pathname === '/__control' && request.method === 'POST') {
     void readJson(request).then((body) => send(response, 200, control(body)));
@@ -280,7 +308,7 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
     return;
   }
   const route = routes[url.pathname];
-  const answer = route
+  const answer: Answer | null = route
     ? route(url)
     : url.pathname.startsWith(`${API}/navigation/`)
       ? navigation(url.pathname)
@@ -291,10 +319,15 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
       error: { code: 'NOT_FOUND', message: `No fixture for ${url.pathname}`, traceId: 'fake' },
     });
   }
-  if ('error' in answer && answer.error) {
+  if (answer.error) {
     return send(response, answer.status, {
       success: false,
-      error: { code: 'INTERNAL_ERROR', message: answer.error, traceId: 'fake' },
+      error: {
+        code: answer.code ?? 'INTERNAL_ERROR',
+        message: answer.error,
+        ...(answer.details === undefined ? {} : { details: answer.details }),
+        traceId: 'fake',
+      },
     });
   }
   return send(response, answer.status, { success: true, data: answer.data, meta: null });

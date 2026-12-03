@@ -427,19 +427,30 @@ const facetValue = (value: string, label: string, count: number, selected: boole
 
 /**
  * The listing API for one request: filters (finish, in stock, price), sort, page and limit, with
- * facet counts that ignore their own group's selection, like the API's.
+ * facet counts that ignore their own group's selection, like the API's. `keep` is the search
+ * query's product filter (Prompt 08: `/search` and `/catalog/products?q=` share it); a query also
+ * brings the RELEVANCE sort, first and by default, as on the API.
  */
-export function listingFor(url: URL): ProductListDto {
+export function listingFor(url: URL, keep?: (card: ProductCardDto) => boolean): ProductListDto {
   const search = url.searchParams;
   const finishes = (search.get('attributeValueIds') ?? '').split(',').filter(Boolean);
   const inStockOnly = search.get('inStockOnly') === 'true';
   const priceMin = Number(search.get('priceMin')) || 0;
   const priceMax = Number(search.get('priceMax')) || Number.POSITIVE_INFINITY;
-  const sort = search.get('sort') ?? 'POPULARITY';
+  const query = search.get('q')?.trim() || null;
+  const requested = search.get('sort');
+  const sort =
+    requested === 'PRICE_ASC' || requested === 'POPULARITY' || (query && requested === 'RELEVANCE')
+      ? requested
+      : query
+        ? 'RELEVANCE'
+        : 'POPULARITY';
   const limit = Math.min(100, Number(search.get('limit')) || 20);
   const page = Math.max(1, Number(search.get('page')) || 1);
 
-  const pool = listingCards.map((card, index) => ({ card, finish: finishOf(index) }));
+  const pool = listingCards
+    .map((card, index) => ({ card, finish: finishOf(index) }))
+    .filter((entry) => !keep || keep(entry.card));
   type Entry = (typeof pool)[number];
   const byFinish = (entry: Entry) => finishes.length === 0 || finishes.includes(entry.finish);
   const byStock = (entry: Entry) => !inStockOnly || available(entry.card);
@@ -450,8 +461,8 @@ export function listingFor(url: URL): ProductListDto {
   const finishBase = pool.filter((entry) => byStock(entry) && byPrice(entry));
   const stockBase = pool.filter((entry) => byFinish(entry) && byPrice(entry));
   const prices = pool.map((entry) => entry.card.pricePaise);
-  const minPaise = Math.min(...prices);
-  const maxPaise = Math.max(...prices);
+  const minPaise = prices.length > 0 ? Math.min(...prices) : 0;
+  const maxPaise = prices.length > 0 ? Math.max(...prices) : 0;
   const step = Math.ceil((maxPaise - minPaise) / 4);
 
   return {
@@ -510,14 +521,15 @@ export function listingFor(url: URL): ProductListDto {
     ],
     appliedFilters: [],
     availableSorts: [
+      ...(query ? [{ value: 'RELEVANCE' as const, label: 'Relevance', available: true }] : []),
       { value: 'POPULARITY', label: 'Most popular', available: true },
       { value: 'PRICE_ASC', label: 'Price: low to high', available: true },
     ],
-    sort: sort === 'PRICE_ASC' ? 'PRICE_ASC' : 'POPULARITY',
+    sort,
     pricingBasis: 'DEFAULT_GROUP',
     priceBounds: { minPaise, maxPaise },
     nextCursor: null,
-    query: null,
+    query,
     totalCount: matching.length,
   };
 }
