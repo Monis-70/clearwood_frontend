@@ -215,9 +215,10 @@ export default async function ProductPage({
         </div>
       </Container>
       <ProductRails detail={detail} showSavings={data.showSavings} monogram={monogram} />
-      {/* Prompt 09 B7: recently viewed (this browser only), drawn after hydration; empty and
-          zero-height until then, so nothing is reserved and nothing moves. */}
-      <section data-recently-viewed={detail.slug} hidden />
+      {/* Prompt 09 B7: names this piece for recently viewed (this browser only). The header's
+          lazy wiring draws the rail in a node of its own at the end of <main>, after hydration;
+          nothing is reserved here and nothing moves. */}
+      <div data-recently-viewed={detail.slug} hidden />
       <ViewBeacon
         url={`${API_PREFIX}${fillPath(catalogRoutes.view.path, { slug: detail.slug })}`}
         variantId={variantId}

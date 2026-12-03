@@ -469,6 +469,17 @@ test.describe('recently viewed', () => {
   const wired = (page: Page) =>
     expect(page.locator('a[data-search-trigger][aria-haspopup="dialog"]')).toBeVisible();
 
+  /** Scrolls as a shopper does until the rail shows: it is drawn before it comes into view. */
+  const scrollToRail = async (page: Page) => {
+    const rail = page.getByRole('list', { name: 'Recently viewed' });
+    for (let step = 0; step < 40 && !(await rail.isVisible()); step += 1) {
+      await page.mouse.wheel(0, 300);
+      await page.waitForTimeout(100);
+    }
+    await expect(rail).toBeVisible();
+    return rail;
+  };
+
   test('the pieces this browser viewed, below the product page; nothing reserved, nothing moves', async ({
     page,
   }) => {
@@ -483,17 +494,27 @@ test.describe('recently viewed', () => {
     await page.addInitScript(LAYOUT_SHIFT_SCRIPT);
     await page.goto('/products/fixture-card-5');
     await wired(page);
-    const rail = page.getByRole('list', { name: 'Recently viewed' });
-    // Scroll as a shopper does: the rail is drawn before it comes into view.
-    for (let step = 0; step < 40 && !(await rail.isVisible()); step += 1) {
-      await page.mouse.wheel(0, 300);
-      await page.waitForTimeout(100);
-    }
-    await expect(rail).toBeVisible();
+    const rail = await scrollToRail(page);
     await expect(rail.getByRole('link')).toHaveText([/Fixture bookshelf/, /Fixture lounge chair/]);
     const cls = await page.evaluate(
       () => (window as typeof window & { __cls?: number }).__cls ?? 0,
     );
     expect(cls).toBeLessThan(0.01);
+    // The rail is the wiring's own node, never the page's markup (D52): a client navigation away
+    // takes it down with the page (which React keeps, hidden, for back and forward), and back
+    // brings it again.
+    await expect(slot).toBeHidden();
+    await page
+      .getByRole('link', { name: /, home$/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(rail).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/products\/fixture-card-5$/);
+    await expect((await scrollToRail(page)).getByRole('link')).toHaveText([
+      /Fixture bookshelf/,
+      /Fixture lounge chair/,
+    ]);
   });
 });

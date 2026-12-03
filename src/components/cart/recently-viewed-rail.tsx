@@ -54,31 +54,26 @@ function RecentlyViewedRail({ cards }: { cards: ProductCardDto[] }) {
 }
 
 /**
- * Prompt 09 B7 (lead decision 8): the pieces this browser viewed before, as a rail in the product
- * page's empty slot, drawn when the slot nears the viewport (`shell/shopper.tsx`). One
- * `POST /catalog/products/batch`; the browser's own order; pieces the API no longer returns are
- * left out. Nothing is drawn, and the slot stays hidden at zero height, without a card to show.
+ * Prompt 09 B7 (lead decision 8): the pieces this browser viewed before, as a rail at the end of
+ * the product page, drawn into `host` (the header wiring's own node, `shell/shopper.tsx`) when it
+ * nears the viewport. One `POST /catalog/products/batch`; the browser's own order; pieces the API
+ * no longer returns are left out. Without a card to show nothing is drawn and `host` stays an
+ * empty, zero-height box. Returns how to take the rail down again (a client navigation).
  */
-export async function mountRail(slot: HTMLElement, slugs: string[]): Promise<void> {
+export async function mountRail(host: HTMLElement, slugs: string[]): Promise<(() => void) | null> {
   let cards: ProductCardDto[] = [];
   try {
     cards = (await browserRequest<ProductCardDto[]>(catalogRoutes.batch, { body: { slugs } })).data;
   } catch {
-    // Nothing to draw: the slot goes back to hidden below.
+    // Nothing to draw.
   }
   const bySlug = new Map((Array.isArray(cards) ? cards : []).map((card) => [card.slug, card]));
   const ordered = slugs
     .map((slug) => bySlug.get(slug))
     .filter((card): card is ProductCardDto => card !== undefined);
-  if (!slot.isConnected) return;
-  if (ordered.length === 0) {
-    slot.hidden = true;
-    return;
-  }
-  // A node of its own: the page's React tree never sees (or removes) what this root renders.
-  const mount = document.createElement('div');
-  slot.append(mount);
-  createRoot(mount).render(<RecentlyViewedRail cards={ordered} />);
-  slot.setAttribute('aria-labelledby', TITLE_ID);
-  slot.hidden = false;
+  if (ordered.length === 0 || !host.isConnected) return null;
+  const root = createRoot(host);
+  root.render(<RecentlyViewedRail cards={ordered} />);
+  host.setAttribute('aria-labelledby', TITLE_ID);
+  return () => root.unmount();
 }

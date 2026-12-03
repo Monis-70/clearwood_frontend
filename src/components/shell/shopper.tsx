@@ -170,31 +170,70 @@ export function attachShopper(header: HTMLElement, router: Router): () => void {
 
   /* ------------------------------------------------------------------ recently viewed */
 
-  const seen = new WeakSet<Element>();
+  // The product page only names its piece (`[data-recently-viewed]`); the rail is drawn in a node
+  // of this wiring's own at the end of <main>, which React hydrated with the header before this
+  // ran. The page's own markup may still be hydrating (it streams), so it is never touched.
+  // Routes left by a client navigation stay in the document, hidden by React's <Activity> with
+  // an inline `display: none` (kept for back and forward): only the shown page's marker counts.
+  const isShown = (node: Element) => {
+    for (let at: Element | null = node; at && at.id !== 'main'; at = at.parentElement) {
+      if (at instanceof HTMLElement && at.style.display === 'none') return false;
+    }
+    return true;
+  };
+  let viewed: Element | null = null;
+  let rail: { host: HTMLElement; stop: () => void } | null = null;
+  const dropRail = () => {
+    rail?.stop();
+    rail?.host.remove();
+    rail = null;
+  };
   const recordViewed = () => {
-    const slot = document.querySelector<HTMLElement>('[data-recently-viewed]');
-    if (!slot || seen.has(slot)) return;
-    seen.add(slot);
-    const slug = slot.dataset.recentlyViewed ?? '';
+    const marker =
+      Array.from(document.querySelectorAll<HTMLElement>('[data-recently-viewed]')).find(isShown) ??
+      null;
+    if (marker === viewed) return;
+    viewed = marker;
+    dropRail();
+    const main = document.getElementById('main');
+    if (!marker || !main) return;
+    const slug = marker.dataset.recentlyViewed ?? '';
     const others = rememberViewed(slug).filter((known) => known !== slug);
     if (others.length === 0) return;
-    // `hidden` has no box to observe; the empty slot shown is a zero-height box: nothing moves.
-    slot.hidden = false;
+    // Empty, it is a zero-height box the observer can see: nothing is reserved, nothing moves.
+    const host = document.createElement('section');
+    main.append(host);
+    let stopped = false;
+    let unmount: (() => void) | null = null;
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry?.isIntersecting) return;
         observer.disconnect();
-        void loadRail().then(({ mountRail }) => mountRail(slot, others));
+        void loadRail()
+          .then(({ mountRail }) => (stopped ? null : mountRail(host, others)))
+          .then((drawn) => {
+            unmount = drawn ?? null;
+            if (stopped) unmount?.();
+          });
       },
       { rootMargin: '600px 0px' },
     );
-    observer.observe(slot);
-    cleanups.push(() => observer.disconnect());
+    observer.observe(host);
+    rail = {
+      host,
+      stop: () => {
+        stopped = true;
+        observer.disconnect();
+        unmount?.();
+      },
+    };
   };
   recordViewed();
+  cleanups.push(dropRail);
 
   // Pages arrive without a reload (client navigation, "Show more"): new hearts take the list's
-  // state, and a new product page is remembered.
+  // state, and a new product page is remembered. Back and forward can show a kept route again
+  // without adding a node: <main>'s inline styles are watched for that.
   const mutations = new MutationObserver((records) => {
     if (list) {
       for (const record of records) {
@@ -204,6 +243,10 @@ export function attachShopper(header: HTMLElement, router: Router): () => void {
     recordViewed();
   });
   mutations.observe(document.body, { childList: true, subtree: true });
+  const main = document.getElementById('main');
+  if (main) {
+    mutations.observe(main, { attributes: true, attributeFilter: ['style'], subtree: true });
+  }
   cleanups.push(() => mutations.disconnect());
 
   /* ------------------------------------------------------------------ the header's mini cart */
