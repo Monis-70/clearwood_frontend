@@ -101,7 +101,7 @@ echo "== Storefront pages"
 tree="$(curl -s --max-time 20 "${API}/catalog/categories/tree")"
 rail="$(curl -s --max-time 20 "${API}/catalog/new-arrivals?limit=1")"
 product="$(grep -oE '"slug":"[^"]+"' <<<"$rail" | head -n 1 | cut -d'"' -f4)"
-for path in /collections /search /cart /checkout /account /wishlist /track-order /contact-us /about-us; do
+for path in /collections /search /cart /checkout /wishlist /track-order /contact-us /about-us; do
   code="$(status_of "$SITE$path")"
   case "$code" in
     200) pass "$path -> 200" ;;
@@ -211,6 +211,38 @@ for path in /cart /wishlist; do
     pass "$path sets no cookie for a new visitor"
   fi
 done
+
+# Sign-in and the account (Prompt 10): the login page answers 200 and is never indexed; /account
+# without cookies is a redirect to the login decided by the proxy (D54); neither may be cached
+# publicly (a shared cache must never keep a personal page, nor its redirect). Read-only.
+echo "== Sign-in and the account"
+answer="$(curl -s --max-time 30 -D - "$SITE/account/login" | tr -d '\r')"
+code="$(head -n 1 <<<"$answer" | grep -oE ' [0-9]{3}' | head -n 1 | tr -d ' ')"
+cache="$(grep -i '^cache-control:' <<<"$answer" | head -n 1 | cut -d' ' -f2-)"
+if [[ "$code" == "200" ]] && grep -q '<meta name="robots" content="noindex, nofollow"' <<<"$answer"; then
+  pass "/account/login -> 200, noindex"
+else
+  fail "/account/login -> ${code:-no answer}, or without noindex"
+fi
+if grep -qiE 'public|s-maxage' <<<"$cache" || ! grep -qiE 'private|no-store' <<<"$cache"; then
+  fail "/account/login Cache-Control '${cache:-none}': expected private or no-store, never public"
+else
+  pass "/account/login Cache-Control: $cache"
+fi
+answer="$(curl -s --max-time 30 -D - -o /dev/null "$SITE/account" | tr -d '\r')"
+code="$(head -n 1 <<<"$answer" | grep -oE ' [0-9]{3}' | head -n 1 | tr -d ' ')"
+location="$(grep -i '^location:' <<<"$answer" | head -n 1 | cut -d' ' -f2-)"
+cache="$(grep -i '^cache-control:' <<<"$answer" | head -n 1 | cut -d' ' -f2-)"
+if [[ "$code" =~ ^30[1278]$ ]] && grep -qE '/account/login\?next=%2Faccount$' <<<"$location"; then
+  pass "/account without cookies -> $code $location"
+else
+  fail "/account without cookies -> ${code:-no answer} ${location:-} (expected a redirect to /account/login?next=%2Faccount)"
+fi
+if grep -qiE 'public|s-maxage' <<<"$cache" || ! grep -qiE 'private|no-store' <<<"$cache"; then
+  fail "/account redirect Cache-Control '${cache:-none}': expected private or no-store, never public"
+else
+  pass "/account redirect Cache-Control: $cache"
+fi
 
 echo "== Sitemap and robots"
 robots="$(curl -s --max-time 20 "$SITE/robots.txt")"

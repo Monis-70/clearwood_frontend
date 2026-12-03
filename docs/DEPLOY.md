@@ -199,12 +199,17 @@ Since Prompt 09 it also checks the personal pages: `/cart` and `/wishlist` answe
 `noindex, nofollow`, a `Cache-Control` that is `private`/`no-store` and never `public` or
 `s-maxage` (a shared cache in front of the storefront would otherwise serve one shopper's cart to
 another), and no `cw_cart` cookie for a visitor without one (reading a cart creates nothing).
+Since Prompt 10 it also checks sign-in and the account: `/account/login` answers 200 with
+`noindex, nofollow` and a `private`/`no-store` `Cache-Control`; `/account` without cookies is a
+redirect (307, decided by the storefront's proxy) to `/account/login?next=%2Faccount` whose
+`Cache-Control` is `private, no-store` too. Nothing in front of the storefront may cache either:
+the proxy and the pages read the shopper's session cookies.
 A 404 for a live
 category, product or CMS page means the proxy cannot reach the API; a 301 to `http://` or
 `localhost` means nginx is not passing `Host` and `X-Forwarded-Proto`. WARN lines for pages that
 are not built yet are expected. For a dry run against a local production build:
 `SCHEME=http WWW_HOST=localhost:3101 API_PORT=7181 APP_PORT=3101 bash deploy/scripts/verify-production.sh`
-(TLS, robots and `/_cw/status` lines then fail by design).
+(TLS, robots, the media origin and `/_cw/status` lines then fail by design).
 
 ## 9. Every later release
 

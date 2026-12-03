@@ -294,6 +294,7 @@ describe('proxy', () => {
   it('the account without any customer cookie is a 307 to the login; sign-in pages stay open', async () => {
     const guest = await run('/account/orders?status=DELIVERED');
     expect(guest.status).toBe(307);
+    expect(guest.headers.get('cache-control')).toBe('private, no-store');
     expect(new URL(guest.headers.get('location') ?? '').pathname).toBe('/account/login');
     expect(new URL(guest.headers.get('location') ?? '').searchParams.get('next')).toBe(
       '/account/orders?status=DELIVERED',

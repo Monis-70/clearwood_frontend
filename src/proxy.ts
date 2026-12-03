@@ -220,7 +220,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     !mayBeSignedIn((name) => request.cookies.has(name))
   ) {
     const target = new URL(loginPath(`${pathname}${request.nextUrl.search}`), request.url);
-    return NextResponse.redirect(target, 307);
+    const response = NextResponse.redirect(target, 307);
+    // A personal address: no shared cache may keep even its redirect.
+    response.headers.set('cache-control', 'private, no-store');
+    return response;
   }
 
   if (passesThrough(pathname)) return NextResponse.next();
