@@ -191,7 +191,11 @@ unknown path answers 404 and a nested category path (`/{root}/{child}`, from the
 answers 301 to `https://www…/{child}`. Since Prompt 07 it also checks the content pages: it says
 how many live blocks the CMS home has (none that renders: `/` shows the fallback home), takes the
 first live CMS page from the API's `/sitemap-pages.xml` and expects 200 for it and a 301 from
-`/pages/{slug}` to `/{slug}`, and expects 200 for `/faq`, `/help` and `/stores`. A 404 for a live
+`/pages/{slug}` to `/{slug}`, and expects 200 for `/faq`, `/help` and `/stores`. Since Prompt 08 it
+also searches for a word from the first new arrival's name and expects `/search?q={word}` to
+answer 200 with `noindex, follow` (search pages are never indexed). That one request is a real
+search: the backend writes one query-log row for it, which shows in the admin's Search insights.
+A 404 for a live
 category, product or CMS page means the proxy cannot reach the API; a 301 to `http://` or
 `localhost` means nginx is not passing `Host` and `X-Forwarded-Proto`. WARN lines for pages that
 are not built yet are expected. For a dry run against a local production build:

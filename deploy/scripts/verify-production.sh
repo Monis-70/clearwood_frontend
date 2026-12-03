@@ -163,6 +163,24 @@ for path in /faq /help /stores; do
   [[ "$code" == "200" ]] && pass "$path -> 200" || fail "$path -> $code"
 done
 
+# Search (Prompt 08): a word from a live product's name -> 200 and never indexed. Each run is one
+# real search: the backend writes one query-log row (admin Search insights), as for a shopper.
+echo "== Search"
+word="$(grep -oE '"name":"[^"]+"' <<<"$rail" | head -n 1 | cut -d'"' -f4 | tr 'A-Z' 'a-z' | grep -oE '[a-z]{4,}' | head -n 1)"
+if [[ -z "$word" ]]; then
+  warn "no product name in the new-arrivals rail: /search was not checked"
+else
+  page="$(curl -s --max-time 30 -w '\n%{http_code}' "$SITE/search?q=$word")"
+  code="$(tail -n 1 <<<"$page")"
+  if [[ "$code" != "200" ]]; then
+    fail "/search?q=$word -> $code"
+  elif grep -q '<meta name="robots" content="noindex, follow"' <<<"$page"; then
+    pass "/search?q=$word -> 200, noindex"
+  else
+    fail "/search?q=$word -> 200 without noindex (search pages must never be indexed)"
+  fi
+fi
+
 echo "== Sitemap and robots"
 robots="$(curl -s --max-time 20 "$SITE/robots.txt")"
 sitemap_line="$(grep -i '^sitemap:' <<<"$robots" | head -n 1)"
