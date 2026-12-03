@@ -102,6 +102,24 @@ export const CART_PATH = '/cart';
 export const CHECKOUT_PATH = '/checkout';
 export const WISHLIST_PATH = '/wishlist';
 
+/** Prompt 10 (lead decisions 1 and 9): sign-in and the account. */
+export const ACCOUNT_PATHS = {
+  home: '/account',
+  login: '/account/login',
+  register: '/account/register',
+  forgot: '/account/forgot-password',
+  reset: '/account/reset-password',
+  otp: '/account/otp',
+  profile: '/account/profile',
+  addresses: '/account/addresses',
+  newAddress: '/account/addresses/new',
+  security: '/account/security',
+  orders: '/account/orders',
+} as const;
+export const addressPath = (id: string) => `/account/addresses/${segment(id)}`;
+/** One path segment: a `/` inside an order number becomes `%2F` (backend `schemas/order.ts`). */
+export const orderPath = (orderNumber: string) => `/account/orders/${segment(orderNumber)}`;
+
 /** A wishlist shared by its owner (Prompt 09: the API's public share token). */
 export const sharedWishlistPath = (token: string) => `/wishlist/shared/${segment(token)}`;
 

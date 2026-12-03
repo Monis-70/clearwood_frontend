@@ -22,6 +22,7 @@ import { isPersonalPath, safeNext } from './next';
 import {
   accountProblemOf,
   mergeCodes,
+  problemText,
   type AccountDone,
   type AccountProblem,
   type MergeCode,
@@ -518,12 +519,17 @@ async function accountOutcome(action: string, fields: Fields): Promise<Outcome> 
 
 function answer(request: Request, outcome: Outcome): NextResponse {
   const json = (request.headers.get('accept') ?? '').includes('application/json');
+  const max = Number(
+    new URL(outcome.location, 'http://storefront.invalid').searchParams.get('max'),
+  );
   const response = json
     ? NextResponse.json(
         outcome.problem
           ? {
               ok: false,
               problem: outcome.problem,
+              // The words travel with the answer, so the browser carries no table of them.
+              message: problemText(outcome.problem, Number.isInteger(max) ? max : null),
               field: outcome.field ?? null,
               location: outcome.location,
             }

@@ -671,6 +671,15 @@ html[data-header-condensed] [data-listing-toolbar] {
 }
 
 /*
+ * Prompt 10: a control that only works with JavaScript (the password toggle) shows only when it
+ * runs; words that only make sense without it ("Please sign in again") hide when it runs.
+ */
+html:not(.js) .cw-js-only,
+html.js .cw-no-js {
+  display: none !important;
+}
+
+/*
  * Prompt 09 B4 (D52): the wishlist heart. Server HTML on every card and beside "Add to cart",
  * shown only when JavaScript runs (`html.js`: without it a heart could not work, RULES §3.3) and
  * made to work by the header's lazy wiring. The icon is a mask drawn once here, so no card carries

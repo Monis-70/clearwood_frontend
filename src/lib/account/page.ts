@@ -1,0 +1,77 @@
+import 'server-only';
+
+import { redirect } from 'next/navigation';
+
+import { loginPath } from './next';
+import { resolveCustomer, type CustomerState } from './session';
+import {
+  ACCOUNT_DONE,
+  isAccountDone,
+  isAccountProblem,
+  parseMergeCodes,
+  problemText,
+  welcomeWords,
+  type AccountProblem,
+} from './words';
+
+export type Search = Record<string, string | string[] | undefined>;
+const one = (value: string | string[] | undefined) =>
+  typeof value === 'string' ? value : undefined;
+
+export interface PageResult {
+  /** The one-time notice (a done code or the sign-in welcome), in our words. */
+  text: string | null;
+  signedIn: boolean;
+  /** A form's problem, for its own message. */
+  problem: AccountProblem | null;
+  /** That problem in words (the address limit with the API's number). */
+  message: string | null;
+  field: string | null;
+  max: number | null;
+}
+
+/**
+ * A field the 303 named as the one to fix (no JavaScript): marked, pointed at the form's message
+ * and focused, so the keyboard lands on it.
+ */
+export function flagged(result: PageResult, form: string, field: string) {
+  if (result.field !== field) return {};
+  return { 'aria-invalid': true, 'aria-describedby': `${form}-problem`, autoFocus: true } as const;
+}
+
+/** What a 303 brought back to a page: closed codes only, never text from the address (D55). */
+export function resultOf(search: Search): PageResult {
+  const welcome = one(search.welcome);
+  const codes = parseMergeCodes(welcome);
+  const done = one(search.done);
+  const problem = one(search.problem);
+  const field = one(search.field);
+  const max = Number(one(search.max));
+  const limit = Number.isInteger(max) && max > 0 && max < 10_000 ? max : null;
+  return {
+    text: codes
+      ? welcomeWords(codes, (welcome ?? '').split('.').includes('new'))
+      : isAccountDone(done)
+        ? ACCOUNT_DONE[done]
+        : null,
+    signedIn: codes !== null,
+    problem: isAccountProblem(problem) ? problem : null,
+    message: isAccountProblem(problem) ? problemText(problem, limit) : null,
+    field: field && /^[A-Za-z]{1,40}$/.test(field) ? field : null,
+    max: limit,
+  };
+}
+
+/**
+ * An account page's shopper (lead decisions 1 and 4): a guest goes to the login with this page as
+ * `next`; a blocked or locked account goes there with its reason; "refresh" renders "Signing you
+ * in…"; the rest is the customer (or a failure the page says calmly).
+ */
+export async function accountState(
+  path: string,
+): Promise<Exclude<CustomerState, { kind: 'guest' } | { kind: 'blocked' }>> {
+  const state = await resolveCustomer();
+  if (state.kind === 'guest') redirect(loginPath(path));
+  if (state.kind === 'blocked') redirect(loginPath(path, state.problem));
+  return state;
+}

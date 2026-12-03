@@ -1,5 +1,7 @@
 import type { CartMergeReportDto } from '@shared/types/cart';
 
+import { plural } from '@/lib/format/number';
+
 /**
  * Prompt 10: every result of a sign-in or account action, in our words, by a closed set of codes
  * (a URL can only ever pick one of these, never carry text). Never the API's message: it may say
@@ -51,6 +53,18 @@ export const isAccountDone = (value: unknown): value is AccountDone =>
 export const isAccountProblem = (value: unknown): value is AccountProblem =>
   typeof value === 'string' && Object.hasOwn(ACCOUNT_PROBLEM, value);
 
+/** The API's password rule (backend `password.service.ts:117-152`), said before submitting. */
+export const PASSWORD_RULE =
+  'At least 10 characters. Not a common password, and not your email or phone number.';
+
+/** A problem in words; the address limit with the API's own number when it gave one. */
+export function problemText(problem: AccountProblem, max?: number | null): string {
+  if (problem === 'address-limit' && max) {
+    return `You can keep up to ${plural(max, { one: 'address', other: 'addresses' })}. Remove one to add another.`;
+  }
+  return ACCOUNT_PROBLEM[problem];
+}
+
 /** The API's failure as one of our problem codes (decision 6: never more than the API says). */
 export function accountProblemOf(error: unknown, action?: string): AccountProblem {
   const { status, code, details } = (error ?? {}) as {
@@ -65,7 +79,8 @@ export function accountProblemOf(error: unknown, action?: string): AccountProble
   if (code === 'ACCOUNT_DISABLED') return 'disabled';
   if (code === 'ACCOUNT_LOCKED') return 'locked';
   if (code === 'INVALID_CREDENTIALS') {
-    return action === 'password' ? 'current-password' : 'credentials';
+    if (action === 'password') return 'current-password';
+    return action === 'otp-verify' ? 'otp-code' : 'credentials';
   }
   if (code === 'ADDRESS_LIMIT_REACHED') return 'address-limit';
   if (code === 'STALE_RESOURCE' || (status === 409 && action?.startsWith('address'))) {
@@ -126,8 +141,11 @@ export function parseMergeCodes(value: unknown): MergeCode[] | null {
   return MERGE_ORDER.filter((code) => asked.has(code));
 }
 
-export function welcomeWords(codes: readonly MergeCode[]): string {
-  return [ACCOUNT_DONE['signed-in'], ...codes.map((code) => MERGE_WORDS[code])].join(' ');
+export function welcomeWords(codes: readonly MergeCode[], isNew = false): string {
+  return [
+    isNew ? ACCOUNT_DONE.registered : ACCOUNT_DONE['signed-in'],
+    ...codes.map((code) => MERGE_WORDS[code]),
+  ].join(' ');
 }
 
 /* -------------------------------------------------------------- orders */
