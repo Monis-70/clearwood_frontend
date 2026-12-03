@@ -1276,3 +1276,66 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
 * **Consequence.** BC-22's fix (backend `fc67b3e`) is re-proved through the admin UI alone
   (D48); Prompt 09's proofs and e2e:real carts are created and removed through the admin UI and
   the API only.
+
+## D50 — Personal pages render per request with the shopper's own API session (Prompt 09)
+
+* **Context.** D2/D3 rendered personal pages in the browser and kept every server fetch
+  anonymous. Prompt 09's lead decisions 1 and 6 need `/cart` to read fully without JavaScript and
+  its actions to work as plain forms (PRG): the server has to read and change the cart as the
+  shopper. This entry reopens D2/D3 for `/cart`, `/wishlist` and their form handlers only.
+* **Decision.** One personal client, `src/lib/api/personal.ts` (server only):
+  * forwards only the API's own session cookies, `cw_cart`, `cw_cus_at` and `cw_cus_csrf`
+    (never `cw_cus_rt`: the server never refreshes a session, D6), and only to `opt` cart and
+    wishlist endpoints;
+  * `cache: 'no-store'`, never inside `'use cache'`, no shared tag (personal data is never
+    cached, lead decision 1); pages read it per request (`cookies()`), are `noindex`, and every
+    link to them is `prefetch={false}`;
+  * echoes `cw_cus_csrf` as `X-CSRF-Token` on writes when a customer cookie is there (the API's
+    rule, backend `csrf.service.ts:43-66`); guests send none;
+  * passes the incoming `X-Forwarded-For` on, so behind a trusted proxy (`TRUST_PROXY`) the API's
+    per-IP limits key on the shopper, not on the storefront; it sends no internal token (a
+    shopper's calls are limited like the browser's);
+  * returns the API's `Set-Cookie` headers, which the form handlers relay verbatim.
+  Every other server read stays anonymous (D3 unchanged).
+* **The no-JavaScript forms**: `POST /_cw/cart/{action}` and `POST /_cw/wishlist/{action}`
+  (storefront handlers live under `/_cw`, D4). Same-origin only (`Sec-Fetch-Site`, else
+  `Origin` against `Host`), so a cross-site page can never act with the shopper's cookies (the
+  API's own CSRF check covers customers only). Fields are checked against the shared schemas'
+  rules before any call; the answer is a 303 to the page with one code from a closed set
+  (`?done=…` / `?problem=…`), shown in a status region. The proxy lets these two paths through in
+  production, like `/_cw/revalidate`.
+* **No call without a session.** A visitor with no API cookie gets the empty cart and the empty
+  wishlist without an API call: `GET /wishlists` would mint a guest cookie and create a list
+  (backend `cart.controller.ts:207-209`).
+* **Enforced** by gate G-D: only `personal.ts` reads request cookies or sends a Cookie header,
+  and no module that uses it (or `src/lib/data/cart.ts`) is cached. Proved red with a probe.
+* **Consequence.** Prompt 10 extends the client to `cus` endpoints and decides what the server
+  does with an expired access cookie (the silent-guest trap: the server must not refresh).
+
+## D51 — Cart concurrency without a working `version` (Prompt 09, BC-24)
+
+* **Facts (backend `fc67b3e`).** `CartDto.version` is read from the row, but nothing increments
+  it (`cart.repository.ts:52-63`, `updateVersioned`, has no caller): it stays 0 through every
+  write. No cart write schema has a `version` (`shared/src/schemas/cart.ts:36-93`), and
+  `validate` parses with zod's default strip (`validate.ts:19-35`), so a `version` in a body is
+  silently dropped (checked: `PATCH` with `version: 999` answers 200). The only 409
+  `CART_CONFLICT` comes from a lost race: a quantity change is a compare-and-set on the quantity
+  the request read (`cart.service.ts:186-195`; four parallel PATCHes produced one), or two first
+  writes creating the cart (`:86`).
+* **Decision.** Lead decision 4 asked every mutation to send `version`. Sending it would be a
+  field the API does not declare (RULES §3.2 wins over a prompt), and it would protect nothing.
+  So no write sends `version`; the 409s the API does produce are handled as decided: the island
+  reads `GET /cart`, describes what changed (pieces added or removed, quantities, prices) in the
+  polite live region, and shows the cart as it is; the no-JavaScript form answers
+  `?problem=conflict` and the page shows the fresh cart. A control is busy while its request is
+  in flight, so a second press never sends a second write; "Add to cart" keeps one
+  Idempotency-Key per click (D35).
+* **BC-24** (backend gap). WHY: two tabs (or a stale page) can overwrite each other's cart
+  changes, except a same-line quantity race. ENDPOINT: every cart write (`PATCH`/`DELETE
+  /cart/items/{lineId}`, `…/save-for-later`, `…/move-to-cart`, `…/move-to-wishlist`,
+  `PUT /cart/pincode`, `POST`/`DELETE /cart/coupon`, `DELETE /cart`, `POST /cart/validate`).
+  RESPONSE CHANGE: `version` increments on every write; an optional `version` in the body (or
+  `If-Match`) is compared, and a mismatch answers 409 `CART_CONFLICT` with the current cart.
+  BACKWARD COMPATIBILITY: optional; a client that sends none behaves as today. TESTS: two writes
+  with the same `version` → the second is 409; a write without one still works; every write kind
+  increments it. The storefront then adds the field in one place (`src/lib/cart/actions.ts`).

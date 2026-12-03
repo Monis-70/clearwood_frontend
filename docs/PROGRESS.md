@@ -22,6 +22,12 @@ gates, `/` 146.6 KB JS).
 * `99c0102` (0.3): D49 and RULES §11: no direct database writes in proofs or tests; gate G-H
   enforces it for committed code (red with a probe, green without).
 
+**Prompt 09 Part A complete** (Checkpoint A): `npm run verify` green (378 tests in 55 files, 8/8
+gates); `npm run e2e` 150/150. `e57b12b` the personal server client and gate G-D (D50);
+`8dc03f8` the cart view, actions and words; `c2a50ab` hints and recently viewed; `bf12700` the
+no-JavaScript form handlers (PRG); `edf3207` the fake cart and wishlists. No cart write sends
+`version`: the API ignores it (D51, BC-24).
+
 ---
 
 ## 2026-12-03 — Prompt 07 fix-ups (D46) and Prompt 08 (search)
