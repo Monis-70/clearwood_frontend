@@ -4,7 +4,6 @@ import { EnquiryContactProvider } from '@/components/enquiry/enquiry-contact';
 import { LiveRegion, SkipLink } from '@/components/layout/a11y';
 import { CardInteractions } from '@/components/product/card-interactions';
 import { JsonLd } from '@/components/seo/structured-data';
-import { Toaster } from '@/components/ui/toast';
 import { getShellData, shopLinks } from '@/lib/data/shell';
 import type { Device } from '@/lib/device';
 import { siteStructuredData } from '@/lib/seo';
@@ -67,7 +66,6 @@ export async function DeviceShell({ device, children }: { device: Device; childr
         <WhatsAppButton number={settings.whatsapp} siteName={settings.name} />
         <CardInteractions />
         <LiveRegion />
-        <Toaster closeLabel="Dismiss" />
         <JsonLd data={siteStructuredData(settings)} />
       </div>
     </EnquiryContactProvider>

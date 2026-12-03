@@ -213,4 +213,15 @@ describe('overlays', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByText('Enquiry sent')).toBeNull();
   });
+
+  it('a toast with no region on the page mounts one, empty first, then speaks into it', async () => {
+    toast('Saved to your wishlist');
+    const region = await screen.findByRole('status');
+    expect(region).toHaveAttribute('aria-live', 'polite');
+    expect(region).not.toHaveTextContent('Saved to your wishlist');
+    expect(await within(region).findByText('Saved to your wishlist')).toBeInTheDocument();
+    toast('Removed');
+    expect(await within(region).findByText('Removed')).toBeInTheDocument();
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+  });
 });

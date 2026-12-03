@@ -2,13 +2,17 @@
 
 import { X } from 'lucide-react';
 import { useEffect, useSyncExternalStore } from 'react';
+import { createRoot } from 'react-dom/client';
 
 import { IconButton } from './button';
 import { Icon } from './icon';
 
 /**
  * §5.15 minimal toasts: ink on porcelain, bottom-centre on mobile and bottom-left on desktop,
- * polite, dismissible, gone after 5 s. `toast()` can be called from any client code.
+ * polite, dismissible, gone after 5 s. `toast()` can be called from any client code. The region
+ * mounts itself on the first toast (Prompt 08, D47): no page pays for it in its initial
+ * JavaScript, and the empty live region is on the page before its first message, so that message
+ * is announced.
  */
 interface ToastItem {
   id: number;
@@ -19,10 +23,25 @@ let items: ToastItem[] = [];
 let nextId = 1;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
+/** Long enough for the new live region to be in the accessibility tree before it speaks. */
+const FIRST_TOAST_DELAY_MS = 150;
+let mounted = false;
 
 export function toast(message: string): void {
-  items = [...items, { id: nextId++, message }].slice(-3);
-  emit();
+  const show = () => {
+    items = [...items, { id: nextId++, message }].slice(-3);
+    emit();
+  };
+  // No region yet (nothing rendered a Toaster): mount one, then speak into it.
+  if (!mounted && listeners.size === 0 && typeof document !== 'undefined') {
+    mounted = true;
+    const host = document.createElement('div');
+    document.body.append(host);
+    createRoot(host).render(<Toaster closeLabel="Dismiss" />);
+    window.setTimeout(show, FIRST_TOAST_DELAY_MS);
+    return;
+  }
+  show();
 }
 
 function dismiss(id: number): void {
