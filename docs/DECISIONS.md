@@ -1156,3 +1156,77 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
 * **The CMS home has an HTML budget guard** (0.5). In the `cms` project, the fake CMS home's served
   HTML at the default gzip level must stay within 60 KB for the desktop and the phone user agent,
   like the product page's guard (D30, D37).
+
+## D47 — Search: one search, one log row (Prompt 08, 2026-12-03)
+
+* **Facts (backend `d75b0f7`).** Every `GET /search` writes one `SearchQueryLog` row and never
+  de-duplicates (`storefront.facade.ts:231-243`); its products are `listProducts`, the same answer
+  as `GET /catalog/products?q=`, which writes no row; suggest writes none. There is no
+  popular-search, keyword-redirect or did-you-mean endpoint. A query under
+  `SEARCH_MIN_QUERY_LENGTH` is a 422 `SEARCH_QUERY_TOO_SHORT` with `details.min`. The backend's
+  `robots.txt` does not disallow `/search`.
+* **One search, one row** (lead decision 7). Page 1 of each state (a new query, filter or sort)
+  calls `GET /search`, uncached. "Show more" (`page` ≥ 2) reads `/catalog/products?q=` through the
+  listing reader (60 s, `catalog`/`listing` tags). Nothing prefetches a `/search` URL (every link
+  is `prefetch={false}`); the server sends no `sessionId`; there is no click beacon
+  (`POST /search/click`): the backend already records the query. A filter or sort change is a new
+  search in the admin's insights, because the backend records the filters with each row.
+  *Open question for the lead:* click-through analytics later?
+* **`q` belongs to `/search` only** (`parseListingParams(input, { search: true })`). Other listings
+  drop a stray `?q=`, so it is never a filter or a cache key there. Canonical URLs put `q` first,
+  then the listing's sorted keys; every reset keeps it.
+* **What only `/search` returns stays on screen.** "Also showing results for" is `expandedTerms`
+  minus the query's own words and adjacent-word joins (the API's number joins). Chips list the
+  matched categories, collections and brands; a brand opens `/products?brandIds=`. `KeepWhileQuery`
+  keeps both while "Show more" renders later pages; a fresh `?page=N` load shows neither.
+* **Nothing invented** (lead decisions 3, 4, 8): no redirect, did-you-mean or popular searches,
+  because the API has none. Zero results get the spelling hint, the root categories, the MAIN
+  menu's lead form, WhatsApp and phone. The starting page has the field and the root categories.
+* **Text-only suggestions** (lead decision 5): `imageUrl` is the original upload
+  (`storage.url` of the primary media path), not a rendition (D5). **BC-21**: put a rendition, or
+  the media shape, in `SuggestionDto`.
+* **Budget.** The header search is lazy twice. `HeaderBehaviour` imports `search-trigger.tsx`
+  after hydration, so it is in no page's initial JavaScript; the panel (`search-dialog.tsx` plus
+  Radix) loads on the link's first hover, focus or touch. Room under the product page's 150 KB cap
+  came from two places:
+  * the toast region mounts with the first toast (nothing shows one before Prompts 09/10);
+  * the recent-search helpers live outside `preferences.ts`, because Turbopack ships a shared
+    module with every export that any client code uses.
+
+  Fake build: PDP 149.5 KB (150.3 with an eager trigger), `/` 146.6, `/search` 145.4. Real stack:
+  `/search?q=sofa` 52.6 KB HTML gzip on desktop, 40.3 on a phone; LCP 568 ms and CLS 0 at 390.
+
+## D48 — The header search panel (Prompt 08, 2026-12-03)
+
+* **Trigger**: the header's search link (`/search` without JavaScript). JavaScript adds
+  `aria-haspopup="dialog"`; a plain click opens the panel; a modified click opens `/search` as a
+  link does.
+* **Panel**: a Radix dialog in a React root of its own (the router is passed in). Full screen
+  below 640 px, a panel from the top above it. Focus is trapped and returns to the link. Escape
+  closes the list, then the panel. A history entry lets the back button close it; leaving from the
+  panel replaces that entry, so back returns to the page before the search.
+* **Combobox** (APG, list autocomplete):
+  * the field has `role="combobox"`, `aria-expanded`, `aria-controls` and `aria-activedescendant`;
+  * the listbox holds one labelled `group` per type, in the API's order (popular searches first);
+  * arrows wrap; Enter opens the active option, else searches the text; a polite count is read;
+  * from 2 characters, after a 200 ms pause, with an `AbortController` per request; a failure shows
+    nothing; at most 8 suggestions.
+* **Targets**: PRODUCT `/products/{slug}`, CATEGORY `/{slug}`, COLLECTION `/collections/{slug}`,
+  BRAND `/products?brandIds={id}`, PAGE `/{slug}` (`home` → `/`), HELP_ARTICLE
+  `/help/articles/{slug}`, QUERY `/search?q=`.
+* **Recent searches**: `cw:recent-searches` in localStorage (`recent-searches.ts`): 5, most recent
+  first, once whatever the case, shown in the empty field, cleared by the shopper, never sent.
+  Recorded on submit, on choosing a popular query, and by the results page itself.
+* **Admin → storefront (B9)**: through the admin UI and restored; `probe:local` identical; the
+  admin snapshot identical apart from price-computation metadata.
+  * Rename a product: found by the new word in 0.6 s (search and suggest); restored in 0.6 s.
+  * Trash a product: gone from results and suggestions in 0.1–0.2 s. Restore returns a product as
+    DRAFT, and "Publish now" refused it (422 `PRODUCT_NOT_PUBLISHABLE`: "Some specifications do
+    not belong to the primary category", seed data). Its status was set back to ACTIVE in the local
+    database, and its search entry refreshed by renaming it and back in the admin UI (0.3 s).
+    **BC-22**: seed products fail the publish gate, so a restored or unpublished seed product
+    cannot be published again from the admin.
+  * Synonyms "quokka → jhula": in effect in 0.1 s; the storefront showed "Also showing results
+    for jhula, swing, hanging chair, hammock chair" (the API chains synonyms); deleted at once.
+  * Each storefront search in proofs, e2e:real, e2e:dev and `verify-production.sh` writes a real
+    query-log row: the local admin's Search insights show them.
