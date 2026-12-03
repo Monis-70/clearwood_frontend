@@ -209,6 +209,7 @@ export default function MiniCart({
                       <Button
                         variant="destructive"
                         size="chip"
+                        className="min-h-11"
                         loading={busy === line.id}
                         onClick={() => !busy && change(line, null)}
                       >
