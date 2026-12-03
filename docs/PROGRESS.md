@@ -4,6 +4,21 @@
 
 ---
 
+## 2026-12-04 — Prompt 10 fix-ups and Prompt 10 (sign-in and the account)
+
+**In progress.** Backend `main` `bf82c0b` (BC-23, BC-24 and BC-25 fixed). Baseline on `dab6138`
+(= `origin/main`): `npm run verify` green (379 tests in 55 files, 8/8 gates, `/` 146.6 KB);
+`npm run contracts:check -- --against-backend` failed as expected (`types/cart.ts` and the cart
+routes' source lines changed). The local stack was up (API ready, `/version` drivers `mail: log`,
+`otp: log`; admin on :3000; `npm run dev` on :3001).
+
+**Part 0, fix-ups**:
+* 0.1: contracts re-pinned to backend `bf82c0b` (`npm run contracts:sync`): `CartValidationDto`
+  gains `droppedCoupon`; 119 public routes, unchanged apart from source lines;
+  `contracts:check` green in both modes, `coverage:check` green.
+
+---
+
 ## 2026-12-03 — Prompt 09 fix-ups and Prompt 09 (cart and wishlist)
 
 **Complete.** Backend `main` `fc67b3e` (BC-21 and BC-22 fixed); `npm run contracts:check` OK

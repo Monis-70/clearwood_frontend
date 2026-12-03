@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "backend": {
-    "commit": "7a87ffbfee87f8da22b13c62c77c0d007e0b807c",
-    "shortCommit": "7a87ffb",
+    "commit": "bf82c0b12c755fab8e2615e54df2b9eb0b488b21",
+    "shortCommit": "bf82c0b",
     "branch": "main",
     "merged": true,
     "dirty": false,
@@ -30,7 +30,7 @@
       "schemas/storefront.ts": "ba5b278e6d87b3fa94e77bdf919cb6aa9f2d007908c05f96652d5ca06b9a6515",
       "types/api.ts": "8a6b9ea5345cb640f3d89a82a82058605819dacf2f3aeb5523242bad119ba851",
       "types/auth.ts": "b75ccc649a5196007e084cc1bc473d1e26e7fccb580c0f2fc34465a2b45e18f2",
-      "types/cart.ts": "bf62226a11bbb0c477cbd110be7006bc88ffa990653c09fcccc50a9f60a133a8",
+      "types/cart.ts": "a20ac57deabf0b5f09ae0b4c9e3eda6485eff857eec63ba6bf52906a343d74a7",
       "types/catalog.ts": "e1ac0ea43a13ca5e003667db952ea4e6104409b7b82dda140b2dd2ee05875b41",
       "types/catalogAdmin.ts": "fdcb7d73e0b03dae92eedbe4d570bdf730a6f4700a88faa48bb6ed9c159f77c7",
       "types/enquiry.ts": "b1e0e625c88f9896cdf7d392bef39fe99cbd62e8c8cbd696e844b25311fff4c4",
@@ -43,7 +43,7 @@
   },
   "inventory": {
     "file": "contracts/route-inventory.json",
-    "sha256": "c3e10d94dbaf5275c9ec04fe7ee2c8960b0b62818cd8438254efdfcc9854fb6b",
+    "sha256": "8a3bea1ff953a2030c2656314fdf2f7077c6487415e4dee55077d8fb3c25de89",
     "routes": 119,
     "excludedAdminRoutes": 319
   }
