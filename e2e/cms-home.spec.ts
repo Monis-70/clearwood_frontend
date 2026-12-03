@@ -1,3 +1,5 @@
+import { gzipSync } from 'node:zlib';
+
 import { devices, type Page } from '@playwright/test';
 
 import { home as fallbackHome } from './fake-api/fixtures';
@@ -98,6 +100,23 @@ test.describe('the CMS home', () => {
     expect(await axe(page), 'playing').toEqual([]);
     await page.getByRole('button', { name: 'Pause slides' }).click();
     expect(await axe(page, '[data-hero]'), 'paused').toEqual([]);
+  });
+
+  // Fix-up 0.5: like the product page's guard (D30, D37): the served HTML at the default gzip
+  // level, for each device class the proxy picks from the user agent.
+  test('its HTML stays within 60 KB gzip on desktop and on a phone', async ({ request }) => {
+    for (const device of ['Desktop Edge', 'Pixel 7'] as const) {
+      const response = await request.get('/', {
+        headers: { 'user-agent': devices[device].userAgent },
+      });
+      expect(response.status(), device).toBe(200);
+      const html = await response.text();
+      expect(html, `${device}: the CMS home, not the fallback`).toContain(
+        'data-block="HERO_SLIDER"',
+      );
+      const kb = gzipSync(html).length / 1024;
+      expect(kb, `${device}: ${kb.toFixed(1)} KB of HTML gzip`).toBeLessThanOrEqual(60);
+    }
   });
 
   test('without JavaScript every block is there, in order, with no loading placeholder', async ({
