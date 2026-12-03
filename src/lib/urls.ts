@@ -25,6 +25,8 @@ export const CANCELLATION_PAGE_SLUG = 'cancellation-policy';
 export const helpArticlePath = (slug: string) => `/help/articles/${segment(slug)}`;
 
 export const helpCategoryPath = (slug: string) => `/help/${segment(slug)}`;
+/** A search's results page (the same encoding as the listing's canonical URL). */
+export const searchPath = (q: string) => `/search?${new URLSearchParams({ q }).toString()}`;
 
 export const HELP_PATH = '/help';
 export const FAQ_PATH = '/faq';
