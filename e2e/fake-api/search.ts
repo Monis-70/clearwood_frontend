@@ -113,22 +113,37 @@ export function suggestFor(url: URL): unknown[] {
   const lower = q.toLowerCase();
   const starts = (label: string) =>
     words(label).some((word) => word.startsWith(lower)) || label.toLowerCase().startsWith(lower);
-  const entry = (type: string, label: string, slug: string | null, entityId: string | null) => ({
+  const entry = (
+    type: string,
+    label: string,
+    slug: string | null,
+    entityId: string | null,
+    imageUrl: string | null = null,
+  ) => ({
     type,
     label,
     slug,
     entityId,
-    imageUrl: type === 'PRODUCT' ? 'http://127.0.0.1:7998/media/original-upload.png' : null,
+    imageUrl,
     highlight: highlight(label, q),
   });
   const items = [
     ...POPULAR.filter((query) => query.startsWith(lower)).map((query) =>
       entry('QUERY', query, null, null),
     ),
+    // BC-21 (backend `2c9ff81`): the primary image's THUMB rendition (160 px), null without one.
     ...listingCards
       .filter((card) => starts(card.name))
       .slice(0, 4)
-      .map((card) => entry('PRODUCT', card.name, card.slug, card.id)),
+      .map((card) =>
+        entry(
+          'PRODUCT',
+          card.name,
+          card.slug,
+          card.id,
+          card.image ? `http://127.0.0.1:7998/media/${card.slug}-01-thumb.png` : null,
+        ),
+      ),
     ...tree
       .filter((node) => starts(node.name))
       .map((node) => entry('CATEGORY', node.name, node.slug, node.id)),

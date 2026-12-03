@@ -1184,7 +1184,9 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
   menu's lead form, WhatsApp and phone. The starting page has the field and the root categories.
 * **Text-only suggestions** (lead decision 5): `imageUrl` is the original upload
   (`storage.url` of the primary media path), not a rendition (D5). **BC-21**: put a rendition, or
-  the media shape, in `SuggestionDto`.
+  the media shape, in `SuggestionDto`. Fixed in the backend on 2026-12-03 (`2c9ff81`): `imageUrl`
+  is now the primary image's THUMB rendition (160 px), null without an image, shape unchanged.
+  Product suggestions show it since Prompt 09's fix-up 0.1 (D48).
 * **Budget.** The header search is lazy twice. `HeaderBehaviour` imports `search-trigger.tsx`
   after hydration, so it is in no page's initial JavaScript; the panel (`search-dialog.tsx` plus
   Radix) loads on the link's first hover, focus or touch. Room under the product page's 150 KB cap
@@ -1214,6 +1216,12 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
 * **Targets**: PRODUCT `/products/{slug}`, CATEGORY `/{slug}`, COLLECTION `/collections/{slug}`,
   BRAND `/products?brandIds={id}`, PAGE `/{slug}` (`home` → `/`), HELP_ARTICLE
   `/help/articles/{slug}`, QUERY `/search?q=`.
+* **Thumbnails** (Prompt 09 fix-up 0.1, after BC-21): a PRODUCT suggestion shows the API's
+  `imageUrl` (the THUMB rendition, used as sent; only http(s) URLs are kept) in a fixed 40 px box
+  (`width`/`height` set, `object-fit: cover`, lazy, `alt=""` because the label names the product),
+  so nothing moves when it loads. A product without an image, and every other type, stays text
+  only. The code lives in the lazy panel only (the product page's guard is unchanged); the CSP's
+  `img-src` already lists the media origins. Only the two open-list baselines changed.
 * **Recent searches**: `cw:recent-searches` in localStorage (`recent-searches.ts`): 5, most recent
   first, once whatever the case, shown in the empty field, cleared by the shopper, never sent.
   Recorded on submit, on choosing a popular query, and by the results page itself.

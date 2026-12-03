@@ -21,6 +21,8 @@ export interface SuggestionItem {
   label: string;
   href: string;
   highlight: SuggestionDto['highlight'];
+  /** PRODUCT only: the primary image's THUMB rendition (160 px, BC-21); null means text only. */
+  imageUrl: string | null;
 }
 
 export interface SuggestionGroup {
@@ -42,6 +44,20 @@ export const GROUP_LABELS: Record<SuggestionType, string> = {
 const text = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
+/**
+ * A product's thumbnail, exactly as the API sent it (RULES §3.2: never built here). Since BC-21
+ * (backend `2c9ff81`) it is the primary image's THUMB rendition; only http(s) URLs are kept.
+ */
+function thumbnail(type: unknown, value: unknown): string | null {
+  if (type !== 'PRODUCT' || !text(value)) return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The API's item, checked at the boundary (D13): anything malformed is dropped. */
 function readSuggestion(value: unknown): SuggestionDto | null {
   if (typeof value !== 'object' || value === null) return null;
@@ -54,8 +70,7 @@ function readSuggestion(value: unknown): SuggestionDto | null {
     label: item.label.trim(),
     slug: text(item.slug) ? item.slug.trim() : null,
     entityId: text(item.entityId) ? item.entityId.trim() : null,
-    // Text-only: the API's imageUrl is the original upload, not a rendition (D5, BC-21).
-    imageUrl: null,
+    imageUrl: thumbnail(type, item.imageUrl),
     highlight:
       highlight &&
       Number.isInteger(highlight.start) &&
@@ -109,6 +124,7 @@ export function groupSuggestions(data: unknown): SuggestionGroup[] {
       label: suggestion.label,
       href,
       highlight: suggestion.highlight,
+      imageUrl: suggestion.imageUrl,
     });
   }
   return groups;

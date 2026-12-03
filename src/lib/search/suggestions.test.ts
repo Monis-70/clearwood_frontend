@@ -35,6 +35,18 @@ describe('suggestionHref', () => {
 });
 
 describe('groupSuggestions', () => {
+  it('keeps a product’s thumbnail URL as the API sent it, and nothing else (BC-21)', () => {
+    const thumb = 'http://127.0.0.1:7181/media/products/2026/09/teak-bed-01-thumb.jpg';
+    const groups = groupSuggestions([
+      { ...item('PRODUCT', 'Teak bed', 'teak-bed'), imageUrl: thumb },
+      { ...item('PRODUCT', 'Teak bench', 'teak-bench'), imageUrl: null },
+      { ...item('PRODUCT', 'Teak stool', 'teak-stool'), imageUrl: 'javascript:alert(1)' },
+      { ...item('CATEGORY', 'Beds', 'beds'), imageUrl: thumb },
+    ]);
+    const images = groups.flatMap((group) => group.items.map((entry) => entry.imageUrl));
+    expect(images).toEqual([thumb, null, null, null]);
+  });
+
   it('groups by type in the API’s order, drops the unusable, keeps each target once', () => {
     const groups = groupSuggestions([
       item('QUERY', 'teak bed', null),

@@ -194,6 +194,18 @@ async function openSuggestions(page: Page) {
   await page.locator('a[data-search-trigger][aria-haspopup="dialog"]').first().click();
   await page.getByRole('combobox', { name: 'Search furniture' }).pressSequentially('fix');
   await expect(page.getByRole('option')).toHaveCount(8);
+  // Prompt 09 fix-up 0.1 (BC-21): the product thumbnails are part of the picture.
+  const thumbs = page.locator('[data-suggestion-thumb] img');
+  await expect(thumbs).toHaveCount(2);
+  await expect
+    .poll(() =>
+      thumbs.evaluateAll((images) =>
+        images.every(
+          (img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0,
+        ),
+      ),
+    )
+    .toBe(true);
 }
 
 test.describe('visual baselines, search (1440)', () => {

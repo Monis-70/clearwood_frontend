@@ -232,6 +232,35 @@ test.describe('the header search (desktop panel)', () => {
     await expect(page.locator('a[data-search-trigger]').first()).toBeFocused();
   });
 
+  test('product suggestions show the API’s thumbnail in a fixed box, text only without one (BC-21)', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const field = await openSearch(page);
+    await field.pressSequentially('fix');
+    const products = listbox(page).getByRole('group', { name: 'Products' }).getByRole('option');
+    await expect(products).toHaveCount(4);
+    const pictured = products.filter({ has: page.locator('img') });
+    await expect(pictured).toHaveCount(2);
+    await expect(products.filter({ hasNot: page.locator('img') })).toHaveCount(2);
+    const image = pictured.first().locator('img');
+    await expect(image).toHaveAttribute('alt', '');
+    await expect(image).toHaveAttribute(
+      'src',
+      /^http:\/\/127\.0\.0\.1:7998\/media\/.+-thumb\.png$/,
+    );
+    await expect
+      .poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
+      .toBe(true);
+    const box = await pictured.first().locator('[data-suggestion-thumb]').boundingBox();
+    expect([box?.width, box?.height]).toEqual([40, 40]);
+    // The label names the option; the picture adds nothing to it.
+    await expect(pictured.first()).toHaveAccessibleName('Fixture lounge chair');
+    await expect(
+      listbox(page).getByRole('group', { name: 'Categories' }).locator('img'),
+    ).toHaveCount(0);
+  });
+
   test('Enter on a suggestion opens it; Enter on the text searches it', async ({ page }) => {
     await page.goto('/');
     let field = await openSearch(page);

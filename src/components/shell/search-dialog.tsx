@@ -81,6 +81,7 @@ export default function SearchDialog({
             label: query,
             href: searchPath(query),
             highlight: null,
+            imageUrl: null,
           })),
         },
       ]
@@ -281,6 +282,25 @@ export default function SearchDialog({
                           >
                             {showRecent ? (
                               <Icon icon={Clock} size={16} className="shrink-0 text-ink-soft" />
+                            ) : null}
+                            {item.imageUrl ? (
+                              // BC-21: the API's THUMB rendition in a fixed 40 px box (no layout
+                              // shift); `alt=""` because the label beside it names the product.
+                              <span
+                                data-suggestion-thumb=""
+                                className="size-10 shrink-0 overflow-hidden rounded-sm bg-oat"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element -- the backend makes the rendition (D5) */}
+                                <img
+                                  src={item.imageUrl}
+                                  alt=""
+                                  width={40}
+                                  height={40}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="size-full object-cover"
+                                />
+                              </span>
                             ) : null}
                             <span className="min-w-0 truncate">
                               {highlightParts(item.label, item.highlight).map((part, partIndex) =>
