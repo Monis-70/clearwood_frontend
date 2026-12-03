@@ -52,6 +52,45 @@ describe('parseListingParams', () => {
   });
 });
 
+describe('the search query (Prompt 08)', () => {
+  it('is read on /search only, in one canonical form', () => {
+    expect(parseListingParams({ q: 'teak' }).params.q).toBeNull();
+    const parse = (q: string | string[]) => parseListingParams({ q }, { search: true }).params.q;
+    expect(parse('  teak   dining\ttable ')).toBe('teak dining table');
+    expect(parse(['sofa', 'bed'])).toBe('bed');
+    expect(parse('   ')).toBeNull();
+    expect(parse('x'.repeat(130))).toHaveLength(120);
+  });
+
+  it('leads the canonical URL and survives every reset', () => {
+    const params = parseListingParams(
+      { q: 'teak', sort: 'PRICE_ASC', onSale: 'true', page: '3' },
+      { search: true },
+    ).params;
+    expect(serializeListingParams(params)).toBe('?q=teak&onSale=true&page=3&sort=PRICE_ASC');
+    expect(serializeListingParams(withChange(params, { onSale: false }))).toBe(
+      '?q=teak&sort=PRICE_ASC',
+    );
+    expect(serializeListingParams({ ...params, q: 'a & b' })).toMatch(/^\?q=a\+%26\+b&/);
+    expect(appliedCount(params)).toBe(1);
+    expect(isIndexable({ ...EMPTY_LISTING, q: 'teak' })).toBe(false);
+  });
+
+  it('keeps the query through the no-JavaScript price redirect', () => {
+    const { redirect } = parseListingParams(
+      { q: 'teak', priceMinRupees: '1000' },
+      { search: true },
+    );
+    expect(redirect).toBe('?q=teak&priceMin=100000');
+  });
+
+  it('reaches the listing API as `q`', () => {
+    const query = listingQuery({ ...EMPTY_LISTING, q: 'teak' }, {}, { apiPage: 1 });
+    expect(query.q).toBe('teak');
+    expect(listingQuery(EMPTY_LISTING, {}, { apiPage: 1 }).q).toBeNull();
+  });
+});
+
 describe('serializeListingParams', () => {
   it('is canonical: sorted keys, CSV lists, no defaults', () => {
     expect(serializeListingParams(EMPTY_LISTING)).toBe('');
@@ -74,6 +113,7 @@ describe('serializeListingParams', () => {
       const min = random() < 0.5 ? null : Math.floor(random() * 50_000) * 100 + 100;
       const max = random() < 0.5 ? null : (min ?? 0) + Math.floor(random() * 50_000) * 100;
       const state: ListingParams = {
+        q: random() < 0.5 ? null : pick(['teak', 'teak & oak', '3 seater+', 'कुर्सी', '50% off']),
         attributeValueIds:
           random() < 0.5 ? [] : [ID_A, ID_B].slice(0, 1 + Math.floor(random() * 2)),
         brandIds: random() < 0.7 ? [] : [ID_B],
@@ -88,7 +128,7 @@ describe('serializeListingParams', () => {
         page: 1 + Math.floor(random() * 6),
       };
       const query = Object.fromEntries(new URLSearchParams(serializeListingParams(state)));
-      expect(parseListingParams(query).params).toEqual(state);
+      expect(parseListingParams(query, { search: true }).params).toEqual(state);
     }
   });
 });

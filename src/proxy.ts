@@ -194,7 +194,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   if (search.has('priceMinRupees') || search.has('priceMaxRupees')) {
     const input: Record<string, string[]> = {};
     for (const key of new Set(search.keys())) input[key] = search.getAll(key);
-    const { redirect } = parseListingParams(input);
+    const { redirect } = parseListingParams(input, { search: pathname === '/search' });
     if (redirect !== null) {
       const target = request.nextUrl.clone();
       // An expanded facet group (view state) survives the normalisation.

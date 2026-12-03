@@ -187,6 +187,7 @@ function FilterForm({
           method="get"
           className="flex flex-col overflow-y-auto overscroll-contain px-5 pb-4 lg:px-0"
         >
+          {params.q !== null ? <input type="hidden" name="q" value={params.q} /> : null}
           {expanded !== null && groups.some((group) => group.key === expanded) ? (
             // Keeps an expanded group expanded when a value in it is toggled.
             <input type="hidden" name="more" value={expanded} />
@@ -233,7 +234,7 @@ function FilterForm({
         {appliedCount(params) > 0 ? (
           <p className="px-5 pt-3 pb-5 lg:px-0">
             <Link
-              href={`${basePath}${serializeListingParams({ ...EMPTY_LISTING, sort: params.sort })}`}
+              href={`${basePath}${serializeListingParams({ ...EMPTY_LISTING, q: params.q, sort: params.sort })}`}
               prefetch={false}
               rel="nofollow"
               className="text-small font-medium text-action underline underline-offset-4"
@@ -368,7 +369,7 @@ export function ListingView({
           ))}
           <li>
             <Link
-              href={`${basePath}${serializeListingParams({ ...EMPTY_LISTING, sort: params.sort })}`}
+              href={`${basePath}${serializeListingParams({ ...EMPTY_LISTING, q: params.q, sort: params.sort })}`}
               prefetch={false}
               rel="nofollow"
               className="inline-flex min-h-9 items-center px-2 text-small font-medium text-action underline underline-offset-4"
@@ -437,7 +438,7 @@ export function ListingView({
                   </Link>
                 ) : null}
                 <Link
-                  href={`${basePath}${serializeListingParams({ ...EMPTY_LISTING, sort: params.sort })}`}
+                  href={`${basePath}${serializeListingParams({ ...EMPTY_LISTING, q: params.q, sort: params.sort })}`}
                   prefetch={false}
                   rel="nofollow"
                   className={buttonClasses({ size: 'compact' })}

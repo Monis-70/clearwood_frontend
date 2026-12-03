@@ -11,6 +11,8 @@ import type { QueryParams } from '@/lib/api/query';
  * and no defaults, so the same results always have the same URL.
  */
 export interface ListingParams {
+  /** The search query: `/search` only (parsed with `{ search: true }`), null everywhere else. */
+  q: string | null;
   attributeValueIds: string[];
   brandIds: string[];
   /** Paise. */
@@ -27,6 +29,7 @@ export interface ListingParams {
 }
 
 export const EMPTY_LISTING: ListingParams = {
+  q: null,
   attributeValueIds: [],
   brandIds: [],
   priceMin: null,
@@ -46,6 +49,8 @@ export const API_MAX_LIMIT = 100;
 export const MAX_CUMULATIVE_PAGES = 4;
 const MAX_IDS = 60;
 const MAX_PAGE = 1_000;
+/** The API's `searchTermSchema` limit. */
+export const MAX_QUERY_LENGTH = 120;
 
 export type SearchParamsInput = Readonly<Record<string, string | readonly string[] | undefined>>;
 
@@ -85,11 +90,21 @@ function parsed<T>(schema: z.ZodType<T>, value: string | undefined): T | null {
 
 const flag = (input: SearchParamsInput, key: string) => last(input, key) === 'true';
 
+/** A typed query in its one canonical form: whitespace collapsed, trimmed, within the API's limit. */
+export function searchTerm(value: string | null | undefined): string | null {
+  const term = (value ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_QUERY_LENGTH).trim();
+  return term || null;
+}
+
 /**
  * Parses a listing URL. `redirect` is the canonical query when the URL used the no-JavaScript
- * price form's rupee fields, which are normalised to paise with a redirect (A2).
+ * price form's rupee fields, which are normalised to paise with a redirect (A2). Only `/search`
+ * reads `q` (`search: true`): elsewhere a stray `?q=` is dropped, never a filter.
  */
-export function parseListingParams(input: SearchParamsInput): {
+export function parseListingParams(
+  input: SearchParamsInput,
+  { search = false }: { search?: boolean } = {},
+): {
   params: ListingParams;
   redirect: string | null;
 } {
@@ -106,6 +121,7 @@ export function parseListingParams(input: SearchParamsInput): {
     [priceMin, priceMax] = [priceMax, priceMin];
   }
   const params: ListingParams = {
+    q: search ? searchTerm(last(input, 'q')) : null,
     attributeValueIds: ids(input, 'attributeValueIds'),
     brandIds: ids(input, 'brandIds'),
     priceMin: priceMin === 0 ? null : priceMin,
@@ -121,7 +137,7 @@ export function parseListingParams(input: SearchParamsInput): {
   return { params, redirect: usedRupees ? serializeListingParams(params) : null };
 }
 
-/** The canonical query string ('' or '?…'): sorted keys, CSV lists, defaults omitted. */
+/** The canonical query string ('' or '?…'): `q` first, then sorted keys, CSV lists, no defaults. */
 export function serializeListingParams(params: ListingParams): string {
   const entries: Array<[string, string]> = [];
   if (params.attributeValueIds.length > 0) {
@@ -135,6 +151,7 @@ export function serializeListingParams(params: ListingParams): string {
   if (params.ratingMin !== null) entries.push(['ratingMin', String(params.ratingMin)]);
   if (params.sort !== null) entries.push(['sort', params.sort]);
   entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  if (params.q !== null) entries.unshift(['q', params.q]);
   const text = new URLSearchParams(entries).toString();
   return text ? `?${text}` : '';
 }
@@ -161,7 +178,9 @@ export function appliedCount(params: ListingParams): number {
 
 /** Only the unfiltered, default-sorted first page is indexable; everything else is `noindex`. */
 export function isIndexable(params: ListingParams): boolean {
-  return appliedCount(params) === 0 && params.sort === null && params.page === 1;
+  return (
+    params.q === null && appliedCount(params) === 0 && params.sort === null && params.page === 1
+  );
 }
 
 /** The same listing with one change and the page reset to 1 (every filter or sort change). */
@@ -197,6 +216,7 @@ export function listingQuery(
 ): QueryParams {
   return {
     ...scope,
+    q: params.q,
     attributeValueIds: params.attributeValueIds,
     brandIds: params.brandIds,
     priceMin: params.priceMin,

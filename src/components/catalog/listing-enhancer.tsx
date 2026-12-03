@@ -52,6 +52,9 @@ function queryFromForm(form: HTMLFormElement): string {
   const sort = form.ownerDocument.querySelector<HTMLSelectElement>(`select[form="${form.id}"]`);
   if (sort && sort.value && sort.value !== sort.dataset.default) entries.push(['sort', sort.value]);
   entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  // The search query leads (`/search` only): the hidden field already holds its canonical form.
+  const q = data.get('q');
+  if (typeof q === 'string' && q) entries.unshift(['q', q]);
   // View state, after the canonical query: the facet group "Show all" expanded.
   const more = data.get('more');
   if (typeof more === 'string' && more) entries.push(['more', more]);
