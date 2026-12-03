@@ -277,6 +277,20 @@ describe('proxy', () => {
     expect((await run('/_cw/status')).headers.get('x-middleware-next')).toBe('1');
   });
 
+  it('the code sign-in exists only while /version reports an OTP driver that is not log', async () => {
+    for (const [otp, page] of [
+      ['log', '/desktop/-/account/otp'],
+      ['sms', '/desktop/account/otp'],
+    ] as const) {
+      clearPathCache();
+      server.use(
+        http.get(`${TEST_API}/version`, () =>
+          HttpResponse.json({ success: true, data: { drivers: { mail: 'log', otp } } }),
+        ),
+      );
+      expect(rewrittenTo(await run('/account/otp'))).toBe(page);
+    }
+  });
   it('the account without any customer cookie is a 307 to the login; sign-in pages stay open', async () => {
     const guest = await run('/account/orders?status=DELIVERED');
     expect(guest.status).toBe(307);

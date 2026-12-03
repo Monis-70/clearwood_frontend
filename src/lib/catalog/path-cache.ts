@@ -98,3 +98,18 @@ export function offeredFormKeys(apiOrigin: string): Promise<ReadonlySet<string>>
     return new Set(forms.keys());
   });
 }
+
+/**
+ * Prompt 10 (lead decision 1, RULES §3.5): whether `/version` reports an OTP driver other than
+ * `log`, so `/account/otp` exists only when a code can really reach the shopper.
+ */
+export function otpLive(apiOrigin: string): Promise<boolean> {
+  return remembered('otp', async () => {
+    const version = await proxyGet<{ drivers?: { otp?: unknown } }>(
+      apiOrigin,
+      systemRoutes.version,
+    );
+    const otp = version?.drivers?.otp;
+    return typeof otp === 'string' && otp !== 'log';
+  });
+}

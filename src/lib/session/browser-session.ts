@@ -72,7 +72,8 @@ async function refreshUnlessDone(since: number | undefined): Promise<SessionStat
     noteSignedIn(data?.tokens?.expiresIn);
     return 'customer';
   } catch (error) {
-    if (isApiError(error) && (error.status === 401 || error.status === 403)) {
+    // Only the API's 401 means the session is over (reuse, expired, revoked, blocked).
+    if (isApiError(error) && error.status === 401) {
       noteSignedOut();
       const problem =
         error.code === 'TOKEN_REUSE'

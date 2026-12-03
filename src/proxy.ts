@@ -9,6 +9,7 @@ import {
   collectionExists,
   helpExists,
   offeredFormKeys,
+  otpLive,
   pageExists,
   resolvePath,
 } from '@/lib/catalog/path-cache';
@@ -149,6 +150,9 @@ async function contentRoute(
   } else if (first === 'wishlist' && second === 'shared' && segments.length === 3) {
     // Prompt 09 B6: never cached, so a revoked link stops at once.
     check = (origin) => sharedWishlistExists(origin, third);
+  } else if (first === 'account' && second === 'otp' && segments.length === 2) {
+    // Prompt 10: the code sign-in exists only while an OTP driver is live.
+    check = (origin) => otpLive(origin);
   } else {
     return null;
   }
