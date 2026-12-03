@@ -160,6 +160,22 @@ async function seedShopper(page: Page) {
   return { token, clean };
 }
 
+/**
+ * Prompt 10: a customer of this run's own, registered server to server (like `seedShopper`). The
+ * API has no self-delete (BC-29): the account stays; its address is a unique, recognisable one.
+ */
+async function registerCustomer(): Promise<{ email: string; password: string }> {
+  const api = await request.newContext({ baseURL: `${API_ORIGIN}/api/v1/` });
+  const email = `e2e-dev-${randomUUID().slice(0, 12)}@example.com`;
+  const password = `Dev-${randomUUID().slice(0, 12)}-Teak`;
+  const response = await api.post('auth/register', {
+    data: { name: 'Devika E2E', email, password },
+  });
+  expect(response.status(), 'register').toBe(201);
+  await api.dispose();
+  return { email, password };
+}
+
 test.describe('dev console (next dev, local stack)', () => {
   test('pages, the mega panel and the enquiry dialog log nothing', async ({ page, guard }) => {
     guard.allow(/status of 404/);
@@ -218,6 +234,36 @@ test.describe('dev console (next dev, local stack)', () => {
     } finally {
       await shopper.clean();
     }
+
+    // Prompt 10: the sign-in pages signed out, then a customer of the test's own (left behind:
+    // the API has no self-delete, BC-29) through the account and out again.
+    for (const path of ['/account/login', '/account/register', '/account/forgot-password']) {
+      await visit(page, path);
+    }
+    await visit(page, '/account');
+    await expect(page).toHaveURL(/\/account\/login\?next=%2Faccount$/);
+    const customer = await registerCustomer();
+    await page.getByLabel('Email or mobile number').fill(customer.email);
+    await page.getByLabel('Password', { exact: true }).fill(customer.password);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hello, Devika');
+    for (const path of [
+      '/account/profile',
+      '/account/addresses',
+      '/account/addresses/new',
+      '/account/security',
+      '/account/orders',
+    ]) {
+      await visit(page, path);
+    }
+    // The browser's own sign-out is refused from this origin (not in the API's CORS list), so
+    // the form signs out through the storefront's handler instead.
+    guard.allow(/status of 403/, /\/auth\/logout$/);
+    await page
+      .locator('nav[aria-label="Your account"]')
+      .getByRole('button', { name: 'Sign out' })
+      .click();
+    await expect(page).toHaveURL(/\/$/);
 
     // Prompt 06: product pages (picked from the API, D32), a variant change and the lightbox.
     for (const slug of await productSlugs(page)) {
