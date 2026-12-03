@@ -1,4 +1,6 @@
-import type { Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+
+import { request, type Page } from '@playwright/test';
 
 import { expect, test } from '../e2e/support/guard';
 
@@ -18,7 +20,13 @@ const PAGES = [
   '/faq?q=delivery',
   '/help',
   '/stores',
+  // Prompt 09: the cart and the wishlist without a session (no call), an unknown shared list.
+  '/cart',
+  '/wishlist',
+  '/wishlist/shared/no-such-list-e2e-dev',
 ];
+
+const API_ORIGIN = process.env.CLEARWOOD_API_ORIGIN ?? 'http://127.0.0.1:7181';
 
 /**
  * The media resolver's dev hint when an uploaded image is cropped to its slot's ratio (it still
@@ -92,12 +100,73 @@ async function searchWord(page: Page): Promise<string> {
   throw new Error('No live product name that search suggests anything for, in the local data.');
 }
 
+/**
+ * Prompt 09: a guest with one cart line and a shared wishlist of one piece, so the cart and the
+ * wishlist render their islands on next dev. Seeded server to server: the local API refuses
+ * writes from the dev origin (:3301 is not in its CORS allowlist), and a request without an
+ * Origin is what the storefront's own server sends (D50). The browser gets the guest's
+ * `cw_cart`. Returns the share token and a function that empties the cart and the list again.
+ */
+async function seedShopper(page: Page) {
+  const api = await request.newContext({ baseURL: `${API_ORIGIN}/api/v1/` });
+  const json = async <T>(response: Awaited<ReturnType<typeof api.get>>, what: string) => {
+    expect(response.ok(), what).toBe(true);
+    return ((await response.json()) as { data: T }).data;
+  };
+  const items = (
+    await json<{ items: Array<{ id: string; slug: string; stockStatus: string }> }>(
+      await api.get('catalog/products?limit=100'),
+      'products',
+    )
+  ).items;
+  const item = items.find((entry) => ['IN_STOCK', 'LOW_STOCK'].includes(entry.stockStatus));
+  if (!item) throw new Error('No live product in stock (to add), in the local data.');
+  await json(
+    await api.post('cart/items', {
+      headers: { 'idempotency-key': randomUUID() },
+      data: { slug: item.slug, qty: 1 },
+    }),
+    'add to cart',
+  );
+  const list = (await json<Array<{ id: string }>>(await api.get('wishlists'), 'wishlists'))[0];
+  if (!list) throw new Error('The API returned no wishlist for the guest.');
+  await json(
+    await api.post(`wishlists/${list.id}/items`, { data: { productId: item.id } }),
+    'save to the wishlist',
+  );
+  const token = (
+    await json<{ shareToken: string }>(await api.post(`wishlists/${list.id}/share`), 'share')
+  ).shareToken;
+  const cookie = (await api.storageState()).cookies.find((entry) => entry.name === 'cw_cart');
+  if (!cookie) throw new Error('The API set no cw_cart cookie.');
+  await page
+    .context()
+    .addCookies([
+      { name: 'cw_cart', value: cookie.value, url: 'http://localhost:3301', httpOnly: true },
+    ]);
+  const clean = async () => {
+    expect((await api.delete(`wishlists/${list.id}/share`)).ok(), 'stop sharing').toBe(true);
+    const lists = await json<Array<{ id: string; items: Array<{ id: string }> }>>(
+      await api.get('wishlists'),
+      'wishlists',
+    );
+    for (const entry of lists.find((candidate) => candidate.id === list.id)?.items ?? []) {
+      const removed = await api.delete(`wishlists/${list.id}/items/${entry.id}`);
+      expect(removed.ok(), 'remove from the wishlist').toBe(true);
+    }
+    expect((await api.delete('cart')).ok(), 'empty the cart').toBe(true);
+    await api.dispose();
+  };
+  return { token, clean };
+}
+
 test.describe('dev console (next dev, local stack)', () => {
   test('pages, the mega panel and the enquiry dialog log nothing', async ({ page, guard }) => {
     guard.allow(/status of 404/);
     // The dev stack's origin (:3301) is not in the local backend's CORS allowlist (:3001 and
-    // :3101 are), so the product view beacon is refused there; e2e:real checks it on :3101.
-    guard.allow(/status of 403/, /\/catalog\/products\/[^/]+\/view$/);
+    // :3101 are), so the product view beacon and the recently viewed rail's batch read (both
+    // POSTs) are refused there; e2e:real checks them on :3101.
+    guard.allow(/status of 403/, /\/catalog\/products\/(batch|[^/]+\/view)$/);
     // next dev only: global-not-found preloads its own globals.css chunk while the page uses the
     // app's combined chunk (Turbopack); production 404s are checked clean in e2e-real (D27).
     guard.allow(/src_app_globals_[a-z0-9]+\.css was preloaded using link preload but not used/);
@@ -130,6 +199,26 @@ test.describe('dev console (next dev, local stack)', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
 
+    // Prompt 09: the cart, the wishlist, its shared view and the mini cart, with content.
+    const shopper = await seedShopper(page);
+    try {
+      await visit(page, '/cart');
+      await expect(page.locator('[data-cart-line]')).toHaveCount(1);
+      await visit(page, '/wishlist');
+      await expect(page.locator('[data-wishlist-item]')).toHaveCount(1);
+      await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
+      await visit(page, `/wishlist/shared/${shopper.token}`);
+      await expect(page.locator('[data-product-card]')).toHaveCount(1);
+      await expect(
+        page.locator('a[data-search-trigger][aria-haspopup="dialog"]').first(),
+      ).toBeVisible();
+      await page.locator('a[data-counter="cart"]').first().click();
+      await expect(page.getByRole('dialog', { name: /Your cart/ })).toBeVisible();
+      await page.keyboard.press('Escape');
+    } finally {
+      await shopper.clean();
+    }
+
     // Prompt 06: product pages (picked from the API, D32), a variant change and the lightbox.
     for (const slug of await productSlugs(page)) {
       await visit(page, `/products/${slug}`);
@@ -151,8 +240,9 @@ test.describe('dev console (next dev, local stack)', () => {
   test('@mobile pages, the drawer and the enquiry dialog log nothing', async ({ page, guard }) => {
     guard.allow(/status of 404/);
     // The dev stack's origin (:3301) is not in the local backend's CORS allowlist (:3001 and
-    // :3101 are), so the product view beacon is refused there; e2e:real checks it on :3101.
-    guard.allow(/status of 403/, /\/catalog\/products\/[^/]+\/view$/);
+    // :3101 are), so the product view beacon and the recently viewed rail's batch read (both
+    // POSTs) are refused there; e2e:real checks them on :3101.
+    guard.allow(/status of 403/, /\/catalog\/products\/(batch|[^/]+\/view)$/);
     guard.allow(/src_app_globals_[a-z0-9]+\.css was preloaded using link preload but not used/);
     guard.allow(MEDIA_HINT);
     for (const path of PAGES) await visit(page, path);
