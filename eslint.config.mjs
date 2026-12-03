@@ -64,7 +64,12 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/lib/preferences.ts', 'src/lib/recent-searches.ts'],
+    files: [
+      'src/lib/preferences.ts',
+      'src/lib/recent-searches.ts',
+      'src/lib/shopper-hints.ts',
+      'src/lib/recently-viewed.ts',
+    ],
     rules: { 'no-restricted-globals': 'off', 'no-restricted-properties': 'off' },
   },
   {
