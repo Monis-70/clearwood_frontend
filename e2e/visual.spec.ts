@@ -1,8 +1,9 @@
-import type { Page } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 
 import { EMPTY_FINISH } from './fake-api/fixtures';
+import { LOUNGE, SHELF, SOFA, TABLE, add, save, share, steer } from './support/cart';
 import { expect, test } from './support/guard';
-import { SHOT, settle } from './support/settle';
+import { SHOT, SHOT_WITH_HEARTS, settle } from './support/settle';
 
 /**
  * 03B T6 visual baselines on the fake API: the structure this prompt fixed (header and mega
@@ -237,5 +238,110 @@ test.describe('visual baselines, search (390)', () => {
   test('@mobile search: the suggestion list open (390)', async ({ page }) => {
     await openSuggestions(page);
     await expect(page).toHaveScreenshot('search-suggest-390.png', SHOT);
+  });
+});
+
+/**
+ * Prompt 09 B12: the cart and the wishlist on the fake API (e2e/fake-api/cart.ts), each test its
+ * own guest. Each state is prepared through the API (the page's own session, or another guest's
+ * for the shared list) and returns the address to open. The hearts are part of these pictures.
+ */
+type Prepare = (page: Page, request: APIRequestContext) => Promise<string>;
+
+const CART_PAGES: ReadonlyArray<readonly [string, Prepare]> = [
+  [
+    'cart',
+    async (page) => {
+      for (const slug of [LOUNGE, SOFA, SHELF]) await add(page, slug);
+      return '/cart';
+    },
+  ],
+  [
+    'cart-issues',
+    async (page, request) => {
+      await add(page, LOUNGE);
+      await add(page, TABLE, 2);
+      await steer(request, page.context(), { stock: { [LOUNGE]: 0, [TABLE]: 1 } });
+      return '/cart';
+    },
+  ],
+  ['cart-empty', () => Promise.resolve('/cart')],
+  [
+    'wishlist',
+    async (page, request) => {
+      await save(page.request, [LOUNGE, SOFA, SHELF, TABLE]);
+      // A price drop on one piece, and one the shop no longer sells.
+      await steer(request, page.context(), { price: { [SOFA]: 6_990_000 }, unavailable: [SHELF] });
+      return '/wishlist';
+    },
+  ],
+  [
+    'wishlist-shared',
+    async (_page, request) => {
+      const token = await share(request, await save(request, [LOUNGE, SOFA, SHELF]));
+      return `/wishlist/shared/${token}`;
+    },
+  ],
+];
+
+/** Two pieces in the cart, then the header's cart link (once its lazy wiring is in). */
+async function openMiniCart(page: Page) {
+  await add(page, LOUNGE);
+  await add(page, SOFA);
+  await page.goto('/');
+  await settle(page);
+  await page.locator('a[data-search-trigger][aria-haspopup="dialog"]').first().waitFor();
+  await page.locator('a[data-counter="cart"]').first().click();
+  const drawer = page.getByRole('dialog', { name: 'Your cart (2 items)' });
+  await expect(drawer).toBeVisible();
+  await expect
+    .poll(() =>
+      drawer
+        .locator('img')
+        .evaluateAll((images) =>
+          images.every(
+            (img) =>
+              (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0,
+          ),
+        ),
+    )
+    .toBe(true);
+}
+
+test.describe('visual baselines, cart and wishlist (1440)', () => {
+  for (const [name, prepare] of CART_PAGES) {
+    test(`cart: ${name} (1440)`, async ({ page, request }) => {
+      await page.goto(await prepare(page, request));
+      await settle(page);
+      await expect(page).toHaveScreenshot(`${name}-1440.png`, {
+        ...SHOT_WITH_HEARTS,
+        fullPage: true,
+      });
+    });
+  }
+
+  test('cart: the mini cart open (1440)', async ({ page }) => {
+    await openMiniCart(page);
+    await expect(page).toHaveScreenshot('mini-cart-1440.png', SHOT_WITH_HEARTS);
+  });
+});
+
+test.describe('visual baselines, cart and wishlist (390)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  for (const [name, prepare] of CART_PAGES) {
+    test(`@mobile cart: ${name} (390)`, async ({ page, request }) => {
+      await page.goto(await prepare(page, request));
+      await settle(page);
+      await expect(page).toHaveScreenshot(`${name}-390.png`, {
+        ...SHOT_WITH_HEARTS,
+        fullPage: true,
+      });
+    });
+  }
+
+  test('@mobile cart: the mini cart open (390)', async ({ page }) => {
+    await openMiniCart(page);
+    await expect(page).toHaveScreenshot('mini-cart-390.png', SHOT_WITH_HEARTS);
   });
 });
