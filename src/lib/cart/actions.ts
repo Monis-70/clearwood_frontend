@@ -1,0 +1,171 @@
+import type { EndpointDef } from '@/lib/api/endpoint';
+import { cartRoutes, wishlistRoutes } from '@/lib/api/endpoints';
+import type { QueryParams } from '@/lib/api/query';
+
+import { couponProblem, type DoneCode, type ProblemCode } from './words';
+
+/**
+ * Prompt 09 A2: every cart and wishlist action, once. A form's fields (the no-JavaScript route
+ * handlers) and the island's clicks both become the same API call through `planAction`. Fields
+ * are checked here against the shared schemas' rules (backend `schemas/cart.ts`): ids, a quantity
+ * of 0–999, a coupon of 2–40 characters, an Indian pincode. Nothing else is ever sent: in
+ * particular no `version`, which the API neither reads nor changes (Prompt 09 fact 5, BC-24).
+ */
+
+export const CART_ACTIONS = [
+  'quantity',
+  'remove',
+  'save',
+  'restore',
+  'wishlist',
+  'coupon',
+  'coupon-remove',
+  'pincode',
+  'fix',
+] as const;
+export const WISHLIST_ACTIONS = ['remove', 'to-cart', 'share', 'unshare'] as const;
+
+export type CartAction = (typeof CART_ACTIONS)[number];
+export type WishlistAction = (typeof WISHLIST_ACTIONS)[number];
+export type Fields = Readonly<Record<string, string | undefined>>;
+
+export interface Plan {
+  def: EndpointDef;
+  params?: Record<string, string>;
+  query?: QueryParams;
+  body?: unknown;
+  /** What the shopper is told when it worked. */
+  done: DoneCode;
+}
+
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+const PINCODE = /^[1-9][0-9]{5}$/;
+
+const id = (value: string | undefined) => (value && ID.test(value) ? value : null);
+
+function quantity(value: string | undefined): number | null {
+  if (!value || !/^\d{1,3}$/.test(value.trim())) return null;
+  return Number(value.trim());
+}
+
+/** The API call for a cart action, or the problem with its fields. */
+export function planCartAction(action: string, fields: Fields): Plan | { problem: ProblemCode } {
+  const line = id(fields.lineId);
+  switch (action as CartAction) {
+    case 'quantity': {
+      const qty = quantity(fields.qty);
+      if (!line || qty === null) return { problem: 'invalid' };
+      return qty === 0
+        ? { def: cartRoutes.removeItem, params: { lineId: line }, done: 'removed' }
+        : {
+            def: cartRoutes.updateItem,
+            params: { lineId: line },
+            body: { qty },
+            done: 'quantity',
+          };
+    }
+    case 'remove':
+      return line
+        ? { def: cartRoutes.removeItem, params: { lineId: line }, done: 'removed' }
+        : { problem: 'invalid' };
+    case 'save':
+      return line
+        ? { def: cartRoutes.saveForLater, params: { lineId: line }, done: 'saved' }
+        : { problem: 'invalid' };
+    case 'restore':
+      return line
+        ? { def: cartRoutes.moveToCart, params: { lineId: line }, done: 'restored' }
+        : { problem: 'invalid' };
+    case 'wishlist':
+      return line
+        ? { def: cartRoutes.moveToWishlist, params: { lineId: line }, body: {}, done: 'wishlist' }
+        : { problem: 'invalid' };
+    case 'coupon': {
+      const code = (fields.code ?? '').trim();
+      return code.length >= 2 && code.length <= 40
+        ? { def: cartRoutes.applyCoupon, body: { code }, done: 'coupon' }
+        : { problem: 'invalid' };
+    }
+    case 'coupon-remove':
+      return { def: cartRoutes.removeCoupon, done: 'coupon-removed' };
+    case 'pincode': {
+      const pincode = (fields.pincode ?? '').trim();
+      return PINCODE.test(pincode)
+        ? { def: cartRoutes.pincode, body: { pincode }, done: 'pincode' }
+        : { problem: 'pincode' };
+    }
+    case 'fix':
+      return { def: cartRoutes.validate, query: { autoFix: true }, done: 'fixed' };
+    default:
+      return { problem: 'invalid' };
+  }
+}
+
+/** The API call for a wishlist action, or the problem with its fields. */
+export function planWishlistAction(
+  action: string,
+  fields: Fields,
+): Plan | { problem: ProblemCode } {
+  const list = id(fields.wishlistId);
+  const item = id(fields.itemId);
+  switch (action as WishlistAction) {
+    case 'remove':
+      return list && item
+        ? {
+            def: wishlistRoutes.removeItem,
+            params: { id: list, itemId: item },
+            done: 'wishlist-removed',
+          }
+        : { problem: 'invalid' };
+    case 'to-cart':
+      return list && item
+        ? {
+            def: wishlistRoutes.moveItemToCart,
+            params: { id: list, itemId: item },
+            body: { qty: 1, removeFromList: true },
+            done: 'wishlist-to-cart',
+          }
+        : { problem: 'invalid' };
+    case 'share':
+      return list
+        ? { def: wishlistRoutes.share, params: { id: list }, done: 'shared' }
+        : { problem: 'invalid' };
+    case 'unshare':
+      return list
+        ? { def: wishlistRoutes.unshare, params: { id: list }, done: 'unshared' }
+        : { problem: 'invalid' };
+    default:
+      return { problem: 'invalid' };
+  }
+}
+
+/** A failed call, in one of our problem codes (never the API's text). */
+export function problemOf(error: unknown): ProblemCode {
+  const { status, code } = (error ?? {}) as { status?: number; code?: string };
+  if (status === 409) return 'conflict';
+  if (status === 429 || code === 'RATE_LIMITED_PROXY') return 'rate-limited';
+  if (code === 'CART_EMPTY') return 'cart-empty';
+  if (status === 404) return 'not-found';
+  if (status === 400 || status === 422) return 'invalid';
+  return 'failed';
+}
+
+/**
+ * The outcome of a call that answered 200: a coupon the API refused rides on the cart's own
+ * `coupon` field (backend `cart.controller.ts:155-164`), so it is a problem, not a success.
+ */
+export function outcomeOf(
+  plan: Plan,
+  data: unknown,
+): { done: DoneCode } | { problem: ProblemCode } {
+  if (plan.done === 'coupon') {
+    const coupon = (data as { coupon?: { applied?: boolean; rejectionCode?: string | null } })
+      ?.coupon;
+    if (coupon && coupon.applied === false) return { problem: couponProblem(coupon.rejectionCode) };
+  }
+  if (plan.done === 'fixed') {
+    const fixes = (data as { fixes?: unknown[] })?.fixes;
+    if (Array.isArray(fixes) && fixes.length === 0) return { done: 'checked' };
+  }
+  return { done: plan.done };
+}
