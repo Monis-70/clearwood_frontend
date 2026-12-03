@@ -30,6 +30,14 @@ routes' source lines changed). The local stack was up (API ready, `/version` dri
   before and after; `probe:local` identical. Local drift recorded, not repaired (D49): Prompt
   09's proofs had already re-stamped this product's seed date (2026-03-15 → 2026-12-03).
 
+**Prompt 10 READY** (`82d194f`): finalised from the draft; 25 backend facts verified at `bf82c0b`.
+
+**Prompt 10 Part A complete** (checkpoint A: `npm run verify` green, 424 tests in 58 files, 8/8
+gates, `/` 146.6 KB; `npm run e2e` 186 passed): A1 the personal client reaches the customer's own
+routes (`d25e90d`); A2 `safeNext`, the account words, `resolveCustomer` (`57da994`); A3 the form
+handlers with the explicit merge (`adb01a0`); A4 the browser session (`ad5af78`); A5 the fake
+API's customers (`8e74368`). Next: Part B, the pages.
+
 ---
 
 ## 2026-12-03 — Prompt 09 fix-ups and Prompt 09 (cart and wishlist)
