@@ -34,8 +34,12 @@ describe('browser client', () => {
     );
     await browserRequest(contentRoutes.enquiry, { body: { formKey: 'bulk' } });
     document.cookie = 'cw_cus_csrf=csrf-value-1; path=/';
+    // A signed-in shopper with a fresh session (D54): no refresh before the call.
+    window.localStorage.setItem('cw:session', `${Date.now() + 600_000}:${Date.now()}`);
     await browserRequest(contentRoutes.enquiry, { body: { formKey: 'bulk' } });
     expect(tokens).toEqual([null, 'csrf-value-1']);
+    document.cookie = 'cw_cus_csrf=; max-age=0; path=/';
+    window.localStorage.removeItem('cw:session');
   });
 
   it('requires an idempotency key where the route accepts one and reuses it on retry', async () => {

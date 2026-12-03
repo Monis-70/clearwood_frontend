@@ -27,6 +27,8 @@ export interface BrowserCallOptions {
   idempotencyKey?: string;
   /** The cart version this write was decided on (`If-Match`; a newer cart answers 409, BC-24). */
   ifMatch?: number;
+  /** Sign-out itself: no refresh first (the refresh cookie is what it revokes). */
+  skipSession?: boolean;
 }
 
 export interface BrowserResult<T, M> extends ApiResult<T, M> {
@@ -93,6 +95,12 @@ export async function browserRequest<T, M = Record<string, unknown> | null>(
 ): Promise<BrowserResult<T, M>> {
   if (def.idempotent && !options.idempotencyKey) {
     throw new Error(`${def.method} ${def.path} needs an idempotency key`);
+  }
+  // A signed-in shopper's personal call never goes out on an expired access cookie: the API
+  // would answer as a guest without saying so (D54). Guests never load the session module.
+  if (def.auth !== 'pub' && !options.skipSession && readCookie(CSRF_COOKIE)) {
+    const { ensureSession } = await import('@/lib/session/browser-session');
+    await ensureSession();
   }
   const base = def.base === 'root' ? '' : API_PREFIX;
   const url = `${base}${fillPath(def.path, options.params)}${toQueryString(options.query)}`;

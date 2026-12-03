@@ -10,7 +10,14 @@ import { browserRequest } from '@/lib/api/browser';
 import { cartRoutes, wishlistRoutes } from '@/lib/api/endpoints';
 import { plural } from '@/lib/format/number';
 import { rememberViewed } from '@/lib/recently-viewed';
-import { CART_HINT, COUNT_EVENT, WISHLIST_HINT, hasHint, setCount } from '@/lib/shopper-hints';
+import {
+  CART_HINT,
+  COUNT_EVENT,
+  HINTS_EVENT,
+  WISHLIST_HINT,
+  hasHint,
+  setCount,
+} from '@/lib/shopper-hints';
 import { CART_PATH } from '@/lib/urls';
 
 type Router = ReturnType<typeof useRouter>;
@@ -61,12 +68,12 @@ export function attachShopper(header: HTMLElement, router: Router): () => void {
   window.addEventListener(COUNT_EVENT[CART_HINT], onCount('cart'), { signal });
   window.addEventListener(COUNT_EVENT[WISHLIST_HINT], onCount('wishlist'), { signal });
 
-  if (hasHint(CART_HINT)) {
+  const readCartCount = () =>
     browserRequest<{ quantityTotal: number }>(cartRoutes.summary, { signal }).then(
       ({ data }) => setCount(CART_HINT, data.quantityTotal),
       () => undefined,
     );
-  }
+  if (hasHint(CART_HINT)) void readCartCount();
 
   /* ------------------------------------------------------------------ hearts */
 
@@ -100,6 +107,17 @@ export function attachShopper(header: HTMLElement, router: Router): () => void {
     return loading;
   };
   if (hasHint(WISHLIST_HINT)) void loadList(false).catch(() => undefined);
+
+  // Prompt 10 (D55): after sign-in the customer's own cart and lists are counted afresh.
+  window.addEventListener(
+    HINTS_EVENT,
+    () => {
+      list = null;
+      if (hasHint(CART_HINT)) void readCartCount();
+      if (hasHint(WISHLIST_HINT)) void loadList(false).catch(() => undefined);
+    },
+    { signal },
+  );
 
   const busy = new Set<string>();
   const hearts = (productId: string) =>
