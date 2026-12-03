@@ -468,6 +468,7 @@ test.describe('product page budgets (production build)', () => {
     const home = await measure('/');
     const product = await measure(PDP);
     const summary = `product page ${product.js.toFixed(1)} KB JS (/ ${home.js.toFixed(1)} KB), ${product.html.toFixed(1)} KB HTML`;
+    console.log(summary);
     expect(product.js, summary).toBeLessThanOrEqual(home.js + 8);
     expect(product.js, summary).toBeLessThanOrEqual(150);
     expect(product.html, summary).toBeLessThanOrEqual(60);
