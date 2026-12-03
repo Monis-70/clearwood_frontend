@@ -5,7 +5,7 @@ import {
   recentSearches,
   rememberSearch,
   RECENT_SEARCHES_KEY,
-} from './preferences';
+} from './recent-searches';
 
 describe('recent searches', () => {
   beforeEach(() => window.localStorage.clear());

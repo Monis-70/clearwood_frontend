@@ -1,53 +1,12 @@
 /**
- * Browser-side preferences: the ONLY module allowed to touch localStorage (eslint). Today that is
- * the announcement dismissal, applied before first paint by `PRE_PAINT_SCRIPT`, the delivery
- * pincode (RULES §8 allows it: a UI preference, never personal data beyond the PIN) and the last
- * five searches (Prompt 08: shown in the search field, cleared by the shopper, never sent).
+ * Browser-side preferences: with `recent-searches.ts`, the only modules allowed to touch
+ * localStorage (eslint). Here: the announcement dismissal, applied before first paint by
+ * `PRE_PAINT_SCRIPT`, and the delivery pincode (RULES §8 allows it: a UI preference, never
+ * personal data beyond the PIN). The recent searches live apart: the shell loads this module on
+ * every page, and they belong to the search panel and the results page only.
  */
 export const ANNOUNCEMENT_KEY = 'cw:announcement-dismissed';
 export const PINCODE_KEY = 'cw:pincode';
-export const RECENT_SEARCHES_KEY = 'cw:recent-searches';
-export const MAX_RECENT_SEARCHES = 5;
-const MAX_SEARCH_LENGTH = 120;
-
-/** The last searches made in this browser, most recent first. */
-export function recentSearches(): string[] {
-  try {
-    const value: unknown = JSON.parse(window.localStorage.getItem(RECENT_SEARCHES_KEY) ?? '[]');
-    return Array.isArray(value)
-      ? value
-          .filter((item): item is string => typeof item === 'string' && item.trim() !== '')
-          .slice(0, MAX_RECENT_SEARCHES)
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-/** Puts a search first (once, whatever its case) and keeps five; returns the new list. */
-export function rememberSearch(query: string): string[] {
-  const term = query.replace(/\s+/g, ' ').trim().slice(0, MAX_SEARCH_LENGTH).trim();
-  if (!term) return recentSearches();
-  const key = term.toLowerCase();
-  const next = [term, ...recentSearches().filter((known) => known.toLowerCase() !== key)].slice(
-    0,
-    MAX_RECENT_SEARCHES,
-  );
-  try {
-    window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
-  } catch {
-    // Storage disabled: searching still works, it is just not remembered.
-  }
-  return next;
-}
-
-export function clearRecentSearches(): void {
-  try {
-    window.localStorage.removeItem(RECENT_SEARCHES_KEY);
-  } catch {
-    // Nothing was stored.
-  }
-}
 
 export function rememberedPincode(): string | null {
   try {
