@@ -256,6 +256,7 @@ export function attachShopper(header: HTMLElement, router: Router): () => void {
   let root: Root | null = null;
   let latest: CartDto | null = null;
   let opened = 0;
+  let shown = false;
 
   const render = async (open: boolean) => {
     const { default: MiniCart } = await loadMiniCart();
@@ -266,7 +267,9 @@ export function attachShopper(header: HTMLElement, router: Router): () => void {
       document.body.append(host);
       root = createRoot(host);
     }
-    if (open) opened += 1;
+    // A fresh opening starts a fresh drawer; a change while it is open keeps it (and the focus).
+    if (open && !shown) opened += 1;
+    shown = open;
     root.render(
       <MiniCart
         key={opened}
