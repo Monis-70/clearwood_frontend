@@ -277,6 +277,24 @@ describe('proxy', () => {
     expect((await run('/_cw/status')).headers.get('x-middleware-next')).toBe('1');
   });
 
+  it('the account without any customer cookie is a 307 to the login; sign-in pages stay open', async () => {
+    const guest = await run('/account/orders?status=DELIVERED');
+    expect(guest.status).toBe(307);
+    expect(new URL(guest.headers.get('location') ?? '').pathname).toBe('/account/login');
+    expect(new URL(guest.headers.get('location') ?? '').searchParams.get('next')).toBe(
+      '/account/orders?status=DELIVERED',
+    );
+    expect(rewrittenTo(await run('/account/login?next=%2Fcart'))).toBe('/desktop/account/login');
+    for (const name of ['cw_cus_at', 'cw_cus_rt']) {
+      const signedIn = await proxy(
+        new NextRequest('http://localhost:3001/account', {
+          headers: { 'user-agent': DESKTOP_UA, cookie: `${name}=value` },
+        }),
+      );
+      expect(rewrittenTo(signedIn)).toBe('/desktop/account');
+    }
+  });
+
   it('renders a live CMS page from the internal route; categories win; others stay 404s', async () => {
     expect(rewrittenTo(await run('/about-us', MOBILE_UA))).toBe('/mobile/pages/about-us');
     expect(rewrittenTo(await run('/no-such-page'))).toBe('/desktop/no-such-page');

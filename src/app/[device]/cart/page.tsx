@@ -1,13 +1,19 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 
 import type { ProductCardDto } from '@shared/types/storefront';
 
+import { PageNotice } from '@/components/account/page-notice';
+import { SigningInPage } from '@/components/account/states';
 import { CartPromo } from '@/components/cart/cart-promo';
 import { CartView, type Notice } from '@/components/cart/cart-view';
 import { Container } from '@/components/layout/container';
 import { ProductRail } from '@/components/product/product-rail';
 import { buttonClasses } from '@/components/ui/button';
+import { loginPath } from '@/lib/account/next';
+import { resultOf } from '@/lib/account/page';
+import { resolveCustomer } from '@/lib/account/session';
 import { toCartView } from '@/lib/cart/model';
 import { DONE_WORDS, isDoneCode, problemWords } from '@/lib/cart/words';
 import { telHref, whatsappHref } from '@/lib/contact';
@@ -15,6 +21,7 @@ import { readCart } from '@/lib/data/cart';
 import { getNewArrivals } from '@/lib/data/catalog';
 import { getBanners } from '@/lib/data/content';
 import { getSettings } from '@/lib/data/settings';
+import { CART_PATH } from '@/lib/urls';
 
 /** Per request with the shopper's own session (lead decision 1, D50): blocks, never streams. */
 export const instant = false;
@@ -29,6 +36,9 @@ const EMPTY_RAIL = 8;
 
 /** The PRG result a no-JavaScript form came back with (a closed set of codes, never text). */
 function noticeOf(search: Record<string, string | string[] | undefined>): Notice | null {
+  // Prompt 10: back from sign-in, what the merge did (D55).
+  const welcome = resultOf(search);
+  if (welcome.signedIn && welcome.text) return { tone: 'done', text: welcome.text };
   const done = search.done;
   if (isDoneCode(done)) return { tone: 'done', text: DONE_WORDS[done] };
   const problem = problemWords(search.problem);
@@ -38,16 +48,22 @@ function noticeOf(search: Record<string, string | string[] | undefined>): Notice
 /**
  * Prompt 09 B1: `/cart`. Rendered per request with the shopper's `cw_cart` session (no cookie:
  * the empty cart, no API call); `noindex`; every amount is the API's. Without JavaScript every
- * action is a form (PRG through `/_cw/cart/*`); with it the island acts in place.
+ * action is a form (PRG through `/_cw/cart/*`); with it the island acts in place. Prompt 10 (D54):
+ * a signed-in shopper is never shown as a guest: without a usable access cookie the page signs
+ * them in again first.
  */
 export default async function CartPage({ params, searchParams }: PageProps<'/[device]/cart'>) {
   const [{ device }, search] = await Promise.all([params, searchParams]);
   const deviceClass = device === 'mobile' ? 'mobile' : 'desktop';
-  const [read, settings, banners] = await Promise.all([
+  const [shopper, read, settings, banners] = await Promise.all([
+    resolveCustomer(),
     readCart(),
     getSettings(),
     getBanners('CART_PROMO', deviceClass).catch(() => []),
   ]);
+  if (shopper.kind === 'refresh') return <SigningInPage next={CART_PATH} />;
+  if (shopper.kind === 'blocked') redirect(loginPath(CART_PATH, shopper.problem));
+  const signedIn = resultOf(search).signedIn;
 
   if (read.status === 'failed') {
     return (
@@ -100,6 +116,7 @@ export default async function CartPage({ params, searchParams }: PageProps<'/[de
 
   return (
     <>
+      {signedIn ? <PageNotice text={null} tone="done" signedIn /> : null}
       <Container width="wide" className="pt-(--cw-section-y) pb-(--cw-section-y)">
         <CartView
           initial={view}

@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { mayBeSignedIn, SIGN_IN_SEGMENTS } from '@/lib/account/cookies';
+import { loginPath } from '@/lib/account/next';
 import { wishlistRoutes } from '@/lib/api/endpoints';
 import { proxyGet } from '@/lib/api/proxy-client';
 import { expandedGroup, parseListingParams } from '@/lib/catalog/listing-params';
@@ -27,6 +29,8 @@ import { categoryPath, lastSegment, pagePath } from '@/lib/urls';
  *    keeps a path no route matches, so `global-not-found` answers 404 on the server.
  * 4. `/products/{slug}` is decided the same way (Prompt 06): live, renamed (301) or 404; so are
  *    help categories and articles and `/enquiry/{formKey}` (Prompt 07).
+ * 5. `/account/*` without any customer cookie is a 307 to the login (Prompt 10): the only cookie
+ *    question asked here, and only whether one is present (`src/lib/account/cookies.ts`).
  */
 const PASS_THROUGH = new Set(['/health', '/ready', '/robots.txt', '/favicon.ico']);
 /** The only `/_cw` route that exists in real production (it carries its own secret check). */
@@ -200,6 +204,19 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     const target = request.nextUrl.clone();
     target.pathname = slug ? pagePath(slug) : '/';
     return NextResponse.redirect(target, 301);
+  }
+
+  // Prompt 10 (lead decision 1, D54): with no customer session at all, the account is a real 307
+  // to the login (a page that streams cannot change its status, D21). Presence only: whether a
+  // session is still usable is the page's question (`GET /auth/me`, the personal client).
+  const [root, section] = pathname.split('/').filter(Boolean);
+  if (
+    root === 'account' &&
+    !SIGN_IN_SEGMENTS.has(section ?? '') &&
+    !mayBeSignedIn((name) => request.cookies.has(name))
+  ) {
+    const target = new URL(loginPath(`${pathname}${request.nextUrl.search}`), request.url);
+    return NextResponse.redirect(target, 307);
   }
 
   if (passesThrough(pathname)) return NextResponse.next();

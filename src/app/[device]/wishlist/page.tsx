@@ -1,9 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 
 import type { WishlistDto } from '@shared/types/cart';
 import type { ProductCardDto } from '@shared/types/storefront';
 
+import { PageNotice } from '@/components/account/page-notice';
+import { SigningInPage } from '@/components/account/states';
 import type { Notice } from '@/components/cart/cart-view';
 import { CopyLink, WishlistActions } from '@/components/cart/wishlist-actions';
 import { Container } from '@/components/layout/container';
@@ -11,12 +14,15 @@ import { ProductGridLayout } from '@/components/layout/grid';
 import { ProductCard } from '@/components/product/product-card';
 import { ProductRail } from '@/components/product/product-rail';
 import { buttonClasses } from '@/components/ui/button';
+import { loginPath } from '@/lib/account/next';
+import { resultOf } from '@/lib/account/page';
+import { resolveCustomer } from '@/lib/account/session';
 import { DONE_WORDS, isDoneCode, problemWords } from '@/lib/cart/words';
 import { readWishlists } from '@/lib/data/cart';
 import { getNewArrivals } from '@/lib/data/catalog';
 import { getSettings } from '@/lib/data/settings';
 import { formatPaise, plural } from '@/lib/format/number';
-import { absoluteUrl, sharedWishlistPath } from '@/lib/urls';
+import { absoluteUrl, sharedWishlistPath, WISHLIST_PATH } from '@/lib/urls';
 
 /** Per request with the shopper's own session (lead decision 1, D50). */
 export const instant = false;
@@ -152,11 +158,16 @@ function List({
  * remove are forms (PRG without JavaScript, in place with it).
  */
 export default async function WishlistPage({ searchParams }: PageProps<'/[device]/wishlist'>) {
-  const [search, read, settings] = await Promise.all([
+  const [search, shopper, read, settings] = await Promise.all([
     searchParams,
+    resolveCustomer(),
     readWishlists(),
     getSettings(),
   ]);
+  // Prompt 10 (D54): a signed-in shopper is never shown as a guest.
+  if (shopper.kind === 'refresh') return <SigningInPage next={WISHLIST_PATH} />;
+  if (shopper.kind === 'blocked') redirect(loginPath(WISHLIST_PATH, shopper.problem));
+  const welcome = resultOf(search);
   const monogram = settings.name?.charAt(0) ?? null;
 
   if (read.status === 'failed') {
@@ -184,6 +195,11 @@ export default async function WishlistPage({ searchParams }: PageProps<'/[device
   return (
     <Container width="wide" className="py-(--cw-section-y)">
       <h1 className="font-display text-h1 text-ink">Your wishlist</h1>
+      {welcome.signedIn ? (
+        <div className="mt-3">
+          <PageNotice text={welcome.text} tone="done" signedIn />
+        </div>
+      ) : null}
       <WishlistActions count={count} notice={noticeOf(search)}>
         {count === 0 ? (
           <div className="mt-4" data-wishlist-empty="">
