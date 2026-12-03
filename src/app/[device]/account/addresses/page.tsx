@@ -10,6 +10,7 @@ import { AccountUnavailable, SigningInPage } from '@/components/account/states';
 import { buttonClasses } from '@/components/ui/button';
 import { accountState, resultOf } from '@/lib/account/page';
 import { problemText } from '@/lib/account/words';
+import { cn } from '@/lib/cn';
 import { readAddresses } from '@/lib/data/account';
 import { addressPath, ACCOUNT_PATHS } from '@/lib/urls';
 
@@ -45,7 +46,7 @@ function DefaultForm({
       name={`default-${usage.toLowerCase()}-${address.id}`}
       customer
       label={`${label}: ${address.label ?? address.line1}`}
-      className="gap-0"
+      tight
     >
       <input type="hidden" name="id" value={address.id} />
       <input type="hidden" name="usage" value={usage} />
@@ -144,10 +145,10 @@ export default async function AddressesPage({
                   name={`remove-${address.id}`}
                   customer
                   label={`Remove ${address.label ?? address.line1}`}
-                  className="gap-0"
+                  tight
                 >
                   <input type="hidden" name="id" value={address.id} />
-                  <button type="submit" className={`${quietLink} text-danger`}>
+                  <button type="submit" className={cn(quietLink, 'text-danger')}>
                     Remove<span className="sr-only"> {address.label ?? address.line1}</span>
                   </button>
                 </ActionForm>

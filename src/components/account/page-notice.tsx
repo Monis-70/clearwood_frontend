@@ -1,8 +1,7 @@
 'use client';
 
+import { clsx } from 'clsx';
 import { useEffect } from 'react';
-
-import { cn } from '@/lib/cn';
 
 const RESULT_PARAMS = ['welcome', 'signed', 'done', 'problem', 'field', 'max'];
 
@@ -42,7 +41,7 @@ export function PageNotice({
     <p
       role={tone === 'problem' ? 'alert' : 'status'}
       data-page-notice={tone}
-      className={cn(
+      className={clsx(
         'rounded-sm border-l-3 bg-cream px-4 py-3 text-body text-ink',
         tone === 'problem' ? 'border-danger' : 'border-success',
       )}

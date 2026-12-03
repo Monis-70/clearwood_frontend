@@ -1,18 +1,17 @@
 'use client';
 
-import { useRef, useState, type InputHTMLAttributes } from 'react';
-
-import { TextField } from '@/components/ui/field';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 const PINCODE = /^[1-9][0-9]{5}$/;
 
 /**
- * Prompt 10 B3 (lead decision 9): the address form's pincode. With JavaScript a complete pincode
- * is looked up (`GET /addresses/pincode/{pincode}`) and fills the city and the state when the
- * shopper has not typed their own; what was found is said politely. Without it the shopper types
- * the city and picks the state, and the API checks the whole address.
+ * Prompt 10 B3 (lead decision 9): the address form's pincode lookup around the server-rendered
+ * pincode field (so no field markup or class merging ships to the browser, D20). With JavaScript a
+ * complete pincode is looked up (`GET /addresses/pincode/{pincode}`) and fills the city and the
+ * state when the shopper has not typed their own; what was found is said politely. Without it the
+ * shopper types the city and picks the state, and the API checks the whole address.
  */
-export function PincodeField(props: InputHTMLAttributes<HTMLInputElement>) {
+export function PincodeLookup({ children }: { children: ReactNode }) {
   const [said, setSaid] = useState('');
   const asked = useRef<string | null>(null);
 
@@ -49,18 +48,14 @@ export function PincodeField(props: InputHTMLAttributes<HTMLInputElement>) {
     }
   };
 
+  const onInput = (event: FormEvent<HTMLDivElement>) => {
+    const target = event.target;
+    if (target instanceof HTMLInputElement && target.name === 'pincode') void lookUp(target);
+  };
+
   return (
-    <div>
-      <TextField
-        {...props}
-        label="Pincode"
-        inputMode="numeric"
-        autoComplete="postal-code"
-        pattern="[1-9][0-9]{5}"
-        maxLength={6}
-        title="Six digits that don’t start with 0"
-        onChange={(event) => void lookUp(event.currentTarget)}
-      />
+    <div onInput={onInput}>
+      {children}
       <p role="status" className="mt-1.5 min-h-5 text-small text-ink-soft" data-pincode-place="">
         {said}
       </p>

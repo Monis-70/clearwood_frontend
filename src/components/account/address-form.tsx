@@ -8,7 +8,7 @@ import { Checkbox, Radio, Select, TextArea, TextField } from '@/components/ui/fi
 import { flagged, type PageResult } from '@/lib/account/page';
 
 import { ActionForm } from './action-form';
-import { PincodeField } from './pincode-field';
+import { PincodeLookup } from './pincode-lookup';
 
 const TYPES = [
   { value: 'HOME', label: 'Home' },
@@ -70,7 +70,20 @@ export function AddressForm({
         defaultValue={address?.phone}
         {...flag('phone')}
       />
-      <PincodeField name="pincode" required defaultValue={address?.pincode} {...flag('pincode')} />
+      <PincodeLookup>
+        <TextField
+          label="Pincode"
+          name="pincode"
+          required
+          defaultValue={address?.pincode}
+          inputMode="numeric"
+          autoComplete="postal-code"
+          pattern="[1-9][0-9]{5}"
+          maxLength={6}
+          title="Six digits that don’t start with 0"
+          {...flag('pincode')}
+        />
+      </PincodeLookup>
       <TextField
         label="House, flat, building and street"
         name="line1"

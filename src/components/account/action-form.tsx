@@ -1,9 +1,9 @@
 'use client';
 
+import { clsx } from 'clsx';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { postForm } from '@/lib/api/form-post';
-import { cn } from '@/lib/cn';
 
 /** When the form's own answer never came (offline, a timeout): the same words as `failed`. */
 const FAILED = 'We couldn’t do that just now. Please try again.';
@@ -21,6 +21,7 @@ export function ActionForm({
   message: initialMessage = null,
   field: initialField = null,
   customer = false,
+  tight = false,
   className,
   children,
   label,
@@ -32,6 +33,9 @@ export function ActionForm({
   message?: string | null;
   field?: string | null;
   customer?: boolean;
+  /** A one-button text action (make default, remove): no gap above the button. */
+  tight?: boolean;
+  /** Added to the form's own classes (`clsx`: client islands carry no tailwind-merge, D20). */
   className?: string;
   children: ReactNode;
   /** The form's accessible name, when its heading is not right above it. */
@@ -118,7 +122,7 @@ export function ActionForm({
       onSubmit={submit}
       aria-busy={busy || undefined}
       aria-label={label}
-      className={cn('flex flex-col gap-5', className)}
+      className={clsx('flex flex-col', tight ? 'gap-0' : 'gap-5', className)}
     >
       <p
         ref={alertRef}
@@ -126,7 +130,7 @@ export function ActionForm({
         role="alert"
         tabIndex={-1}
         data-form-problem={state.message ? '' : undefined}
-        className={cn(
+        className={clsx(
           'rounded-sm border-l-3 border-danger bg-cream px-4 py-3 text-body text-ink outline-none',
           !state.message && 'hidden',
         )}

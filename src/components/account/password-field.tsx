@@ -1,10 +1,10 @@
 'use client';
 
+import { clsx } from 'clsx';
 import { Eye, EyeOff } from 'lucide-react';
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 
 import { Icon } from '@/components/ui/icon';
-import { cn } from '@/lib/cn';
 
 /**
  * Prompt 10 B1: a password field with a real show/hide toggle (`aria-pressed`), drawn like
@@ -42,7 +42,7 @@ export function PasswordField({
           autoCapitalize="none"
           aria-invalid={error ? true : rest['aria-invalid']}
           aria-describedby={described || undefined}
-          className={cn(
+          className={clsx(
             'block h-13 w-full rounded-sm border border-input bg-porcelain pr-14 pl-3.5 text-[16px] text-ink',
             'transition-[border-color] duration-(--d-1) aria-invalid:border-2 aria-invalid:border-danger',
             className,
