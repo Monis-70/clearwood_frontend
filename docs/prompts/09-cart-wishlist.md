@@ -49,8 +49,12 @@
 * Document pages: no `loading.tsx` (D28/D39); a gated island's fallback repeats its server HTML
   (D46); a no-JavaScript e2e from the start; links to personal pages are never prefetched.
 * e2e on the real stack picks products by precondition from the API (D32); admin proofs through
-  the admin UI, timed, restored and diffed. Before trashing or unpublishing a product in a proof,
-  check its publish blockers: seed products fail the publish gate (BC-22).
+  the admin UI, timed, restored and diffed. **BC-22 is fixed** (backend `fc67b3e`; re-proved on
+  2026-12-03 through the admin UI alone: trash → restore → "Publish now" answers 200 and the
+  product is back on the storefront in about 1 s, D48). Seed products publish again. But "Publish
+  now" stamps a new `publishedAt`, so a restored or unpublished product comes back as the newest
+  arrival (BC-23): prefer proofs whose restore is an exact reverse (a price, a stock level, a
+  coupon), and never restore through the database (D49).
 
 ## 5. Parts (to be detailed by the lead)
 

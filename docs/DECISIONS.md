@@ -1234,6 +1234,26 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
     database, and its search entry refreshed by renaming it and back in the admin UI (0.3 s).
     **BC-22**: seed products fail the publish gate, so a restored or unpublished seed product
     cannot be published again from the admin.
+    *Fixed in the backend on 2026-12-03* (`fc67b3e`, `npm run catalog:backfill-category-attributes`
+    applied to the local database: seed products blocked by `INVALID_CATEGORY_ATTRIBUTES` went
+    66 → 0). Re-proved through the admin UI alone (Prompt 09 fix-up 0.2, D49), timed on the
+    storefront: "Move to trash…" → the product page 404 in 1.2 s, gone from results in 1.3 s and
+    from suggestions in 1.4 s; "Restore" → DRAFT (still 404); "Publish now" → 200 with no blocker →
+    the product page 200 in 0.8 s, back in results in 0.9 s and in suggestions in 1.0 s;
+    `probe:local` identical. **Not restorable**: "Publish now" stamps `publishedAt` with the
+    current time (2026-03-15 → 2026-12-03), so the piece is now the newest arrival, and no admin
+    screen sets a publish date back (**BC-23**). The proof stopped there (D49).
+    * **BC-23** (backend gap, not a storefront change). WHY: a trashed or unpublished product
+      cannot be put back as it was: Restore leaves it DRAFT (`product.repository.ts:360-366`), and
+      "Publish now", the only way back from the admin, sets `publishedAt` to now
+      (`product.admin.service.ts:900-912`), so the piece jumps to the top of new arrivals and the
+      "Newest" sort. `activate()` keeps an earlier `publishedAt` (`:925-959`), but no admin screen
+      calls it. ENDPOINT: `POST /admin/catalog/products/{id}/publish` (or `…/restore`). RESPONSE
+      CHANGE: none; behaviour only: publishing a product that was published before keeps its
+      `publishedAt` unless the admin asks for a new date, or Restore offers "restore as it was".
+      BACKWARD COMPATIBILITY: first publishes unchanged. TESTS: restore + publish keeps the date;
+      unpublish + publish keeps it too (unpublish now clears `publishedAt`, `:962-970`, D36); an
+      explicit new date still applies.
   * Synonyms "quokka → jhula": in effect in 0.1 s; the storefront showed "Also showing results
     for jhula, swing, hanging chair, hammock chair" (the API chains synonyms); deleted at once.
   * Each storefront search in proofs, e2e:real, e2e:dev and `verify-production.sh` writes a real

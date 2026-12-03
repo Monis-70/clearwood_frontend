@@ -4,6 +4,26 @@
 
 ---
 
+## 2026-12-03 — Prompt 09 fix-ups and Prompt 09 (cart and wishlist)
+
+**In progress.** Backend `main` `fc67b3e` (BC-21 and BC-22 fixed); `npm run contracts:check` OK
+(pin `7a87ffb`). The local stack was up (API ready, admin on :3000, `npm run dev` on :3001).
+Baseline on `7041d4f` (= `origin/main`): `npm run verify` green (348 tests in 50 files, 7/7
+gates, `/` 146.6 KB JS).
+
+**Part 0, fix-ups**:
+* `91478ce` (0.1, BC-21): product suggestions show the API's THUMB rendition in a fixed 40 px
+  box (lazy panel only, `alt=""`, text only when null); a unit test and an e2e test fail without
+  it; only the two open-list baselines changed; the PDP guard stays green (D47, D48).
+* 0.2, BC-22: re-proved through the admin UI alone (no SQL): trash → the product page 404 in
+  1.2 s; Restore → DRAFT; "Publish now" → 200 → the product page 200 in 0.8 s, back in results
+  in 0.9 s and suggestions in 1.0 s; `probe:local` identical. Not restorable: "Publish now"
+  stamps a new `publishedAt`, so Chai Balcony Table is now the newest arrival (BC-23, D48).
+* `99c0102` (0.3): D49 and RULES §11: no direct database writes in proofs or tests; gate G-H
+  enforces it for committed code (red with a probe, green without).
+
+---
+
 ## 2026-12-03 — Prompt 07 fix-ups (D46) and Prompt 08 (search)
 
 **Complete.** Backend `main` `d75b0f7` (BC-19 and BC-20 fixed); `npm run contracts:check` OK (pin
