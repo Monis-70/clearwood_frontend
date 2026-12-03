@@ -266,6 +266,10 @@ describe('proxy', () => {
     vi.stubEnv('CLEARWOOD_PREVIEW_TOOLS', '');
     expect(rewrittenTo(await run('/_cw/status'))).toBe('/desktop/_cw/status');
     expect((await run('/_cw/revalidate')).headers.get('x-middleware-next')).toBe('1');
+    // Prompt 09: the cart's and wishlist's no-JavaScript forms post here in production too.
+    expect((await run('/_cw/cart/quantity')).headers.get('x-middleware-next')).toBe('1');
+    expect((await run('/_cw/wishlist/unshare')).headers.get('x-middleware-next')).toBe('1');
+    expect(rewrittenTo(await run('/_cw/cart'))).toBe('/desktop/_cw/cart');
     vi.stubEnv('CLEARWOOD_PREVIEW_TOOLS', '1');
     expect((await run('/_cw/status')).headers.get('x-middleware-next')).toBe('1');
   });

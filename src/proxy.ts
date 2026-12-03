@@ -29,6 +29,8 @@ import { categoryPath, lastSegment, pagePath } from '@/lib/urls';
 const PASS_THROUGH = new Set(['/health', '/ready', '/robots.txt', '/favicon.ico']);
 /** The only `/_cw` route that exists in real production (it carries its own secret check). */
 const ALWAYS_ON = '/_cw/revalidate';
+/** Prompt 09 A3: the cart's and wishlist's no-JavaScript forms post here, in every mode. */
+const FORM_HANDLERS = /^\/_cw\/(?:cart|wishlist)\/[a-z-]+$/;
 
 function passesThrough(pathname: string): boolean {
   return (
@@ -207,7 +209,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const device = deviceFromUserAgent(request.headers.get('user-agent'));
   // Diagnostics answer only where preview tools are on; elsewhere they are the branded 404.
   const isTool = pathname === '/_cw' || pathname.startsWith('/_cw/');
-  if (isTool && (pathname === ALWAYS_ON || previewToolsEnabled(process.env))) {
+  if (
+    isTool &&
+    (pathname === ALWAYS_ON || FORM_HANDLERS.test(pathname) || previewToolsEnabled(process.env))
+  ) {
     return NextResponse.next();
   }
 
