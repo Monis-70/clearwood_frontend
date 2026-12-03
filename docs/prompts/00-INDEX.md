@@ -39,7 +39,7 @@ as written. Finish with the handoff it specifies.
 | 06 | [06-product-detail.md](06-product-detail.md): product detail page | `frontend_clearwood` | **DONE** (2026-11-30): `npm run verify`, `npm run e2e`, `npm run e2e:dev` and `npm run e2e:real` green; B9 proofs restored; see `docs/PROGRESS.md` | lead + reviewer |
 | 07 | [07-home-cms.md](07-home-cms.md): home and CMS content | `frontend_clearwood` | **DONE** (2026-12-01): `npm run verify`, `npm run e2e`, `npm run e2e:dev` and `npm run e2e:real` green; B9 proofs restored; re-checked the same day against the lead's decisions (four fixes: the home without JavaScript, the countdown's hold and its deadline without JavaScript, one log line); see `docs/PROGRESS.md` | lead + reviewer |
 | 08 | [08-search.md](08-search.md): search combobox and results | `frontend_clearwood` | **DONE** (2026-12-03): after the Prompt 07 fix-ups (D46); `npm run verify`, `npm run e2e`, `npm run e2e:dev` and `npm run e2e:real` green; B9 proofs restored; see `docs/PROGRESS.md` | lead + reviewer |
-| 09 | [09-cart-wishlist.md](09-cart-wishlist.md): cart and wishlist | `frontend_clearwood` | **DRAFT** (2026-12-03): the lead finalises it before it is run | lead |
+| 09 | [09-cart-wishlist.md](09-cart-wishlist.md): cart and wishlist | `frontend_clearwood` | **READY** (2026-12-03): finalised from the draft with the lead's 10 decisions and 25 backend facts verified in `fc67b3e`, after the fix-ups (BC-21 thumbnails, BC-22 re-proved, D49) | lead |
 | 10 | auth-account | `frontend_clearwood` | PLANNED | lead |
 | 11 | checkout-orders | `frontend_clearwood` | PLANNED | lead + reviewer |
 | 12 | hardening-launch | `frontend_clearwood` | PLANNED | lead + reviewer |
