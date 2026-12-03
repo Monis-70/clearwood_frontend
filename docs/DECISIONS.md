@@ -1339,3 +1339,80 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
   BACKWARD COMPATIBILITY: optional; a client that sends none behaves as today. TESTS: two writes
   with the same `version` → the second is 409; a write without one still works; every write kind
   increments it. The storefront then adds the field in one place (`src/lib/cart/actions.ts`).
+
+## D52 — The shopper's lazy wiring: badges, hearts and recently viewed (Prompt 09)
+
+* **Context.** Lead decisions 5, 7 and 8 add header badges, a wishlist heart on every card and on
+  the product page, and recently viewed, while the product page sits at 149.6 KB of its 150 KB
+  cap: none of it may grow a page's initial JavaScript.
+* **Decision.**
+  * Server HTML only. The header's cart and wishlist links carry an empty, absolutely placed count
+    (`.cw-count`, hidden); every card and the buy box carry a heart `button` (`aria-pressed`, name
+    "Save {name}"), hidden without JavaScript (`html.js`) and absolutely placed on cards. Nothing
+    reserves space and nothing moves.
+  * After hydration `HeaderBehaviour` imports `header-wiring` (the search trigger's chunk, D48),
+    which attaches `shell/shopper.tsx`. Counts are read only when a hint says this browser has a
+    cart (`cw:cart`) or a list (`cw:wishlist`): a fresh visitor makes no cart or wishlist call
+    (measured: none on a listing; a returning visitor makes `GET /cart/summary` and
+    `GET /wishlists`). Hearts work by document click delegation; a guest's first save calls
+    `GET /wishlists` (which creates the guest list, fact 16) and then adds. The header's cart link
+    opens the mini cart in a React root of its own; a modified click still opens `/cart`.
+  * **The wiring never touches markup React may still be hydrating** (streamed segments). Hearts
+    are painted outside React, so the heart carries `suppressHydrationWarning` (React leaves the
+    painted attribute alone). The recently viewed rail is drawn in a node of the wiring's own at
+    the end of `<main>` (hydrated with the header before the wiring runs), never in the page's
+    markup; the product page only names its piece (`[data-recently-viewed]`, hidden). Found by
+    `e2e:dev`: un-hiding a slot in the page caused a hydration mismatch.
+  * Routes left by a client navigation stay in the document, hidden by React's `<Activity>` with
+    an inline `display: none` (kept for back and forward). Only the shown page's marker counts,
+    and `<main>`'s inline styles are watched, because showing a kept route again adds no node.
+  * Recently viewed: up to 12 slugs in `cw:recently-viewed`; the rail is drawn with one
+    `POST /catalog/products/batch` when its empty, zero-height node comes within 600 px of the
+    viewport; pieces the API no longer returns are left out; nothing is drawn without one.
+  * The visual baselines recorded before the hearts hide them (`e2e/support/hide-hearts.css`
+    through Playwright's `stylePath`), so they stay unchanged and keep guarding the rest of each
+    page; the cart and wishlist baselines show them.
+* **Measured.** Product page 149.6 KB JS (cap 150, unchanged), `/` 146.6 KB; CLS 0 at 390 on
+  every new page; the 1440 CLS (0.0033) is the header's priority+ re-fit on every page (D25).
+
+## D53 — The cart and the wishlist pages (Prompt 09)
+
+* **`/cart`** (B1, D50): one client island fed the server's view; every action is a form (PRG
+  without JavaScript, in place with it; the runtime downloads on the first action; one action at
+  a time). Money only from `breakdown`: subtotal, discount (with the code), delivery or "Free",
+  GST when not included, rounding, total, savings and "Includes ₹x GST" — each only when the
+  breakdown has it. Issues and price changes are said in our words (`src/lib/cart/words.ts`),
+  never the API's (stock numbers, D35); "Fix my cart" is `POST /cart/validate?autoFix=true`.
+  * **No Checkout until Prompt 11** (`CHECKOUT_PAGE_LIVE = false`; RULES §3.3, no dead
+    control): "Ready to order? Talk to us" with the shop's WhatsApp and phone from settings.
+  * `CART_PROMO` banners last (cached like the footer's, `cms` tag); the empty cart says so once,
+    offers "Shop all furniture" and the new arrivals.
+* **`/wishlist`** (B5): read per request; each list as product cards in the product grid's
+  subgrid rows (a card needs its parent's rows), with the price-drop note, Move to cart and
+  Remove; Share (the absolute link, Copy with JavaScript) and Stop sharing; hearts are hidden on
+  the shopper's own list (Remove is there). **The shared view** (B6) `/wishlist/shared/{token}`
+  is read per request (`connection()`: a revoked link stops at once), read-only, and the proxy
+  answers 404 for an unknown or revoked token.
+* **Private and never indexed.** `/cart`, `/wishlist` and the shared view are
+  `noindex, nofollow`; the personal pages answer `private, no-cache, no-store`;
+  `verify-production.sh` checks both and that a visit sets no cookie (DEPLOY step 8).
+* **Keyboard.** An action that takes its own control away (a removed line, save for later, move
+  to the wishlist or back, the coupon field giving way, Fix my cart, Share, Stop sharing) moves
+  focus to its result notice (`tabIndex=-1`), never to `<body>`; a stepper at its bound hands
+  focus to its other button; on `/wishlist` this waits for the refreshed lists (`useTransition`
+  around `router.refresh`). The notice is not a live region: `announce()` already speaks every
+  result. The mini cart opened from the header updates in place (only a fresh opening starts a
+  fresh drawer), so a change keeps the keyboard where it was and closing returns it to the link.
+* **BC-25** (backend gap, minor). WHY: after an admin deletes a coupon a cart uses, "Fix my
+  cart" drops it, but the response lists only line removals and clamps in `fixes`, so a client
+  reading `fixes` says nothing changed (found by the B9 proof). ENDPOINT:
+  `POST /cart/validate?autoFix=true` (`cartValidation.service.ts:250-270`). RESPONSE CHANGE: a
+  `fixes` entry for the dropped coupon (`{ action: 'COUPON_DROPPED', code }`). BACKWARD
+  COMPATIBILITY: additive. TESTS: a cart with an invalid coupon, autoFix → `fixes` names it. Until
+  then the storefront counts a reported `COUPON_INVALID` as fixed (`src/lib/cart/actions.ts`).
+* **Measured**: `/cart` 149.2 KB JS (`/` + 2.6 KB, cap + 12; the production-build budget test);
+  on the real stack 32.6 KB HTML gzip with 3 lines, LCP 1.22 s and CLS 0 at 390 × 844 (4× CPU,
+  150 ms RTT).
+  Admin → cart (B9, admin UI only, all restored, `probe:local` identical): a variant's price
+  0.09 s, its stock to 0 0.13 s, a new coupon applied 0.30 s and its deletion 0.09 s, unpublish
+  0.12 s and publish 0.08 s (BC-23: publishing re-stamps the date).

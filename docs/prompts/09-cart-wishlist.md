@@ -6,8 +6,8 @@
 > launcher from [00-INDEX.md](00-INDEX.md).
 >
 > **Prerequisites (verified on 2026-12-03)**: Prompt 08 is complete (`7041d4f`) and its fix-ups
-> are committed on top (`91478ce` BC-21 thumbnails, `0cfbf32` BC-22 re-proved through the admin
-> UI, `99c0102` D49 + gate G-H). `npm run verify` green. Backend `main` is `fc67b3e` (BC-21 and
+> are committed on top (`91478ce` BC-21 thumbnails, `58524b5` BC-22 re-proved through the admin
+> UI, `8f8d9a3` D49 + gate G-H). `npm run verify` green. Backend `main` is `fc67b3e` (BC-21 and
 > BC-22 fixed; no shared contract changed, `npm run contracts:check` passes against the
 > `7a87ffb` pin). The local stack must be up (RULES §9), **including the admin UI** at
 > `http://localhost:3000` for B9.

@@ -6,7 +6,7 @@
 
 ## 2026-12-03 — Prompt 09 fix-ups and Prompt 09 (cart and wishlist)
 
-**In progress.** Backend `main` `fc67b3e` (BC-21 and BC-22 fixed); `npm run contracts:check` OK
+**Complete.** Backend `main` `fc67b3e` (BC-21 and BC-22 fixed); `npm run contracts:check` OK
 (pin `7a87ffb`). The local stack was up (API ready, admin on :3000, `npm run dev` on :3001).
 Baseline on `7041d4f` (= `origin/main`): `npm run verify` green (348 tests in 50 files, 7/7
 gates, `/` 146.6 KB JS).
@@ -15,18 +15,61 @@ gates, `/` 146.6 KB JS).
 * `91478ce` (0.1, BC-21): product suggestions show the API's THUMB rendition in a fixed 40 px
   box (lazy panel only, `alt=""`, text only when null); a unit test and an e2e test fail without
   it; only the two open-list baselines changed; the PDP guard stays green (D47, D48).
-* 0.2, BC-22: re-proved through the admin UI alone (no SQL): trash → the product page 404 in
-  1.2 s; Restore → DRAFT; "Publish now" → 200 → the product page 200 in 0.8 s, back in results
-  in 0.9 s and suggestions in 1.0 s; `probe:local` identical. Not restorable: "Publish now"
-  stamps a new `publishedAt`, so Chai Balcony Table is now the newest arrival (BC-23, D48).
-* `99c0102` (0.3): D49 and RULES §11: no direct database writes in proofs or tests; gate G-H
+* `58524b5` (0.2, BC-22): re-proved through the admin UI alone (no SQL): trash → the product page
+  404 in 1.2 s; Restore → DRAFT; "Publish now" → 200 → the product page 200 in 0.8 s, back in
+  results in 0.9 s and suggestions in 1.0 s; `probe:local` identical. Not restorable: "Publish
+  now" stamps a new `publishedAt`, so Chai Balcony Table is now the newest arrival (BC-23, D48).
+* `8f8d9a3` (0.3): D49 and RULES §11: no direct database writes in proofs or tests; gate G-H
   enforces it for committed code (red with a probe, green without).
 
-**Prompt 09 Part A complete** (Checkpoint A): `npm run verify` green (378 tests in 55 files, 8/8
-gates); `npm run e2e` 150/150. `e57b12b` the personal server client and gate G-D (D50);
-`8dc03f8` the cart view, actions and words; `c2a50ab` hints and recently viewed; `bf12700` the
-no-JavaScript form handlers (PRG); `edf3207` the fake cart and wishlists. No cart write sends
-`version`: the API ignores it (D51, BC-24).
+**Prompt 09 Part A** (Checkpoint A: `npm run verify` green, 378 tests in 55 files, 8/8 gates;
+`npm run e2e` 150/150): `e57b12b` the personal server client and gate G-D (D50); `8dc03f8` the
+cart view, actions and words; `c2a50ab` hints and recently viewed; `bf12700` the no-JavaScript
+form handlers (PRG); `edf3207` the fake cart and wishlists. No cart write sends `version`: the API
+ignores it (D51, BC-24).
+
+**Prompt 09 Part B**:
+* `f6ba0f9` `/cart` (one island fed the server's view, every action a form, money only from the
+  breakdown, WhatsApp and phone instead of Checkout until Prompt 11, `CART_PROMO` last);
+  `8dde5b7` the mini cart in `components/cart`, "View cart" live; `c4c3f6a` header badges,
+  hearts and recently viewed through the lazy header wiring (no page's initial JS grew, D52);
+  `4b1ef37` `/wishlist` and the shared view (404 for an unknown or revoked token, D53).
+* Tests: `d9484d1` 18 fake e2e tests (JavaScript off and on, 409, failing and slow writes,
+  issues and Fix my cart, keyboard, budgets, the fresh visitor's zero calls, hearts, share and
+  revoke, recently viewed) and 12 baselines (cart, issues, empty, wishlist, shared, mini cart at
+  1440 and 390; the earlier baselines hide the hearts and are unchanged); `0c9fef7` the sort test
+  waits for hydration; `9714635` e2e:dev with a seeded cart, list and shared view;
+  `4ac0c7a` e2e:real (a guest cart through the product page: quantity, an unknown coupon,
+  pincode, save for later, wishlist share / shared view / revoke, and the PRG forms; all undone).
+* Fixed after review: `ead0e35` the wiring never touches markup that may still be hydrating
+  (e2e:dev found a hydration mismatch; the rail now lives in the wiring's own node and follows
+  React's `<Activity>`-kept routes); `afe83a3` the shared view renders at request time;
+  `008a895` "Fix my cart" that drops a deleted coupon says so (BC-25, found by B9); `beea115` the
+  mini cart's Remove is a 44 px target (B10); `0fdcf16` the header's mini cart updates in place
+  instead of remounting on every change; `e92b48e` after an action the keyboard lands on its
+  result, never on `<body>` (keyboard e2e for every cart and wishlist action, the hearts and the
+  mini cart); the wishlist's cards sit in subgrid rows and line totals keep their corner on
+  phones (before the Part B commits).
+* B9 (admin UI only, D49; a guest cart made through the storefront and emptied; all restored;
+  `probe:local` identical, run twice): a variant's price → the price change and the new
+  breakdown in 0.09 s; its stock → 0 → OUT_OF_STOCK in 0.13 s and "Fix my cart" removes the line;
+  a new 10 % coupon applied in 0.30 s (discount = breakdown), deleted → COUPON_INVALID ("Your
+  coupon no longer applies") in 0.09 s; unpublish → UNAVAILABLE in 0.12 s, publish → fine again
+  in 0.08 s (BC-23: Chai Balcony Table's `publishedAt` is re-stamped each time).
+* B11 (production build, real stack): `/cart` 149.2 KB JS (`/` + 2.6 KB), 32.6 KB HTML gzip
+  with 3 lines, LCP 1.22 s and CLS 0 at 390 (4× CPU, 150 ms RTT; median of three cold runs);
+  product page 149.6 KB (cap 150); a fresh visitor's listing makes no cart or wishlist call, a
+  returning one `GET /cart/summary` and `GET /wishlists`. `/cart` and `/wishlist`:
+  `private, no-cache, no-store`, `noindex, nofollow`; `verify-production.sh` checks both
+  (`e4bdbea`, DEPLOY step 8).
+* Captures in `.artifacts/screens/09/` (six widths, six states, real data, `NOTES.md` with the
+  design checklist; 8 of 10 image views).
+* Next: `docs/prompts/10-auth-account.md` drafted (DRAFT, not run): what Prompt 09 hands over, the
+  backend facts to re-verify and the lead's open decisions (the silent-guest trap, the merge).
+
+**Gates** (HEAD before the docs commit, `e92b48e`): `npm run verify` green (379 tests in 55 files,
+8/8 gates, `/` 146.6 KB); `npm run e2e` 183/183 (product page 149.6 KB, `/cart` 149.2 KB);
+`npm run e2e:dev` 4/4; `npm run e2e:real` 34/34; every commit typechecks and lints on its own.
 
 ---
 
