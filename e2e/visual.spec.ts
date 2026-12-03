@@ -1,6 +1,7 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 
 import { EMPTY_FINISH } from './fake-api/fixtures';
+import { FIXTURE_ORDER, signIn } from './support/account';
 import { LOUNGE, SHELF, SOFA, TABLE, add, save, share, steer } from './support/cart';
 import { expect, test } from './support/guard';
 import { SHOT, SHOT_WITH_HEARTS, settle } from './support/settle';
@@ -344,4 +345,46 @@ test.describe('visual baselines, cart and wishlist (390)', () => {
     await openMiniCart(page);
     await expect(page).toHaveScreenshot('mini-cart-390.png', SHOT_WITH_HEARTS);
   });
+});
+
+/**
+ * Prompt 10 B8: sign-in and the account on the fake API. The account pages are Asha's (the
+ * fixture customer whose orders no test changes), read after a fresh sign-in.
+ */
+const ACCOUNT_PAGES = [
+  ['account-login', false, '/account/login'],
+  ['account-register', false, '/account/register'],
+  ['account-home', true, '/account'],
+  ['account-order', true, `/account/orders/${encodeURIComponent(FIXTURE_ORDER)}`],
+] as const;
+
+async function openAccountPage(page: Page, signedIn: boolean, path: string) {
+  if (signedIn) await signIn(page);
+  await page.goto(path);
+  // Not `settle()`: from an account page the router may start a second prefetch of `/` and drop
+  // it after its headers, which Playwright never counts as idle. These pages have no lazy images.
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+}
+
+test.describe('visual baselines, sign-in and the account (1440)', () => {
+  for (const [name, signedIn, path] of ACCOUNT_PAGES) {
+    test(`account: ${name} (1440)`, async ({ page }) => {
+      await openAccountPage(page, signedIn, path);
+      await expect(page).toHaveScreenshot(`${name}-1440.png`, { ...SHOT, fullPage: true });
+    });
+  }
+});
+
+test.describe('visual baselines, sign-in and the account (390)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  for (const [name, signedIn, path] of ACCOUNT_PAGES) {
+    test(`@mobile account: ${name} (390)`, async ({ page }) => {
+      await openAccountPage(page, signedIn, path);
+      await expect(page).toHaveScreenshot(`${name}-390.png`, { ...SHOT, fullPage: true });
+    });
+  }
 });
