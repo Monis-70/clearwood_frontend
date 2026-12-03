@@ -24,6 +24,11 @@ routes' source lines changed). The local stack was up (API ready, `/version` dri
 * 0.3 (BC-25, D53): "Fix my cart" reads the API's `droppedCoupon`; the `COUPON_INVALID`
   workaround and its unit test are gone. The fake API's `validate` answers `droppedCoupon`; e2e:
   a coupon the admin deleted is taken off by Fix my cart, which says it fixed the cart.
+* 0.4 (BC-23, backend `b358026`, D48/D53): the B9 row "unpublish, then Publish now" re-run
+  through the admin UI alone on Chai Balcony Table in a guest cart: UNAVAILABLE in 0.07 s, fine
+  again 0.06 s after Publish now; `publishedAt` and the API's new-arrivals order identical
+  before and after; `probe:local` identical. Local drift recorded, not repaired (D49): Prompt
+  09's proofs had already re-stamped this product's seed date (2026-03-15 → 2026-12-03).
 
 ---
 

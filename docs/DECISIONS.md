@@ -1254,6 +1254,17 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
       BACKWARD COMPATIBILITY: first publishes unchanged. TESTS: restore + publish keeps the date;
       unpublish + publish keeps it too (unpublish now clears `publishedAt`, `:962-970`, D36); an
       explicit new date still applies.
+      * *Fixed in the backend on 2026-12-04* (`b358026`): "Publish now" keeps a past
+        `publishedAt`, and unpublish keeps a past date (DRAFT alone hides the product; a future,
+        scheduled date is still cleared); `lastPublishedAt` records each publish. Re-proved
+        through the admin UI alone (Prompt 10 fix-up 0.4, `.artifacts/b10/bc23.mjs`) on Chai
+        Balcony Table in a guest cart: Unpublish → the cart reports UNAVAILABLE in 0.1 s and
+        `/cart` says "No longer available"; "Publish now" → fine again in 0.1 s; `publishedAt`
+        identical before and after, the API's new-arrivals order identical (13 slugs), only
+        `lastPublishedAt`, `version` and `updatedAt` changed; `probe:local` identical.
+        **Local drift, left as it is (D49, no SQL):** this product's seed date (2026-03-15) was
+        re-stamped by Prompt 09's proofs before the fix (BC-22 proof, then the two B9 runs; now
+        2026-12-03T18:43:58Z), so locally it stays the newest arrival.
   * Synonyms "quokka → jhula": in effect in 0.1 s; the storefront showed "Also showing results
     for jhula, swing, hanging chair, hammock chair" (the API chains synonyms); deleted at once.
   * Each storefront search in proofs, e2e:real, e2e:dev and `verify-production.sh` writes a real
@@ -1438,4 +1449,6 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
   150 ms RTT).
   Admin → cart (B9, admin UI only, all restored, `probe:local` identical): a variant's price
   0.09 s, its stock to 0 0.13 s, a new coupon applied 0.30 s and its deletion 0.09 s, unpublish
-  0.12 s and publish 0.08 s (BC-23: publishing re-stamps the date).
+  0.12 s and publish 0.08 s (BC-23: publishing re-stamps the date). Since BC-23's fix (backend
+  `b358026`) the unpublish → Publish now row restores fully: re-run in Prompt 10 fix-up 0.4
+  (0.07 s and 0.06 s; `publishedAt` and the new-arrivals order unchanged, D48).

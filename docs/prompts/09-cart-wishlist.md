@@ -315,7 +315,7 @@ the proof creates through the storefront and empties at the end.
 | A variant's price | its price change, and the new breakdown |
 | A variant's stock → 0 | the OUT_OF_STOCK issue; "Fix my cart" removes the line |
 | A new coupon, applied in the cart | the coupon's discount in the breakdown; deleted afterwards (then the cart says the coupon no longer applies) |
-| Unpublish, then publish, a product in the cart | UNAVAILABLE, then fine again (BC-23: publishing stamps a new date) |
+| Unpublish, then publish, a product in the cart | UNAVAILABLE, then fine again (BC-23: publishing stamps a new date; fixed in backend `b358026`, the date is kept: Prompt 10 fix-up 0.4) |
 
 ### B10. Visual review (image budget: at most 10 views, 2 per message)
 
