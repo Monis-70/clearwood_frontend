@@ -1,4 +1,4 @@
-import { devices } from '@playwright/test';
+import { devices, type Page } from '@playwright/test';
 
 import { home as fallbackHome } from './fake-api/fixtures';
 import { axe, heroHydrated, LAYOUT_SHIFT_SCRIPT, setScenario } from './support/cms';
@@ -145,6 +145,47 @@ test.describe('policy pages and showrooms', () => {
     const more = footer.getByRole('link', { name: '+1 more showroom' });
     await expect(more).toHaveAttribute('href', '/stores');
   });
+});
+
+test.describe('the floating WhatsApp button and the hero (fix-up 0.2)', () => {
+  const { userAgent, deviceScaleFactor, isMobile, hasTouch } = devices['Pixel 7'];
+  test.use({ userAgent, deviceScaleFactor, isMobile, hasTouch });
+
+  type Box = { x: number; y: number; width: number; height: number };
+  const fab = (page: Page) => page.getByRole('link', { name: /^Chat (with .+ )?on WhatsApp$/ });
+  const corner = (box: Box | null, width: number, height: number) => ({
+    right: Math.round(width - ((box?.x ?? 0) + (box?.width ?? 0))),
+    bottom: Math.round(height - ((box?.y ?? 0) + (box?.height ?? 0))),
+  });
+
+  for (const width of [390, 375, 360]) {
+    test(`at ${width} px the button never covers the call to action, and stays in its corner`, async ({
+      page,
+    }) => {
+      // The phone height that puts the call to action on the button's line on the first screen
+      // (the local home did it at 390 × 844, with a USP strip above the hero).
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/');
+      const cta = page.locator('[data-hero-slide="0"] .cw-hero-cta');
+      const atRest = await cta.boundingBox();
+      const height = Math.round((atRest?.y ?? 0) + (atRest?.height ?? 0) / 2 + 16 + 28);
+      await page.setViewportSize({ width, height });
+      const button = await fab(page).boundingBox();
+      const link = await cta.boundingBox();
+      if (!button || !link) throw new Error('No WhatsApp button or hero call to action.');
+      // Same line: the test is only meaningful when they share a band of the screen.
+      expect(link.y < button.y + button.height && button.y < link.y + link.height).toBe(true);
+      // ...yet side by side: the call to action ends before the button's lane starts.
+      expect(link.x + link.width).toBeLessThanOrEqual(button.x);
+      expect(corner(button, width, height)).toEqual({ right: 16, bottom: 16 });
+      // The button is where it is on every other page: it was never moved.
+      await page.goto('/stores');
+      expect(corner(await fab(page).boundingBox(), width, height)).toEqual({
+        right: 16,
+        bottom: 16,
+      });
+    });
+  }
 });
 
 test.describe('visual baselines (CMS scenario), desktop', () => {

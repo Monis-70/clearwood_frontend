@@ -361,6 +361,17 @@
 }
 
 /*
+ * Fix-up 0.2: below 640 px the floating WhatsApp button owns the bottom-right corner (56 px, 1 rem
+ * from the edges). Where it is shown (`data-fab` on the shell), a hero's full-width call to action
+ * stops 4 rem short of that lane instead of running under it; the button itself never moves.
+ */
+@media (max-width: 639.98px) {
+  [data-fab] .cw-hero-cta {
+    width: calc(100% - 4rem);
+  }
+}
+
+/*
  * Prompt 05 B5: ONE filter form, two presentations. Below 1024 it is a bottom sheet, opened by
  * its id without JavaScript (:target) or by the listing enhancer (data-open); from 1024 it
  * is a sticky 264 px rail and its Apply button is only for keyboard and no-JavaScript users.

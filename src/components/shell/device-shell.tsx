@@ -31,7 +31,8 @@ export async function DeviceShell({ device, children }: { device: Device; childr
         hours: settings.businessHours,
       }}
     >
-      <div className="flex min-h-dvh flex-col">
+      {/* `data-fab`: the floating WhatsApp button is on the page (globals.css keeps its lane clear). */}
+      <div className="flex min-h-dvh flex-col" data-fab={settings.whatsapp ? '' : undefined}>
         <SkipLink label="Skip to content" />
         <SiteHeader
           device={device}

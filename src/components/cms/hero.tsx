@@ -98,7 +98,7 @@ function Slide({
               className={buttonClasses({
                 variant: slide.cta.variant,
                 tone: image && slide.cta.variant !== 'primary' ? 'panel' : 'default',
-                className: 'w-full self-start sm:w-auto',
+                className: 'cw-hero-cta w-full self-start sm:w-auto',
               })}
             >
               {slide.cta.label}
