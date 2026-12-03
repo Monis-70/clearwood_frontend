@@ -676,10 +676,11 @@ One component, reused by the MAIN lead-form items, SERVICE categories, the `LEAD
 the mega-panel strip, the PDP customise panel, empty states and 404.
 
 Fields (exactly the API's, `shared/src/schemas/enquiry.ts`): **name** (required) · **email**
-*or* **phone** (at least one — the error is attached to `phone`) · pincode · city · company name
-(bulk/partner forms only) · message · the hidden honeypot **`website`**. Optional numeric fields
-`quantity` and `budgetPaise` are shown only on `bulk-order` and `contract-work`. `categorySlug` and
-`productSlug` are filled from context, invisibly.
+*or* **phone** (at least one — the error is attached to `phone`) · pincode · city · message · the
+hidden honeypot **`website`**. Company name, `quantity` and `budgetPaise` (all optional) sit in a
+"Buying for a business?" disclosure on every form (amended 2026-12-03, D46: form keys are the
+admin's, RULES §3.1, and no API says which fields a form wants, so no key decides it).
+`categorySlug` and `productSlug` are filled from context, invisibly.
 A consent line under the submit button links `/privacy-policy`. Success replaces the form with
 "Thank you — our workshop will contact you soon." and, when the settings have them, the shop phone
 (a `tel:` link) and opening hours; the returned `reference` is a database id and is never shown

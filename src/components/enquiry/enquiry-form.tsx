@@ -3,7 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldError } from 'react-hook-form';
 import { z } from 'zod';
 
 import { enquiryCreateSchema, type EnquiryCreateInput } from '@shared/schemas/enquiry';
@@ -24,10 +24,6 @@ export interface EnquiryContext {
   /** Pre-fills the message (the PDP's "Customise this": product, variant and link). */
   message?: string;
 }
-
-/** Forms that ask for a company, quantities and a budget (§5.17). */
-const COMMERCIAL_FORMS = new Set(['bulk-order', 'contract-work', 'become-a-partner']);
-const QUANTITY_FORMS = new Set(['bulk-order', 'contract-work']);
 
 const RATE_LIMITED = "We've had a lot of enquiries in the last minute — please try again shortly.";
 
@@ -52,6 +48,13 @@ const isField = (value: string): value is Field => (FIELDS as readonly string[])
 
 /** Form inputs are strings; blanks become "not given", then the vendored schema decides. */
 const text = z.string();
+/** A typed amount: "50,000" reads as 50000; anything else that is not a number stays NaN. */
+const numberOf = (value: string) => Number(value.trim().replace(/,/g, ''));
+/** Rupees to paise (D5); a non-number stays NaN for the schema to reject (toPaise would throw). */
+const paiseOf = (value: string) => {
+  const rupees = numberOf(value);
+  return Number.isFinite(rupees) ? toPaise(rupees) : Number.NaN;
+};
 const formSchema = z
   .object({
     formKey: text,
@@ -79,9 +82,9 @@ const formSchema = z
       city: given(values.city),
       companyName: given(values.companyName),
       message: given(values.message),
-      quantity: given(values.quantity) === undefined ? undefined : Number(values.quantity),
+      quantity: given(values.quantity) === undefined ? undefined : numberOf(values.quantity),
       budgetPaise:
-        given(values.budgetRupees) === undefined ? undefined : toPaise(Number(values.budgetRupees)),
+        given(values.budgetRupees) === undefined ? undefined : paiseOf(values.budgetRupees),
       categorySlug: given(values.categorySlug),
       productSlug: given(values.productSlug),
       website: given(values.website),
@@ -89,11 +92,25 @@ const formSchema = z
   })
   .pipe(enquiryCreateSchema);
 
+const checkForm = zodResolver(formSchema);
+
+/**
+ * The API's schema checks the budget in paise, so that error comes back as `budgetPaise`: it
+ * belongs to the rupees field the shopper typed in (and clears when that field is fixed).
+ */
+const resolver: typeof checkForm = async (values, context, options) => {
+  const result = await checkForm(values, context, options);
+  const { budgetPaise, ...errors } = result.errors as Record<string, FieldError | undefined>;
+  return budgetPaise ? { values: {}, errors: { ...errors, budgetRupees: budgetPaise } } : result;
+};
+
 const FIELD_MESSAGES: Partial<Record<Field, string>> = {
   name: 'Please tell us your name.',
   email: 'Please check this email address.',
   phone: 'Give an email address or a phone number so we can reply.',
   pincode: 'Enter a 6-digit pincode.',
+  quantity: 'Enter a whole number of pieces, like 12.',
+  budgetRupees: 'Enter an amount in rupees, like 50000.',
 };
 
 /**
@@ -155,7 +172,7 @@ export function useEnquiryForm(formKey: string, context?: EnquiryContext) {
     setError,
     formState: { errors, isSubmitting },
   } = useForm<FormValues, unknown, EnquiryCreateInput>({
-    resolver: zodResolver(formSchema),
+    resolver,
     defaultValues: {
       formKey,
       name: '',
@@ -206,11 +223,22 @@ export function useEnquiryForm(formKey: string, context?: EnquiryContext) {
 /**
  * B9 / §5.17: the one enquiry form. Fields are exactly the API's; the honeypot `website` is
  * invisible to people; success shows a confirmation with the shop's phone and hours (never the
- * receipt's id); a 422 maps to fields; a 429 is explained.
+ * receipt's id); a 422 maps to fields; a 429 is explained. Company, quantity and budget sit in a
+ * "Buying for a business?" disclosure on every form: no form key decides it (fix-up 0.4, RULES
+ * §3.1: the admin names forms, and no API says which fields a form wants).
  * Loaded lazily (react-hook-form and zod never reach a page's initial bundle).
  */
 export function EnquiryFormBody({ form }: { form: ReturnType<typeof useEnquiryForm> }) {
-  const { formKey, receipt, problem, register, submit, message, isSubmitting } = form;
+  const { receipt, problem, register, submit, message, isSubmitting } = form;
+  const business = useRef<HTMLDetailsElement>(null);
+  const businessError = Boolean(
+    message('companyName') ?? message('quantity') ?? message('budgetRupees'),
+  );
+  // An error opens the business fields and only the shopper closes them: a controlled `open`
+  // would fold them away mid-typing the moment the error is fixed.
+  useEffect(() => {
+    if (businessError && business.current) business.current.open = true;
+  }, [businessError]);
   if (receipt) return <EnquirySent />;
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
@@ -267,33 +295,42 @@ export function EnquiryFormBody({ form }: { form: ReturnType<typeof useEnquiryFo
           {...register('city')}
         />
       </div>
-      {COMMERCIAL_FORMS.has(formKey) ? (
-        <TextField
-          label="Company"
-          autoComplete="organization"
-          optionalLabel="(optional)"
-          error={message('companyName')}
-          {...register('companyName')}
-        />
-      ) : null}
-      {QUANTITY_FORMS.has(formKey) ? (
-        <div className="grid grid-cols-2 gap-4">
+      <details ref={business} className="group/business rounded-sm border border-line">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 text-small font-medium text-ink [&::-webkit-details-marker]:hidden">
+          Buying for a business?
+          <span
+            aria-hidden="true"
+            className="text-ink-soft transition-transform duration-(--d-2) group-open/business:rotate-180 motion-reduce:transition-none"
+          >
+            ▾
+          </span>
+        </summary>
+        <div className="flex flex-col gap-4 px-4 pt-1 pb-4">
           <TextField
-            label="Quantity"
-            inputMode="numeric"
+            label="Company"
+            autoComplete="organization"
             optionalLabel="(optional)"
-            error={message('quantity')}
-            {...register('quantity')}
+            error={message('companyName')}
+            {...register('companyName')}
           />
-          <TextField
-            label="Budget (₹)"
-            inputMode="numeric"
-            optionalLabel="(optional)"
-            error={message('budgetRupees')}
-            {...register('budgetRupees')}
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <TextField
+              label="Quantity"
+              inputMode="numeric"
+              optionalLabel="(optional)"
+              error={message('quantity')}
+              {...register('quantity')}
+            />
+            <TextField
+              label="Budget (₹)"
+              inputMode="numeric"
+              optionalLabel="(optional)"
+              error={message('budgetRupees')}
+              {...register('budgetRupees')}
+            />
+          </div>
         </div>
-      ) : null}
+      </details>
       <TextArea
         label="Message"
         optionalLabel="(optional)"
