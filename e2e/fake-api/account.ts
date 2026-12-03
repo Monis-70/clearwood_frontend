@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
+import { buildPaginationMeta } from '../../src/contracts/shared/types/api';
 import type { CustomerDto } from '../../src/contracts/shared/types/auth';
 import type { AddressDto, PincodeLookupDto } from '../../src/contracts/shared/types/cart';
 import type {
@@ -204,6 +205,7 @@ function addOrder(
   status: OrderDto['status'],
   placedAt: string,
   items: OrderItemDto[],
+  owner: Customer = asha,
 ) {
   const subtotal = items.reduce((sum, line) => sum + line.lineTotalPaise, 0);
   const shipping = 1_596_00;
@@ -216,13 +218,13 @@ function addOrder(
     channel: 'WEB',
     currency: 'INR',
     isGuest: false,
-    customerId: asha.dto.id,
-    contactEmail: asha.dto.email,
+    customerId: owner.dto.id,
+    contactEmail: owner.dto.email,
     contactPhone: '9876543210',
     items,
     shippingAddress: {
       type: 'SHIPPING',
-      fullName: 'Asha Rao',
+      fullName: owner.dto.name ?? 'Asha Rao',
       phone: '9876543210',
       altPhone: null,
       line1: '12 Lake Road',
@@ -266,7 +268,7 @@ function addOrder(
     version: 0,
   };
   orders.set(number, {
-    customerId: asha.dto.id,
+    customerId: owner.dto.id,
     dto,
     timeline: [
       {
@@ -470,6 +472,20 @@ function control(body: Record<string, unknown>): Reply {
   }
   if (Array.isArray(body.cart)) {
     seedCustomerCart(customer.dto.id, body.cart as Array<{ slug: string; qty: number }>);
+  }
+  if (typeof body.orders === 'number') {
+    // A history of delivered orders, one a day back from today's fixture date.
+    for (let n = 0; n < Math.min(body.orders, 200); n += 1) {
+      const placedAt = new Date(Date.parse(NOW) - (n + 1) * DAY).toISOString();
+      const number = `CW/2026-27/${String(500_000 + orders.size).padStart(6, '0')}`;
+      addOrder(
+        number,
+        'DELIVERED',
+        placedAt,
+        [item(1, `History piece ${n + 1}`, 9_999_00, 1)],
+        customer,
+      );
+    }
   }
   return ok({ steered: customer.dto.id });
 }
@@ -715,11 +731,34 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
   }
 
   if (pathname === `${API}/me/orders` && method === 'GET') {
+    // Backend `order.repository.ts:88-108`: newest first, drafts hidden, the shared paging meta.
     const status = url.searchParams.get('status');
-    const mine = [...orders.values()].filter(
-      (order) => order.customerId === customer.dto.id && (!status || order.dto.status === status),
-    );
-    return ok(mine.map(summaryOf));
+    const page = Number(url.searchParams.get('page') ?? 1);
+    const limit = Number(url.searchParams.get('limit') ?? 20);
+    if (
+      !Number.isInteger(page) ||
+      page < 1 ||
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 100
+    ) {
+      return fail(422, 'VALIDATION_ERROR', 'Request validation failed');
+    }
+    const mine = [...orders.values()]
+      .filter(
+        (order) =>
+          order.customerId === customer.dto.id &&
+          (status ? order.dto.status === status : order.dto.status !== 'DRAFT'),
+      )
+      .sort((a, b) => b.dto.createdAt.localeCompare(a.dto.createdAt));
+    return {
+      status: 200,
+      body: {
+        success: true,
+        data: mine.slice((page - 1) * limit, page * limit).map(summaryOf),
+        meta: buildPaginationMeta({ page, limit, total: mine.length }),
+      },
+    };
   }
   // One path segment: a `/` in the number arrives as %2F (backend `schemas/order.ts:125-134`).
   const orderMatch = /^\/api\/v1\/me\/orders\/([^/]+)(\/timeline)?$/.exec(pathname);

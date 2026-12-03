@@ -1,5 +1,6 @@
 import 'server-only';
 
+import type { PaginationMeta } from '@shared/types/api';
 import type { AddressDto } from '@shared/types/cart';
 import type { OrderDto, OrderSummaryDto, OrderTimelineEntryDto } from '@shared/types/order';
 
@@ -40,11 +41,37 @@ const listOf =
   (value: unknown): value is T[] =>
     Array.isArray(value) && value.every(item);
 
-export const readOrders = (session: PersonalSession, limit = 20) =>
-  read(
-    () => personalRequest(accountRoutes.orders, session, { query: { limit, page: 1 } }),
-    listOf(isOrderSummary),
-  );
+export const ORDERS_PER_PAGE = 20;
+
+/** One page of the customer's orders, newest first, with the API's paging (`PaginationMeta`). */
+export interface OrderPage {
+  orders: OrderSummaryDto[];
+  page: number;
+  totalPages: number;
+  hasNext: boolean;
+}
+
+const isOrderPage = (value: unknown): value is OrderPage =>
+  isRecord(value) && listOf(isOrderSummary)(value.orders);
+
+export const readOrders = (
+  session: PersonalSession,
+  { page = 1, limit = ORDERS_PER_PAGE }: { page?: number; limit?: number } = {},
+) =>
+  read(async () => {
+    const { data, meta } = await personalRequest(accountRoutes.orders, session, {
+      query: { limit, page },
+    });
+    const paging: Partial<PaginationMeta> = isRecord(meta) ? meta : {};
+    return {
+      data: {
+        orders: data,
+        page,
+        totalPages: Number.isInteger(paging.totalPages) ? Number(paging.totalPages) : page,
+        hasNext: paging.hasNext === true,
+      },
+    };
+  }, isOrderPage);
 
 export const readOrder = (session: PersonalSession, orderNumber: string) =>
   read(() => personalRequest(accountRoutes.order, session, { params: { orderNumber } }), isOrder);

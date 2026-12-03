@@ -200,6 +200,36 @@ test.describe('sign-in and the account without JavaScript', () => {
     await expect(page.locator('[data-address]')).toHaveCount(0);
   });
 
+  test('orders a page at a time: older and newer pages are plain links', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await createCustomer(request);
+    await steerAccount(request, { email: shopper.email, orders: 23 });
+    await signIn(page, shopper, '/account/orders');
+    const cards = page.locator('[data-orders] > li');
+    const pages = page.locator('nav[aria-label="Order pages"]');
+    await expect(cards).toHaveCount(20);
+    await expect(cards.first().getByText(/History piece 1$/)).toBeVisible();
+    await expect(pages).toContainText('Page 1 of 2');
+    await expect(pages.getByRole('link', { name: 'Newer orders' })).toHaveCount(0);
+    await pages.getByRole('link', { name: 'Older orders' }).click();
+    await expect(page).toHaveURL(/\/account\/orders\?page=2$/);
+    await expect(cards).toHaveCount(3);
+    await expect(cards.first().getByText(/History piece 21$/)).toBeVisible();
+    await expect(pages).toContainText('Page 2 of 2');
+    await expect(pages.getByRole('link', { name: 'Older orders' })).toHaveCount(0);
+    await pages.getByRole('link', { name: 'Newer orders' }).click();
+    await expect(page).toHaveURL(/\/account\/orders$/);
+    await expect(cards).toHaveCount(20);
+    await page.goto('/account/orders?page=9');
+    await expect(page.getByText('There are no older orders.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Your latest orders' })).toHaveAttribute(
+      'href',
+      '/account/orders',
+    );
+  });
+
   test('the silent-guest trap without JavaScript: "Sign in again", never a guest page', async ({
     page,
     context,

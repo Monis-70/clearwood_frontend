@@ -30,7 +30,8 @@ export default async function AccountPage({ searchParams }: PageProps<'/[device]
   if (state.kind === 'refresh') return <SigningInPage next={ACCOUNT_PATHS.home} />;
   if (state.kind === 'failed') return <AccountUnavailable retry={ACCOUNT_PATHS.home} />;
   const result = resultOf(search);
-  const orders = await readOrders(state.session, 3);
+  const read = await readOrders(state.session, { limit: 3 });
+  const orders = read.status === 'ok' ? { status: 'ok' as const, data: read.data.orders } : read;
   const first = state.customer.name?.trim().split(/\s+/)[0];
   return (
     <AccountShell
