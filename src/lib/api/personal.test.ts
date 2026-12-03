@@ -6,6 +6,7 @@ import { server } from '@/tests/msw';
 import { accountRoutes, authRoutes, cartRoutes, catalogRoutes, wishlistRoutes } from './endpoints';
 import { anonymousSession, personalRequest, sessionAfter, sessionFrom } from './personal';
 
+vi.mock('next/cache', () => ({ cacheLife: () => undefined, cacheTag: () => undefined }));
 vi.mock('next/headers', () => ({ cookies: vi.fn(), headers: vi.fn() }));
 
 const API = 'http://127.0.0.1:7999/api/v1';

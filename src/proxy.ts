@@ -31,8 +31,8 @@ import { categoryPath, lastSegment, pagePath } from '@/lib/urls';
 const PASS_THROUGH = new Set(['/health', '/ready', '/robots.txt', '/favicon.ico']);
 /** The only `/_cw` route that exists in real production (it carries its own secret check). */
 const ALWAYS_ON = '/_cw/revalidate';
-/** Prompt 09 A3: the cart's and wishlist's no-JavaScript forms post here, in every mode. */
-const FORM_HANDLERS = /^\/_cw\/(?:cart|wishlist)\/[a-z-]+$/;
+/** Prompt 09 A3 and Prompt 10 A3: the no-JavaScript forms post here, in every mode. */
+const FORM_HANDLERS = /^\/_cw\/(?:cart|wishlist|auth|account)\/[a-z-]+$/;
 
 function passesThrough(pathname: string): boolean {
   return (

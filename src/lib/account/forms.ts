@@ -1,0 +1,572 @@
+import 'server-only';
+
+import { NextResponse } from 'next/server';
+
+import { findIndianState, INDIAN_PHONE_PATTERN, INDIAN_PINCODE_PATTERN } from '@shared/constants';
+import type { CartMergeReportDto } from '@shared/types/cart';
+import type { CustomerLoginResponse } from '@shared/types/auth';
+
+import type { EndpointDef } from '@/lib/api/endpoint';
+import { accountRoutes, authRoutes, cartRoutes } from '@/lib/api/endpoints';
+import {
+  anonymousSession,
+  currentSession,
+  GUEST_COOKIE,
+  personalRequest,
+  sessionAfter,
+  type PersonalSession,
+} from '@/lib/api/personal';
+import { isSameOrigin } from '@/lib/cart/forms';
+
+import { isPersonalPath, safeNext } from './next';
+import {
+  accountProblemOf,
+  mergeCodes,
+  type AccountDone,
+  type AccountProblem,
+  type MergeCode,
+} from './words';
+
+/**
+ * Prompt 10 A3 (lead decision 3): every sign-in and account form posts here. Same-origin only;
+ * the API is called through the personal client; its `Set-Cookie` is relayed unchanged; the answer
+ * is a 303 with a closed result code (PRG), or JSON when the page's island asks for it
+ * (`Accept: application/json`), so with JavaScript errors show in place and nothing typed is lost.
+ * A password is read from the body, sent to the API and never written anywhere else.
+ */
+type Fields = Readonly<Record<string, string | undefined>>;
+const MAX_BODY = 8_192;
+
+export const AUTH_ACTIONS = [
+  'login',
+  'register',
+  'logout',
+  'forgot',
+  'reset',
+  'otp-request',
+  'otp-verify',
+] as const;
+export const ACCOUNT_ACTIONS = [
+  'profile',
+  'password',
+  'address-create',
+  'address-update',
+  'address-delete',
+  'address-default',
+] as const;
+
+interface Outcome {
+  location: string;
+  setCookies: string[];
+  /** JSON mode: the access cookie's lifetime, so the browser knows when to refresh (D54). */
+  expiresIn?: number;
+  problem?: AccountProblem;
+  field?: string;
+}
+
+const PAGE = {
+  login: '/account/login',
+  register: '/account/register',
+  forgot: '/account/forgot-password',
+  reset: '/account/reset-password',
+  otp: '/account/otp',
+  profile: '/account/profile',
+  security: '/account/security',
+  addresses: '/account/addresses',
+} as const;
+
+function withQuery(path: string, params: Record<string, string | undefined>): string {
+  const url = new URL(path, 'http://storefront.invalid');
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') url.searchParams.set(key, value);
+  }
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+const done = (path: string, code: AccountDone, extra: Record<string, string> = {}) =>
+  withQuery(path, { done: code, ...extra });
+
+async function readFields(request: Request): Promise<Fields | null> {
+  const type = request.headers.get('content-type') ?? '';
+  if (!type.startsWith('application/x-www-form-urlencoded')) return null;
+  const text = await request.text();
+  if (text.length > MAX_BODY) return null;
+  const fields: Record<string, string> = {};
+  for (const [name, value] of new URLSearchParams(text)) fields[name] = value;
+  return fields;
+}
+
+const text = (value: string | undefined, min: number, max: number) => {
+  const trimmed = (value ?? '').trim();
+  return trimmed.length >= min && trimmed.length <= max ? trimmed : null;
+};
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const email = (value: string | undefined) => {
+  const trimmed = (value ?? '').trim().toLowerCase();
+  return trimmed.length <= 200 && EMAIL.test(trimmed) ? trimmed : null;
+};
+const phone = (value: string | undefined) => {
+  const digits = (value ?? '').replace(/[\s()-]/g, '').replace(/^\+/, '');
+  return /^[1-9][0-9]{7,14}$/.test(digits) ? digits : null;
+};
+const checked = (value: string | undefined) => value === 'on' || value === 'true';
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/* ------------------------------------------------------------------ sign-in and the merge */
+
+/**
+ * Sign-in sends no guest cookie (the API would merge by itself and throw the report away, BC-26),
+ * then merges with the cookies it was just given, to tell the shopper what happened (D55).
+ */
+async function signIn(
+  def: EndpointDef,
+  body: unknown,
+  session: PersonalSession,
+  next: string,
+  isNew: boolean,
+): Promise<Outcome> {
+  const signed = await personalRequest<CustomerLoginResponse>(def, anonymousSession(session), {
+    body,
+  });
+  const setCookies = [...signed.setCookies];
+  let codes: MergeCode[] = [];
+  if (session.jar.has(GUEST_COOKIE)) {
+    const customer = sessionAfter(session, signed.setCookies);
+    if (customer.customer.access) {
+      try {
+        const merged = await personalRequest<CartMergeReportDto>(cartRoutes.merge, customer, {
+          body: {},
+        });
+        codes = mergeCodes(merged.data);
+        setCookies.push(...merged.setCookies);
+      } catch {
+        // Signed in either way; the guest cart stays on its cookie for the next sign-in.
+      }
+    }
+  }
+  const target = safeNext(next);
+  const welcome = [isNew ? 'new' : null, ...codes].filter(Boolean).join('.') || '1';
+  return {
+    location: isPersonalPath(target) ? withQuery(target, { welcome }) : target,
+    setCookies,
+    expiresIn: signed.data?.tokens?.expiresIn,
+  };
+}
+
+async function authOutcome(action: string, fields: Fields): Promise<Outcome> {
+  const session = await currentSession();
+  const next = safeNext(fields.next);
+  const keepNext = { next: next === '/account' ? undefined : next } as Record<string, string>;
+  const fail = (path: string, problem: AccountProblem, extra: Record<string, string> = {}) => ({
+    location: withQuery(path, { problem, ...keepNext, ...extra }),
+    setCookies: [],
+    problem,
+  });
+  switch (action) {
+    case 'login': {
+      const identifier = text(fields.identifier, 3, 200);
+      const password = fields.password ?? '';
+      if (!identifier || password.length < 1 || password.length > 200) {
+        return fail(PAGE.login, 'credentials');
+      }
+      try {
+        return await signIn(authRoutes.login, { identifier, password }, session, next, false);
+      } catch (error) {
+        return fail(PAGE.login, accountProblemOf(error, 'login'));
+      }
+    }
+    case 'register': {
+      const name = text(fields.name, 2, 120);
+      const address = email(fields.email);
+      const mobile = fields.phone?.trim() ? phone(fields.phone) : undefined;
+      const password = fields.password ?? '';
+      if (!name || !address || mobile === null) {
+        return {
+          ...fail(PAGE.register, 'invalid'),
+          field: !name ? 'name' : !address ? 'email' : 'phone',
+        };
+      }
+      if (password.length < 10 || password.length > 200) {
+        return { ...fail(PAGE.register, 'password-weak'), field: 'password' };
+      }
+      try {
+        return await signIn(
+          authRoutes.register,
+          {
+            name,
+            email: address,
+            ...(mobile ? { phone: mobile } : {}),
+            password,
+            marketingOptIn: checked(fields.marketingOptIn),
+            acceptsWhatsapp: checked(fields.acceptsWhatsapp),
+          },
+          session,
+          next,
+          true,
+        );
+      } catch (error) {
+        const problem = accountProblemOf(error, 'register');
+        return {
+          ...fail(PAGE.register, problem),
+          field: problem === 'password-weak' ? 'password' : undefined,
+        };
+      }
+    }
+    case 'logout': {
+      // The server holds no refresh cookie (D6): the API ends the session the access cookie names
+      // and clears every cookie. With JavaScript the browser signs out itself (D56).
+      try {
+        const result = await personalRequest<unknown>(authRoutes.logout, session);
+        return { location: '/', setCookies: result.setCookies };
+      } catch {
+        return { location: '/', setCookies: [] };
+      }
+    }
+    case 'forgot': {
+      const address = email(fields.email);
+      if (!address) return { ...fail(PAGE.forgot, 'invalid'), field: 'email' };
+      try {
+        await personalRequest<unknown>(authRoutes.forgotPassword, anonymousSession(session), {
+          body: { email: address },
+        });
+      } catch (error) {
+        const problem = accountProblemOf(error, 'forgot');
+        // The same answer whatever the email (decision 6); only a limit or an outage is said.
+        if (problem === 'rate-limited' || problem === 'unavailable')
+          return fail(PAGE.forgot, problem);
+      }
+      return { location: done(PAGE.forgot, 'reset-sent'), setCookies: [] };
+    }
+    case 'reset': {
+      const token = /^[A-Za-z0-9_-]{20,200}$/.test(fields.token ?? '') ? fields.token : null;
+      const password = fields.password ?? '';
+      if (!token) return fail(PAGE.forgot, 'reset-token');
+      if (password.length < 10 || password.length > 200) {
+        return { ...fail(PAGE.reset, 'password-weak', { token }), field: 'password' };
+      }
+      try {
+        await personalRequest<unknown>(authRoutes.resetPassword, anonymousSession(session), {
+          body: { token, newPassword: password },
+        });
+        return { location: done(PAGE.login, 'reset'), setCookies: [] };
+      } catch (error) {
+        const problem = accountProblemOf(error, 'reset');
+        return problem === 'reset-token'
+          ? fail(PAGE.forgot, problem)
+          : { ...fail(PAGE.reset, problem, { token }), field: 'password' };
+      }
+    }
+    case 'otp-request': {
+      const raw = (fields.destination ?? '').trim();
+      const address = raw.includes('@') ? email(raw) : null;
+      const mobile = address ? null : phone(raw);
+      if (!address && !mobile) return { ...fail(PAGE.otp, 'invalid'), field: 'destination' };
+      try {
+        await personalRequest<unknown>(authRoutes.otpRequest, anonymousSession(session), {
+          body: address
+            ? { email: address, purpose: 'LOGIN' }
+            : { phone: mobile, purpose: 'LOGIN' },
+        });
+        return {
+          location: withQuery(PAGE.otp, {
+            done: 'otp-sent',
+            to: address ?? mobile ?? '',
+            ...keepNext,
+          }),
+          setCookies: [],
+        };
+      } catch (error) {
+        return fail(PAGE.otp, accountProblemOf(error, 'otp-request'));
+      }
+    }
+    case 'otp-verify': {
+      const destination = text(fields.destination, 3, 200);
+      const code = /^[0-9]{4,8}$/.test((fields.code ?? '').trim()) ? fields.code?.trim() : null;
+      if (!destination || !code) {
+        return { ...fail(PAGE.otp, 'otp-code', { to: destination ?? '' }), field: 'code' };
+      }
+      try {
+        return await signIn(
+          authRoutes.otpVerify,
+          { destination, code, purpose: 'LOGIN' },
+          session,
+          next,
+          false,
+        );
+      } catch (error) {
+        return {
+          ...fail(PAGE.otp, accountProblemOf(error, 'otp-verify'), { to: destination }),
+          field: 'code',
+        };
+      }
+    }
+    default:
+      return fail(PAGE.login, 'failed');
+  }
+}
+
+/* ------------------------------------------------------------------ the account */
+
+const ADDRESS_FIELDS = [
+  'fullName',
+  'phone',
+  'altPhone',
+  'line1',
+  'line2',
+  'landmark',
+  'city',
+  'stateCode',
+  'pincode',
+  'label',
+  'type',
+  'deliveryInstructions',
+] as const;
+
+/** The address form's fields as the API's `addressCreateSchema` takes them, or the bad field. */
+export function addressBody(fields: Fields): { body: Record<string, unknown> } | { field: string } {
+  const fullName = text(fields.fullName, 2, 120);
+  if (!fullName) return { field: 'fullName' };
+  const mobile = (fields.phone ?? '').trim();
+  if (!INDIAN_PHONE_PATTERN.test(mobile)) return { field: 'phone' };
+  const alt = (fields.altPhone ?? '').trim();
+  if (alt && !INDIAN_PHONE_PATTERN.test(alt)) return { field: 'altPhone' };
+  const line1 = text(fields.line1, 3, 200);
+  if (!line1) return { field: 'line1' };
+  const pincode = (fields.pincode ?? '').trim();
+  if (!INDIAN_PINCODE_PATTERN.test(pincode)) return { field: 'pincode' };
+  const city = text(fields.city, 2, 80);
+  if (!city) return { field: 'city' };
+  const state = findIndianState(fields.stateCode ?? '');
+  if (!state) return { field: 'stateCode' };
+  const optional = (value: string | undefined, max: number) => {
+    const trimmed = (value ?? '').trim();
+    return trimmed ? trimmed.slice(0, max) : null;
+  };
+  const type = ['HOME', 'OFFICE', 'OTHER'].includes(fields.type ?? '') ? fields.type : 'HOME';
+  return {
+    body: {
+      fullName,
+      phone: mobile,
+      altPhone: alt || null,
+      line1,
+      line2: optional(fields.line2, 200),
+      landmark: optional(fields.landmark, 120),
+      city,
+      state: state.name,
+      stateCode: state.code,
+      pincode,
+      country: 'IN',
+      label: optional(fields.label, 40),
+      type,
+      deliveryInstructions: optional(fields.deliveryInstructions, 500),
+      ...(fields.isDefaultShipping !== undefined
+        ? { isDefaultShipping: checked(fields.isDefaultShipping) }
+        : {}),
+      ...(fields.isDefaultBilling !== undefined
+        ? { isDefaultBilling: checked(fields.isDefaultBilling) }
+        : {}),
+    },
+  };
+}
+
+async function accountOutcome(action: string, fields: Fields): Promise<Outcome> {
+  const session = await currentSession();
+  const fail = (path: string, problem: AccountProblem, extra: Record<string, string> = {}) => ({
+    location: withQuery(path, { problem, ...extra }),
+    setCookies: [],
+    problem,
+  });
+  const call = async (
+    path: string,
+    kind: string,
+    work: () => Promise<unknown>,
+    success: AccountDone,
+    back = path,
+  ): Promise<Outcome> => {
+    try {
+      await work();
+      return { location: done(back, success), setCookies: [] };
+    } catch (error) {
+      const problem = accountProblemOf(error, kind);
+      // An ended session: the page itself decides (it signs in again in the browser, D54).
+      if (problem === 'session-ended') return { location: path, setCookies: [], problem };
+      const extra: Record<string, string> = {};
+      const max = (error as { details?: { max?: unknown } })?.details?.max;
+      if (problem === 'address-limit' && Number.isInteger(max)) extra.max = String(max);
+      return fail(path, problem, extra);
+    }
+  };
+  switch (action) {
+    case 'profile': {
+      const name = text(fields.name, 2, 120);
+      const address = fields.email?.trim() ? email(fields.email) : undefined;
+      const mobile = fields.phone?.trim() ? phone(fields.phone) : undefined;
+      if (!name || address === null || mobile === null) {
+        return {
+          ...fail(PAGE.profile, 'invalid'),
+          field: !name ? 'name' : address === null ? 'email' : 'phone',
+        };
+      }
+      return call(
+        PAGE.profile,
+        'profile',
+        () =>
+          personalRequest(authRoutes.updateMe, session, {
+            body: {
+              name,
+              ...(address ? { email: address } : {}),
+              ...(mobile ? { phone: mobile } : {}),
+              marketingOptIn: checked(fields.marketingOptIn),
+              acceptsWhatsapp: checked(fields.acceptsWhatsapp),
+            },
+          }),
+        'profile',
+      );
+    }
+    case 'password': {
+      const currentPassword = fields.currentPassword ?? '';
+      const newPassword = fields.newPassword ?? '';
+      if (currentPassword.length < 1 || currentPassword.length > 200) {
+        return { ...fail(PAGE.security, 'current-password'), field: 'currentPassword' };
+      }
+      if (newPassword.length < 10 || newPassword.length > 200) {
+        return { ...fail(PAGE.security, 'password-weak'), field: 'newPassword' };
+      }
+      const outcome = await call(
+        PAGE.security,
+        'password',
+        () =>
+          personalRequest(authRoutes.changePassword, session, {
+            body: { currentPassword, newPassword },
+          }),
+        'password',
+      );
+      if (outcome.problem === 'current-password') outcome.field = 'currentPassword';
+      if (outcome.problem === 'password-weak') outcome.field = 'newPassword';
+      return outcome;
+    }
+    case 'address-create': {
+      const parsed = addressBody(fields);
+      const key = /^[A-Za-z0-9_-]{8,200}$/.test(fields.key ?? '') ? fields.key : undefined;
+      if ('field' in parsed)
+        return { ...fail(`${PAGE.addresses}/new`, 'invalid'), field: parsed.field };
+      if (!key) return fail(`${PAGE.addresses}/new`, 'failed');
+      return call(
+        `${PAGE.addresses}/new`,
+        'address-create',
+        () =>
+          personalRequest(accountRoutes.createAddress, session, {
+            body: parsed.body,
+            idempotencyKey: key,
+          }),
+        'address-added',
+        PAGE.addresses,
+      );
+    }
+    case 'address-update': {
+      const id = ID.test(fields.id ?? '') ? (fields.id as string) : null;
+      const version = /^\d{1,9}$/.test(fields.version ?? '') ? Number(fields.version) : null;
+      if (!id || version === null) return fail(PAGE.addresses, 'not-found');
+      const page = `${PAGE.addresses}/${id}`;
+      const parsed = addressBody(fields);
+      if ('field' in parsed) return { ...fail(page, 'invalid'), field: parsed.field };
+      return call(
+        page,
+        'address-update',
+        () =>
+          personalRequest(accountRoutes.updateAddress, session, {
+            params: { id },
+            body: { ...parsed.body, version },
+          }),
+        'address-saved',
+        PAGE.addresses,
+      );
+    }
+    case 'address-delete': {
+      const id = ID.test(fields.id ?? '') ? (fields.id as string) : null;
+      if (!id) return fail(PAGE.addresses, 'not-found');
+      return call(
+        PAGE.addresses,
+        'address-delete',
+        () => personalRequest(accountRoutes.removeAddress, session, { params: { id } }),
+        'address-removed',
+      );
+    }
+    case 'address-default': {
+      const id = ID.test(fields.id ?? '') ? (fields.id as string) : null;
+      const usage = ['SHIPPING', 'BILLING', 'BOTH'].includes(fields.usage ?? '')
+        ? fields.usage
+        : null;
+      if (!id || !usage) return fail(PAGE.addresses, 'invalid');
+      return call(
+        PAGE.addresses,
+        'address-default',
+        () =>
+          personalRequest(accountRoutes.defaultAddress, session, {
+            params: { id },
+            query: { usage },
+          }),
+        'address-default',
+      );
+    }
+    default:
+      return fail(PAGE.profile, 'failed');
+  }
+}
+
+/* ------------------------------------------------------------------ the handler */
+
+function answer(request: Request, outcome: Outcome): NextResponse {
+  const json = (request.headers.get('accept') ?? '').includes('application/json');
+  const response = json
+    ? NextResponse.json(
+        outcome.problem
+          ? {
+              ok: false,
+              problem: outcome.problem,
+              field: outcome.field ?? null,
+              location: outcome.location,
+            }
+          : { ok: true, location: outcome.location, expiresIn: outcome.expiresIn ?? null },
+        { headers: { 'cache-control': 'no-store' } },
+      )
+    : new NextResponse(null, {
+        status: 303,
+        headers: {
+          location: outcome.field
+            ? withQuery(outcome.location, { field: outcome.field })
+            : outcome.location,
+          'cache-control': 'no-store',
+        },
+      });
+  for (const cookie of outcome.setCookies) response.headers.append('set-cookie', cookie);
+  return response;
+}
+
+export async function handleAccountForm(
+  request: Request,
+  kind: 'auth' | 'account',
+  action: string,
+): Promise<NextResponse> {
+  if (!isSameOrigin(request.headers)) {
+    return new NextResponse('Forbidden', { status: 403, headers: { 'cache-control': 'no-store' } });
+  }
+  const known = kind === 'auth' ? AUTH_ACTIONS : ACCOUNT_ACTIONS;
+  if (!(known as readonly string[]).includes(action)) {
+    return new NextResponse('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+  }
+  const fields = await readFields(request);
+  if (!fields) {
+    return answer(request, {
+      location: withQuery(kind === 'auth' ? PAGE.login : PAGE.profile, { problem: 'invalid' }),
+      setCookies: [],
+      problem: 'invalid',
+    });
+  }
+  const outcome =
+    kind === 'auth' ? await authOutcome(action, fields) : await accountOutcome(action, fields);
+  return answer(request, outcome);
+}
+
+/** The address form's field names, for a 303 that names the field to fix (`?field=`). */
+export const ADDRESS_FIELD_NAMES: readonly string[] = ADDRESS_FIELDS;
