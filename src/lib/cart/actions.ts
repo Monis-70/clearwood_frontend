@@ -152,7 +152,9 @@ export function problemOf(error: unknown): ProblemCode {
 
 /**
  * The outcome of a call that answered 200: a coupon the API refused rides on the cart's own
- * `coupon` field (backend `cart.controller.ts:155-164`), so it is a problem, not a success.
+ * `coupon` field (backend `cart.controller.ts:155-164`), so it is a problem, not a success. A fix
+ * that changed nothing says so; dropping an invalid coupon is a change the API reports only as the
+ * COUPON_INVALID issue, never in `fixes` (BC-25, `cartValidation.service.ts:250-270`).
  */
 export function outcomeOf(
   plan: Plan,
@@ -164,8 +166,13 @@ export function outcomeOf(
     if (coupon && coupon.applied === false) return { problem: couponProblem(coupon.rejectionCode) };
   }
   if (plan.done === 'fixed') {
-    const fixes = (data as { fixes?: unknown[] })?.fixes;
-    if (Array.isArray(fixes) && fixes.length === 0) return { done: 'checked' };
+    const { fixes, issues } = (data ?? {}) as {
+      fixes?: unknown[];
+      issues?: Array<{ code?: string }>;
+    };
+    const droppedCoupon =
+      Array.isArray(issues) && issues.some((issue) => issue.code === 'COUPON_INVALID');
+    if (Array.isArray(fixes) && fixes.length === 0 && !droppedCoupon) return { done: 'checked' };
   }
   return { done: plan.done };
 }

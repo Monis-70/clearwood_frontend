@@ -331,6 +331,17 @@ describe('actions', () => {
     expect(problemOf({ status: 422, code: 'VALIDATION_ERROR' })).toBe('invalid');
     expect(problemOf(new Error('boom'))).toBe('failed');
   });
+
+  it('"Fix my cart" that only drops an invalid coupon says it fixed something (BC-25)', () => {
+    const plan = planCartAction('fix', {});
+    if ('problem' in plan) throw new Error('planned');
+    const coupon = { code: 'COUPON_INVALID', severity: 'WARNING' };
+    expect(outcomeOf(plan, { fixes: [], issues: [coupon] })).toEqual({ done: 'fixed' });
+    expect(outcomeOf(plan, { fixes: [], issues: [] })).toEqual({ done: 'checked' });
+    expect(outcomeOf(plan, { fixes: [{ lineId: 'l1', action: 'REMOVED' }], issues: [] })).toEqual({
+      done: 'fixed',
+    });
+  });
 });
 
 describe('words', () => {
