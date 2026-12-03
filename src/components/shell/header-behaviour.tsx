@@ -67,20 +67,21 @@ export function HeaderBehaviour({
     };
   }, [headerId, publish]);
 
-  // Prompt 08 B3: the search link's wiring downloads after hydration, so it is not part of any
-  // page's initial JavaScript (D47); until then, and without JavaScript, the link opens `/search`.
+  // Prompt 08 B3 / Prompt 09 B3: the search link's and the shopper's wiring download after
+  // hydration, so they are not part of any page's initial JavaScript (D47); until then, and
+  // without JavaScript, the links simply open their pages.
   useEffect(() => {
     const header = document.getElementById(headerId);
     if (!header) return;
     let live = true;
     let detach: (() => void) | undefined;
-    void import('./search-trigger').then((module) => {
-      if (live) detach = module.attachSearch(header, router);
+    void import('./header-wiring').then((module) => {
+      if (live) detach = module.attachHeader(header, router, publish);
     });
     return () => {
       live = false;
       detach?.();
     };
-  }, [headerId, router]);
+  }, [headerId, router, publish]);
   return null;
 }

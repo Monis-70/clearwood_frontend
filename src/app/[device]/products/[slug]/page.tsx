@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { Container } from '@/components/layout/container';
+import { HeartButton } from '@/components/cart/heart-button';
 import { BuyBox, type SwatchImages } from '@/components/product/detail/buy-box';
 import { DeliveryForm } from '@/components/product/detail/delivery-form';
 import { ResponsiveImage } from '@/components/media/responsive-image';
@@ -200,6 +201,7 @@ export default async function ProductPage({
                 whatsapp={settings.whatsapp}
                 phone={settings.phone}
                 enquiry={formKey ? { formKey, title: `Customise ${detail.name}` } : null}
+                wishlist={<HeartButton productId={detail.id} name={detail.name} variant="pdp" />}
               />
             </div>
           </div>
@@ -213,6 +215,9 @@ export default async function ProductPage({
         </div>
       </Container>
       <ProductRails detail={detail} showSavings={data.showSavings} monogram={monogram} />
+      {/* Prompt 09 B7: recently viewed (this browser only), drawn after hydration; empty and
+          zero-height until then, so nothing is reserved and nothing moves. */}
+      <section data-recently-viewed={detail.slug} hidden />
       <ViewBeacon
         url={`${API_PREFIX}${fillPath(catalogRoutes.view.path, { slug: detail.slug })}`}
         variantId={variantId}

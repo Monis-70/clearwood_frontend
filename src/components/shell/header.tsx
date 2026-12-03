@@ -24,6 +24,7 @@ function IconLink({
   icon,
   className,
   searchTrigger = false,
+  counter,
 }: {
   href: string;
   label: string;
@@ -31,6 +32,8 @@ function IconLink({
   className?: string;
   /** The search link: `HeaderBehaviour` opens the search panel from it (Prompt 08). */
   searchTrigger?: boolean;
+  /** Prompt 09 B3: an empty count the lazy wiring fills after hydration (no layout shift). */
+  counter?: 'cart' | 'wishlist';
 }) {
   return (
     <Link
@@ -38,12 +41,14 @@ function IconLink({
       prefetch={false}
       aria-label={label}
       data-search-trigger={searchTrigger ? '' : undefined}
+      data-counter={counter}
       className={cn(
-        'inline-flex size-11 items-center justify-center rounded-pill text-ink transition-colors duration-(--d-1) hover:bg-ink/6',
+        'relative inline-flex size-11 items-center justify-center rounded-pill text-ink transition-colors duration-(--d-1) hover:bg-ink/6',
         className,
       )}
     >
       <Icon icon={icon} size={24} />
+      {counter ? <span aria-hidden="true" data-count="" className="cw-count" hidden /> : null}
     </Link>
   );
 }
@@ -106,9 +111,15 @@ export function SiteHeader({
             )}
             <div className="flex items-center">
               <IconLink href="/search" label="Search" icon={Search} searchTrigger />
-              <IconLink href="/wishlist" label="Wishlist" icon={Heart} className="max-lg:hidden" />
+              <IconLink
+                href="/wishlist"
+                label="Wishlist"
+                icon={Heart}
+                counter="wishlist"
+                className="max-lg:hidden"
+              />
               <IconLink href="/account" label="Account" icon={User} className="max-lg:hidden" />
-              <IconLink href="/cart" label="Cart" icon={ShoppingBag} />
+              <IconLink href="/cart" label="Cart" icon={ShoppingBag} counter="cart" />
             </div>
           </div>
         </Container>

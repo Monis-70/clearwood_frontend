@@ -1,0 +1,5 @@
+/* Prompt 09: the baselines recorded before the wishlist hearts existed hide them (e2e/support/settle.ts). */
+.cw-heart,
+.cw-heart-pdp {
+  display: none !important;
+}

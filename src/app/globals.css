@@ -671,6 +671,127 @@ html[data-header-condensed] [data-listing-toolbar] {
 }
 
 /*
+ * Prompt 09 B4 (D52): the wishlist heart. Server HTML on every card and beside "Add to cart",
+ * shown only when JavaScript runs (`html.js`: without it a heart could not work, RULES §3.3) and
+ * made to work by the header's lazy wiring. The icon is a mask drawn once here, so no card carries
+ * an SVG. On cards it sits absolutely over the photo: nothing moves when it appears.
+ */
+.cw-heart,
+.cw-heart-pdp {
+  display: none;
+  --cw-heart-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z'/%3E%3C/svg%3E");
+  --cw-heart-filled: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z'/%3E%3C/svg%3E");
+}
+
+html.js .cw-heart,
+html.js .cw-heart-pdp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.cw-heart {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  z-index: 1;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--r-pill);
+}
+
+.cw-heart::before {
+  content: '';
+  position: absolute;
+  inset: 0.25rem;
+  border-radius: var(--r-pill);
+  background: rgb(255 253 249 / 0.92);
+}
+
+.cw-heart-pdp {
+  flex: none;
+  width: 3.25rem;
+  height: 3.25rem;
+  border: 1px solid var(--cw-line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  transition: background-color var(--d-1) var(--ease-out);
+}
+
+.cw-heart-pdp:hover {
+  background: rgb(30 26 22 / 0.06);
+}
+
+.cw-heart::after,
+.cw-heart-pdp::after {
+  content: '';
+  position: relative;
+  width: 1.25rem;
+  height: 1.25rem;
+  background-color: var(--cw-ink);
+  mask: var(--cw-heart-icon) center / contain no-repeat;
+  forced-color-adjust: none;
+}
+
+.cw-heart[aria-pressed='true']::after,
+.cw-heart-pdp[aria-pressed='true']::after {
+  background-color: var(--cw-clay-dark);
+  mask-image: var(--cw-heart-filled);
+}
+
+.cw-heart[aria-busy='true'],
+.cw-heart-pdp[aria-busy='true'] {
+  cursor: progress;
+}
+
+/* On `/wishlist` itself every card is saved and "Remove" is right below it. */
+html.js [data-wishlist-page] .cw-heart {
+  display: none;
+}
+
+/* §4: fill + scale(1 → 1.2 → 1) at --d-2; fill only under reduced motion. */
+.cw-heart[data-bump]::after,
+.cw-heart-pdp[data-bump]::after {
+  animation: cw-heart-bump var(--d-2) var(--ease-out);
+}
+
+@keyframes cw-heart-bump {
+  50% {
+    transform: scale(1.2);
+  }
+}
+
+/* Prompt 09 B3: the header's cart and wishlist counts, filled after hydration (never shifts). */
+.cw-count {
+  position: absolute;
+  top: 0.125rem;
+  right: 0;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 0.3125rem;
+  border-radius: var(--r-pill);
+  background: var(--cw-ink);
+  color: var(--cw-ivory);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.cw-count[hidden] {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .cw-heart::after,
+  .cw-heart-pdp::after {
+    background-color: CanvasText;
+  }
+}
+
+/*
  * Prompt 07, DESIGN_LANGUAGE §6.3 (normative): the hero scrim. Ink under light text, ivory under
  * dark text, at least 0.62 where the text is. From 768 the text sits left (100deg); on phones it
  * sits at the bottom, so the gradient rises from the bottom edge and stays at 0.62 a little higher.

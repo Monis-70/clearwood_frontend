@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import type { Page } from '@playwright/test';
 
 /** Loads every lazy image (down the page, and across each rail), then returns to the top. */
@@ -23,5 +25,14 @@ export async function settle(page: Page) {
   await page.waitForLoadState('networkidle');
 }
 
-/** The screenshot settings every baseline uses. */
-export const SHOT = { animations: 'disabled', maxDiffPixelRatio: 0.01 } as const;
+/**
+ * The screenshot settings every baseline uses. Prompt 09: the baselines recorded before the
+ * wishlist hearts existed hide them (`hide-hearts.css`), so they stay unchanged and keep guarding
+ * the rest of each page; the cart and wishlist baselines show them (`SHOT_WITH_HEARTS`).
+ */
+export const SHOT = {
+  animations: 'disabled',
+  maxDiffPixelRatio: 0.01,
+  stylePath: fileURLToPath(new URL('./hide-hearts.css', import.meta.url)),
+} as const;
+export const SHOT_WITH_HEARTS = { animations: 'disabled', maxDiffPixelRatio: 0.01 } as const;

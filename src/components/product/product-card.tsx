@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 import type { ProductBadgeDto, ProductCardDto, ProductSwatchDto } from '@shared/types/storefront';
 
+import { HeartButton } from '@/components/cart/heart-button';
 import { ProductGridLayout } from '@/components/layout/grid';
 import { ResponsiveImage } from '@/components/media/responsive-image';
 import { Badge } from '@/components/ui/badge';
@@ -119,7 +120,8 @@ function Swatch({ swatch }: { swatch: ProductSwatchDto }) {
  * name (two lines reserved), price (one line), status (one line), swatches (one 20 px row) —
  * shared across a grid or rail row through subgrid. Density follows the card's own width:
  * under 168 px no eyebrow or swatches, under 240 px no compare-at. One link, named by the
- * product name. No ratings (the count is 0) and no wishlist heart until Prompt 09.
+ * product name. No ratings (the count is 0). The wishlist heart (Prompt 09) sits over the photo,
+ * outside the link, and only shows with JavaScript.
  */
 export function ProductCard({
   card,
@@ -217,6 +219,7 @@ export function ProductCard({
           {status ? <p className="truncate text-small text-ink-soft">{status.text}</p> : null}
         </div>
       </Link>
+      <HeartButton productId={card.id} name={card.name} />
       <div className="@container min-w-0 pt-2">
         {swatches.length > 0 ? (
           <ul aria-label="Colours" className="cw-swatches">
