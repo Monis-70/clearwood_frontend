@@ -284,6 +284,7 @@ export function BuyBox({
   footer,
   priceNote,
   madeNote,
+  delivery,
   swatches,
   customise,
   whatsapp,
@@ -295,6 +296,8 @@ export function BuyBox({
   priceNote: string | null;
   /** The made-to-order note and the "Cancellation terms" link, drawn on the server. */
   madeNote: ReactNode;
+  /** The delivery check's form id and its markup drawn on the server (the live check's fallback). */
+  delivery: { formId: string; form: ReactNode };
   swatches: SwatchImages;
   customise: boolean;
   whatsapp: string | null;
@@ -428,7 +431,11 @@ export function BuyBox({
           </p>
         ) : null}
       </div>
-      <DeliveryCheck slug={data.slug} madeToOrder={availability?.tone === 'made-to-order'} />
+      <DeliveryCheck
+        formId={delivery.formId}
+        madeToOrder={availability?.tone === 'made-to-order'}
+        fallback={delivery.form}
+      />
       {customise ? <CustomisePanel whatsapp={whatsapp} phone={phone} enquiry={enquiry} /> : null}
       {footer}
       {barUsed ? (

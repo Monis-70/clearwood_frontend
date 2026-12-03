@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 
 import { Container } from '@/components/layout/container';
 import { BuyBox, type SwatchImages } from '@/components/product/detail/buy-box';
+import { DeliveryForm } from '@/components/product/detail/delivery-form';
 import { ResponsiveImage } from '@/components/media/responsive-image';
 import { PdpGallery, type GalleryPictures } from '@/components/product/detail/pdp-gallery';
 import { PdpProvider, type PdpData } from '@/components/product/detail/pdp-state';
@@ -70,6 +71,7 @@ export default async function ProductPage({
   const madeToOrder =
     detail.stockStatus === 'MADE_TO_ORDER' ||
     detail.variants.some((variant) => variant.stockStatus === 'MADE_TO_ORDER');
+  const deliveryId = `pdp-delivery-${detail.slug}`;
   const [items, breakdown, faqs, settings, tree, terms] = await Promise.all([
     getGallery(detail.slug, deviceClass, variantId),
     getProductPrice(detail.slug, variantId),
@@ -192,6 +194,7 @@ export default async function ProductPage({
                 footer={<AssuranceRow detail={detail} />}
                 priceNote={detail.priceNote}
                 madeNote={madeNote}
+                delivery={{ formId: deliveryId, form: <DeliveryForm formId={deliveryId} /> }}
                 swatches={swatches}
                 customise={detail.allowCustomization}
                 whatsapp={settings.whatsapp}

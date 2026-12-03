@@ -1,14 +1,14 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import type { ServiceabilityResult } from '@shared/types/pricing';
 
-import { Button } from '@/components/ui/button';
 import { announce } from '@/lib/announce';
 import { rememberedPincode, rememberPincode } from '@/lib/preferences';
 import { isPincode } from '@/lib/product/display';
 
+import { DeliveryForm } from './delivery-form';
 import { loadPdpApi } from './pdp-state';
 
 type Result =
@@ -47,7 +47,6 @@ export default function DeliveryLive({
   madeToOrder: boolean;
   formId: string;
 }) {
-  const id = useId();
   const field = useRef<HTMLInputElement>(null);
   const [result, setResult] = useState<Result>(null);
   const [checking, setChecking] = useState(false);
@@ -89,40 +88,14 @@ export default function DeliveryLive({
   };
   const invalid = result?.kind === 'invalid';
   return (
-    <form
-      id={formId}
-      data-delivery
-      // Before hydration a submit does nothing (no page load with ?pincode); then onSubmit runs.
-      method="dialog"
+    <DeliveryForm
+      formId={formId}
+      fieldRef={field}
       onSubmit={onSubmit}
-      noValidate
-      className="flex flex-col gap-2"
-      aria-label="Check delivery"
-    >
-      <label htmlFor={`${id}-pin`} className="text-small text-ink">
-        Check delivery to your pincode
-      </label>
-      <div className="flex gap-2">
-        <input
-          id={`${id}-pin`}
-          name="pincode"
-          ref={field}
-          defaultValue=""
-          inputMode="numeric"
-          autoComplete="postal-code"
-          enterKeyHint="go"
-          maxLength={6}
-          placeholder="e.g. 560034"
-          aria-invalid={invalid || undefined}
-          aria-describedby={`${id}-result`}
-          className="h-13 w-40 rounded-sm border border-input bg-porcelain px-3.5 text-[16px] text-ink tabular aria-invalid:border-2 aria-invalid:border-danger"
-        />
-        <Button type="submit" variant="secondary" loading={checking}>
-          Check
-        </Button>
-      </div>
-      <div id={`${id}-result`} className="text-small">
-        {result?.kind === 'invalid' ? (
+      invalid={invalid}
+      checking={checking}
+      result={
+        result?.kind === 'invalid' ? (
           <p className="text-danger">Please enter a 6-digit pincode, for example 560034.</p>
         ) : result?.kind === 'failed' ? (
           <p className="text-danger">We couldn&apos;t check that pincode. Please try again.</p>
@@ -132,8 +105,8 @@ export default function DeliveryLive({
               {line}
             </p>
           ))
-        ) : null}
-      </div>
-    </form>
+        ) : null
+      }
+    />
   );
 }
