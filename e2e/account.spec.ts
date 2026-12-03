@@ -1,0 +1,583 @@
+import { gzipSync } from 'node:zlib';
+
+import type { Page } from '@playwright/test';
+
+import {
+  ASHA,
+  FIXTURE_ORDER,
+  NEW_PASSWORD,
+  cookie,
+  createCustomer,
+  outbox,
+  signIn,
+  steerAccount,
+} from './support/account';
+import { LOUNGE, SOFA, add, save } from './support/cart';
+import { FAKE_API, axe } from './support/cms';
+import { expect, expectNoHorizontalOverflow, test } from './support/guard';
+
+/**
+ * Prompt 10 (sign-in and the account) on the fake API (e2e/fake-api/account.ts): every §1 row of
+ * docs/prompts/10-auth-account.md. Tests that change a customer make their own (`createCustomer`);
+ * Asha (the fixture customer with orders) is only read, so parallel workers never meet.
+ */
+
+const problem = (page: Page, form: string) => page.locator(`#${form}-problem`);
+const notice = (page: Page) => page.locator('[data-page-notice]');
+
+test.describe('sign-in and the account without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('signed out, /account redirects to the login with itself as next', async ({ page }) => {
+    const response = await page.request.get('/account', { maxRedirects: 0 });
+    expect(response.status()).toBe(307);
+    expect(response.headers()['location']).toBe('/account/login?next=%2Faccount');
+    await page.goto('/account/orders');
+    await expect(page).toHaveURL(/\/account\/login\?next=%2Faccount%2Forders$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, nofollow',
+    );
+  });
+
+  test('a failed sign-in says one thing for any account; the password never reaches the address', async ({
+    page,
+  }) => {
+    const said = 'That email and password don’t match. Please try again.';
+    for (const identifier of [ASHA.email, 'nobody@example.com']) {
+      await page.goto('/account/login?next=%2Fwishlist');
+      await page.getByLabel('Email or mobile number', { exact: true }).fill(identifier);
+      await page.getByLabel('Password', { exact: true }).fill('not-the-password-9');
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(page).toHaveURL(/\/account\/login\?problem=credentials&next=%2Fwishlist$/);
+      await expect(problem(page, 'login')).toHaveText(said);
+      expect(page.url()).not.toContain('not-the-password');
+    }
+    const cases = [
+      ['blocked@example.com', 'This account can’t be used to sign in.'],
+      ['locked@example.com', 'Too many tries.'],
+      ['ratelimited@example.com', 'That was a lot of tries in a minute.'],
+    ] as const;
+    for (const [identifier, words] of cases) {
+      await page.goto('/account/login');
+      await page.getByLabel('Email or mobile number', { exact: true }).fill(identifier);
+      await page.getByLabel('Password', { exact: true }).fill(ASHA.password);
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(problem(page, 'login')).toContainText(words);
+    }
+  });
+
+  test('sign in, the account home, sign out: every step is a form (PRG)', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await createCustomer(request);
+    await signIn(page, shopper, '/account/profile');
+    await expect(page).toHaveURL(/\/account\/profile\?welcome=1$/);
+    await expect(notice(page)).toHaveText('Welcome back. You’re signed in.');
+    await page.getByLabel('Full name', { exact: true }).fill('Meera Krishnan');
+    await page.getByRole('button', { name: 'Save my details' }).click();
+    await expect(page).toHaveURL(/\/account\/profile\?done=profile$/);
+    await expect(notice(page)).toHaveText('Your details are saved.');
+    await page.goto('/account');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hello, Meera');
+    await page
+      .locator('nav[aria-label="Your account"]')
+      .getByRole('button', { name: 'Sign out' })
+      .click();
+    await expect(page).toHaveURL(/\/$/);
+    expect(await cookie(page.context(), 'cw_cus_at')).toBeNull();
+    const after = await page.request.get('/account', { maxRedirects: 0 });
+    expect(after.status()).toBe(307);
+  });
+
+  test('register: an existing email in our words; a new one is signed in at once', async ({
+    page,
+  }) => {
+    await page.goto('/account/register');
+    await page.getByLabel('Full name', { exact: true }).fill('Asha Again');
+    await page.getByLabel('Email', { exact: true }).fill(ASHA.email);
+    await page.getByLabel('Password', { exact: true }).fill(NEW_PASSWORD);
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page).toHaveURL(/\/account\/register\?problem=exists$/);
+    await expect(problem(page, 'register')).toHaveText(
+      'We couldn’t create an account with those details. If you already have one, please sign in instead.',
+    );
+    await page.getByLabel('Full name', { exact: true }).fill('Kabir Shah');
+    await page
+      .getByLabel('Email', { exact: true })
+      .fill(`e2e-${Date.now().toString(36)}@example.com`);
+    await page.getByLabel('Password', { exact: true }).fill('password123');
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page).toHaveURL(/problem=password-weak&field=password$/);
+    // The field to fix is marked, points at the message and has the keyboard.
+    const password = page.getByLabel('Password', { exact: true });
+    await expect(password).toHaveAttribute('aria-invalid', 'true');
+    await expect(password).toHaveAttribute('aria-describedby', /register-problem/);
+    await expect(password).toBeFocused();
+    await page.getByLabel('Full name', { exact: true }).fill('Kabir Shah');
+    await page
+      .getByLabel('Email', { exact: true })
+      .fill(`e2e-${Date.now().toString(36)}k@example.com`);
+    await password.fill(NEW_PASSWORD);
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page).toHaveURL(/\/account\?welcome=new$/);
+    await expect(notice(page)).toHaveText('Welcome to ClearWood. Your account is ready.');
+  });
+
+  test('forgot and reset: one answer for any email; the emailed link sets a new password', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await createCustomer(request);
+    for (const email of ['nobody@example.com', shopper.email]) {
+      await page.goto('/account/forgot-password');
+      await page.getByLabel('Email', { exact: true }).fill(email);
+      await page.getByRole('button', { name: 'Send the link' }).click();
+      await expect(page).toHaveURL(/\/account\/forgot-password\?done=reset-sent$/);
+      await expect(notice(page)).toContainText('If an account uses that email');
+    }
+    const token = await outbox(request, shopper.email);
+    await page.goto(`/account/reset-password?token=${token}`);
+    await page.getByLabel('New password', { exact: true }).fill('Teak-Bench-Morning-7');
+    await page.getByRole('button', { name: 'Save the new password' }).click();
+    await expect(page).toHaveURL(/\/account\/login\?done=reset$/);
+    await expect(notice(page)).toHaveText(
+      'Your password is reset. Please sign in with the new one.',
+    );
+    await signIn(page, { email: shopper.email, password: 'Teak-Bench-Morning-7' });
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hello, Meera');
+    await page.goto(`/account/reset-password?token=${token}`);
+    await page.getByLabel('New password', { exact: true }).fill('Teak-Bench-Morning-8');
+    await page.getByRole('button', { name: 'Save the new password' }).click();
+    await expect(page).toHaveURL(/\/account\/forgot-password\?problem=reset-token$/);
+  });
+
+  test('a one-time code signs in when the OTP driver is live', async ({ page, request }) => {
+    await page.goto('/account/login');
+    await page.getByRole('link', { name: 'Sign in with a one-time code instead' }).click();
+    await page.getByLabel('Email or mobile number', { exact: true }).fill(ASHA.email);
+    await page.getByRole('button', { name: 'Send the code' }).click();
+    await expect(page).toHaveURL(/\/account\/otp\?done=otp-sent&to=asha%40example\.com$/);
+    await page.getByLabel('Code', { exact: true }).fill('000000');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(problem(page, 'otp')).toContainText('That code isn’t right or has expired.');
+    await page.getByLabel('Code', { exact: true }).fill(await outbox(request, ASHA.email));
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page).toHaveURL(/\/account\?welcome=1$/);
+  });
+
+  test('addresses: add, edit, make default and remove without JavaScript', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await createCustomer(request);
+    await signIn(page, shopper, '/account/addresses');
+    await expect(page.getByText('You haven’t saved an address yet.')).toBeVisible();
+    await page.getByRole('link', { name: 'Add an address' }).click();
+    await page.getByLabel('Full name', { exact: true }).fill('Meera Iyer');
+    await page.getByLabel('Mobile number', { exact: true }).fill('9812345678');
+    await page.getByLabel('Pincode', { exact: true }).fill('560001');
+    await page
+      .getByLabel('House, flat, building and street', { exact: true })
+      .fill('7 Lavelle Road');
+    await page.getByLabel('City', { exact: true }).fill('Bengaluru');
+    await page.getByLabel('State', { exact: true }).selectOption('KA');
+    await page.getByRole('button', { name: 'Add this address' }).click();
+    await expect(page).toHaveURL(/\/account\/addresses\?done=address-added$/);
+    await expect(notice(page)).toHaveText('Address added.');
+    const card = page.locator('[data-address]').first();
+    await expect(card).toContainText('Bengaluru, Karnataka 560001');
+    await expect(card).toContainText('Default delivery');
+    await card.getByRole('link', { name: /Edit/ }).click();
+    await page.getByLabel('Landmark').fill('Opposite the park');
+    await page.getByRole('button', { name: 'Save this address' }).click();
+    await expect(notice(page)).toHaveText('Address saved.');
+    await expect(card).toContainText('Near Opposite the park');
+    await card.getByRole('button', { name: /^Remove/ }).click();
+    await expect(notice(page)).toHaveText('Address removed.');
+    await expect(page.locator('[data-address]')).toHaveCount(0);
+  });
+
+  test('the silent-guest trap without JavaScript: "Sign in again", never a guest page', async ({
+    page,
+    context,
+  }) => {
+    await signIn(page);
+    await context.clearCookies({ name: 'cw_cus_at' });
+    for (const path of ['/account', '/cart', '/wishlist']) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Please sign in again', {
+        useInnerText: true,
+      });
+      await expect(page.getByRole('link', { name: 'Sign in again' })).toHaveAttribute(
+        'href',
+        `/account/login?next=${encodeURIComponent(path)}`,
+      );
+    }
+  });
+});
+
+test.describe('sign-in and the account with JavaScript', () => {
+  test('a failed sign-in is said in place and takes the focus; nothing typed is lost', async ({
+    page,
+  }) => {
+    await page.goto('/account/login');
+    await page.getByLabel('Email or mobile number', { exact: true }).fill(ASHA.email);
+    await page.getByLabel('Password', { exact: true }).fill('not-the-password-9');
+    await page.getByLabel('Password', { exact: true }).press('Enter');
+    await expect(problem(page, 'login')).toHaveText(
+      'That email and password don’t match. Please try again.',
+    );
+    await expect(problem(page, 'login')).toBeFocused();
+    await expect(page).toHaveURL(/\/account\/login$/);
+    await expect(page.getByLabel('Email or mobile number', { exact: true })).toHaveValue(
+      ASHA.email,
+    );
+  });
+
+  test('keyboard: the login form, password show and hide, and sign-in', async ({ page }) => {
+    await page.goto('/account/login');
+    const identifier = page.getByLabel('Email or mobile number', { exact: true });
+    await identifier.focus();
+    await page.keyboard.type(ASHA.email);
+    await page.keyboard.press('Tab');
+    const password = page.getByLabel('Password', { exact: true });
+    await expect(password).toBeFocused();
+    await page.keyboard.type(ASHA.password);
+    await page.keyboard.press('Tab');
+    const toggle = page.getByRole('button', { name: 'Show password' });
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(password).toHaveAttribute('type', 'text');
+    await expect(page.getByRole('button', { name: 'Hide password' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await page.keyboard.press('Enter');
+    await expect(password).toHaveAttribute('type', 'password');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/account$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hello, Asha');
+  });
+
+  test('keyboard: register with a weak password; the field takes the focus', async ({ page }) => {
+    await page.goto('/account/register');
+    await page.getByLabel('Full name', { exact: true }).fill('Kabir Shah');
+    await page
+      .getByLabel('Email', { exact: true })
+      .fill(`e2e-${Date.now().toString(36)}j@example.com`);
+    const password = page.getByLabel('Password', { exact: true });
+    await password.fill('password123');
+    await password.press('Enter');
+    await expect(problem(page, 'register')).toContainText('Please choose a stronger password');
+    await expect(password).toBeFocused();
+    await expect(password).toHaveAttribute('aria-invalid', 'true');
+    await password.fill(NEW_PASSWORD);
+    await password.press('Enter');
+    await expect(page).toHaveURL(/\/account$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hello, Kabir');
+  });
+
+  test('the merge: the destination says what happened, once, never a number; badges follow', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await createCustomer(request);
+    await steerAccount(request, { email: shopper.email, cart: [{ slug: LOUNGE, qty: 2 }] });
+    await add(page, LOUNGE, 2);
+    await add(page, SOFA);
+    await save(page.request, [SOFA]);
+    await signIn(page, shopper, '/cart');
+    const said =
+      'Welcome back. You’re signed in. We added the pieces from your earlier visit to your cart. ' +
+      'Some quantities were lowered to what we can send. The pieces you saved are in your wishlist.';
+    await expect(page.locator('[data-cart-notice]')).toHaveText(said);
+    await expect(page).toHaveURL(/\/cart$/);
+    await expect(page.locator('[data-cart-line]')).toHaveCount(2);
+    await expect(page.locator('a[data-counter="cart"] [data-count]')).toHaveText('4');
+    await expect(page.locator('a[data-counter="wishlist"] [data-count]')).toHaveText('1');
+    expect(await cookie(page.context(), 'cw_cart')).toBeNull();
+    await page.reload();
+    await expect(page.getByText(said)).toHaveCount(0);
+  });
+
+  test('the silent-guest trap: no access cookie → "Signing you in…" → refreshed in the browser', async ({
+    page,
+    context,
+  }) => {
+    await signIn(page);
+    await context.clearCookies({ name: 'cw_cus_at' });
+    const first = await page.goto('/account/orders');
+    expect(await first?.text()).toContain('Signing you in…');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Orders');
+    await expect(page).toHaveURL(/\/account\/orders$/);
+    expect(await cookie(context, 'cw_cus_at')).not.toBeNull();
+    // The cart and the wishlist do the same: never the guest's.
+    await context.clearCookies({ name: 'cw_cus_at' });
+    const cart = await page.goto('/cart');
+    expect(await cart?.text()).toContain('Signing you in…');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your cart');
+  });
+
+  test('two tabs refreshing at once never sign the shopper out', async ({ page, context }) => {
+    await signIn(page);
+    await context.clearCookies({ name: 'cw_cus_at' });
+    const second = await context.newPage();
+    await Promise.all([page.goto('/account'), second.goto('/account/orders')]);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hello, Asha');
+    await expect(second.getByRole('heading', { level: 1 })).toHaveText('Orders');
+    await expect(page.getByText('For your safety')).toHaveCount(0);
+    expect((await page.request.get('/api/v1/auth/me')).status()).toBe(200);
+    // The API is strict: two refreshes with one token, unserialised, are reuse.
+    const [one, two] = await Promise.all([
+      page.request.post('/api/v1/auth/refresh'),
+      page.request.post('/api/v1/auth/refresh'),
+    ]);
+    expect([one.status(), two.status()].sort()).toEqual([200, 401]);
+  });
+
+  test('TOKEN_REUSE: signed out on this device, told why, hints cleared', async ({
+    page,
+    context,
+    request,
+    guard,
+  }) => {
+    guard.allow(/status of 401/);
+    await signIn(page);
+    await page.evaluate(() => {
+      window.localStorage.setItem('cw:cart', '1');
+      window.localStorage.setItem('cw:recently-viewed', '["fixture-card-1"]');
+    });
+    // Someone else presents this browser's refresh token first: the browser's copy is now old.
+    const stolen = await cookie(context, 'cw_cus_rt');
+    const rotated = await request.post(`${FAKE_API}/api/v1/auth/refresh`, {
+      headers: { cookie: `cw_cus_rt=${stolen}` },
+    });
+    expect(rotated.status()).toBe(200);
+    await context.clearCookies({ name: 'cw_cus_at' });
+    await page.goto('/account');
+    await expect(page).toHaveURL(/\/account\/login\?next=%2Faccount&problem=signed-out-safety$/);
+    await expect(problem(page, 'login')).toHaveText(
+      'For your safety we signed you out on this device. Please sign in again.',
+    );
+    expect(await page.evaluate(() => window.localStorage.getItem('cw:cart'))).toBeNull();
+    expect(
+      await page.evaluate(() => window.localStorage.getItem('cw:recently-viewed')),
+    ).not.toBeNull();
+  });
+
+  test('sign out ends this device’s session, clears the badges, keeps recently viewed', async ({
+    page,
+    context,
+    request,
+  }) => {
+    const shopper = await createCustomer(request);
+    await signIn(page, shopper);
+    await page.evaluate(() =>
+      window.localStorage.setItem('cw:recently-viewed', '["fixture-card-1"]'),
+    );
+    const refresh = await cookie(context, 'cw_cus_rt');
+    await page
+      .locator('nav[aria-label="Your account"]')
+      .getByRole('button', { name: 'Sign out' })
+      .click();
+    await expect(page).toHaveURL(/\/$/);
+    expect(await page.evaluate(() => window.localStorage.getItem('cw:cart'))).toBeNull();
+    expect(await page.evaluate(() => window.localStorage.getItem('cw:wishlist'))).toBeNull();
+    expect(
+      await page.evaluate(() => window.localStorage.getItem('cw:recently-viewed')),
+    ).not.toBeNull();
+    // The refresh cookie travelled with the browser's sign-out: its whole family is revoked.
+    const reused = await request.post(`${FAKE_API}/api/v1/auth/refresh`, {
+      headers: { cookie: `cw_cus_rt=${refresh}` },
+    });
+    expect(reused.status()).toBe(401);
+  });
+
+  test('addresses: the pincode fills the city and state; the API’s limit with its number', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await createCustomer(request);
+    await steerAccount(request, { email: shopper.email, addressMax: 1 });
+    await signIn(page, shopper, '/account/addresses/new');
+    await page.getByLabel('Full name', { exact: true }).fill('Meera Iyer');
+    await page.getByLabel('Mobile number', { exact: true }).fill('9812345678');
+    await page.getByLabel('Pincode', { exact: true }).fill('560001');
+    await expect(page.locator('[data-pincode-place]')).toHaveText('Bengaluru, Karnataka');
+    await expect(page.getByLabel('City', { exact: true })).toHaveValue('Bengaluru');
+    await expect(page.getByLabel('State', { exact: true })).toHaveValue('KA');
+    await page
+      .getByLabel('House, flat, building and street', { exact: true })
+      .fill('7 Lavelle Road');
+    await page.getByRole('button', { name: 'Add this address' }).click();
+    await expect(notice(page)).toHaveText('Address added.');
+    await page.getByRole('link', { name: 'Add an address' }).click();
+    await page.getByLabel('Full name', { exact: true }).fill('Meera Iyer');
+    await page.getByLabel('Mobile number', { exact: true }).fill('9812345678');
+    await page.getByLabel('Pincode', { exact: true }).fill('110001');
+    await expect(page.getByLabel('City', { exact: true })).toHaveValue('New Delhi');
+    await page.getByLabel('House, flat, building and street', { exact: true }).fill('1 Janpath');
+    await page.getByRole('button', { name: 'Add this address' }).click();
+    await expect(problem(page, 'address')).toHaveText(
+      'You can keep up to 1 address. Remove one to add another.',
+    );
+    await expect(problem(page, 'address')).toBeFocused();
+  });
+
+  test('security: a wrong current password is marked and focused; a change says what it does', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await createCustomer(request);
+    await signIn(page, shopper, '/account/security');
+    await expect(page.locator('[data-other-devices]')).toContainText(
+      'Changing your password signs you out on every other device',
+    );
+    await page.getByLabel('Current password', { exact: true }).fill('not-my-password');
+    await page.getByLabel('New password', { exact: true }).fill('Sheesham-Shelf-2027');
+    await page.getByRole('button', { name: 'Change password' }).click();
+    await expect(problem(page, 'password')).toHaveText(
+      'Your current password isn’t right. Please try again.',
+    );
+    await expect(page.getByLabel('Current password', { exact: true })).toBeFocused();
+    await expect(page.getByLabel('Current password', { exact: true })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    await page.getByLabel('Current password', { exact: true }).fill(shopper.password);
+    await page.getByRole('button', { name: 'Change password' }).click();
+    await expect(notice(page)).toHaveText(
+      'Your password is changed. You’re now signed out on your other devices.',
+    );
+  });
+
+  test('orders: the list in words, the detail at a number with a slash (%2F)', async ({
+    page,
+    guard,
+  }) => {
+    guard.allow(/status of 404/);
+    await signIn(page, ASHA, '/account/orders');
+    const order = page.locator(`[data-order="${FIXTURE_ORDER}"]`);
+    await expect(order).toContainText('Delivered');
+    await expect(order).toContainText('₹46,575');
+    await order.getByRole('link', { name: `Order ${FIXTURE_ORDER}` }).click();
+    await expect(page).toHaveURL(/\/account\/orders\/CW%2F2026-27%2F000123$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Order ${FIXTURE_ORDER}`);
+    await expect(page.locator('[data-order-detail] [data-order-status]')).toHaveText('Delivered');
+    await expect(page.locator('[data-order-row="total"] dd')).toHaveText('₹46,575');
+    // Typed with plain slashes, it is the same order; an unknown one is the 404.
+    await page.goto('/account/orders/CW/2026-27/000123');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Order ${FIXTURE_ORDER}`);
+    // The page streams, so it cannot change its status (D21): the branded not-found, noindex.
+    await page.goto('/account/orders/CW%2F2026-27%2F999999');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('We couldn’t find that page');
+  });
+
+  test('axe is clean on every sign-in and account page; nothing overflows', async ({
+    page,
+    request,
+    guard,
+  }) => {
+    guard.allow(/status of 404/);
+    guard.allow(/ERR_FAILED/);
+    for (const path of [
+      '/account/login',
+      '/account/register',
+      '/account/forgot-password',
+      '/account/reset-password?token=fixture-token-not-sent-000001',
+      '/account/otp',
+      '/account/otp?to=asha%40example.com',
+    ]) {
+      await page.goto(path);
+      expect(await axe(page), path).toEqual([]);
+    }
+    await expectNoHorizontalOverflow(page);
+    const shopper = await createCustomer(request);
+    await signIn(page, shopper);
+    await page.goto('/account/addresses/new');
+    await page.getByLabel('Full name', { exact: true }).fill('Meera Iyer');
+    await page.getByLabel('Mobile number', { exact: true }).fill('9812345678');
+    await page.getByLabel('Pincode', { exact: true }).fill('560001');
+    await page
+      .getByLabel('House, flat, building and street', { exact: true })
+      .fill('7 Lavelle Road');
+    await page.getByRole('button', { name: 'Add this address' }).click();
+    await expect(notice(page)).toHaveText('Address added.');
+    const edit = await page.locator('[data-address] a').first().getAttribute('href');
+    for (const path of [
+      '/account',
+      '/account/profile',
+      '/account/addresses',
+      '/account/addresses/new',
+      edit ?? '/account/addresses',
+      '/account/security',
+      '/account/orders',
+    ]) {
+      await page.goto(path);
+      expect(await axe(page), path).toEqual([]);
+    }
+    await expectNoHorizontalOverflow(page);
+    await page.context().clearCookies();
+    await signIn(page, ASHA, `/account/orders/${encodeURIComponent(FIXTURE_ORDER)}`);
+    expect(await axe(page), 'order detail').toEqual([]);
+    await page.context().clearCookies({ name: 'cw_cus_at' });
+    await page.route('**/api/v1/auth/refresh', (route) => route.abort());
+    await page.goto('/account');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Please sign in again', {
+      useInnerText: true,
+    });
+    expect(await axe(page), 'signing in').toEqual([]);
+  });
+
+  test('budgets: /account/* JS within / + 10 KB, HTML within 40 KB; private, never cached', async ({
+    page,
+  }) => {
+    await signIn(page);
+    const sizes = new Map<string, number>();
+    const measure = async (path: string) => {
+      const response = await page.request.get(path);
+      expect(response.status(), path).toBe(200);
+      const html = await response.text();
+      const scripts = new Set(
+        [...html.matchAll(/<script\b[^>]*\bsrc="(\/_next\/static\/[^"]+\.js)"[^>]*>/g)]
+          .filter((match) => !/\bnoModule\b/i.test(match[0]))
+          .map((match) => match[1] ?? ''),
+      );
+      let js = 0;
+      for (const src of scripts) {
+        let size = sizes.get(src);
+        if (size === undefined) {
+          size = gzipSync(await (await page.request.get(src)).body(), { level: 9 }).length / 1024;
+          sizes.set(src, size);
+        }
+        js += size;
+      }
+      return { js, html: gzipSync(html).length / 1024, cache: response.headers()['cache-control'] };
+    };
+    const home = await measure('/');
+    const sized = [];
+    for (const path of [
+      '/account/login',
+      '/account/register',
+      '/account',
+      '/account/addresses/new',
+      `/account/orders/${encodeURIComponent(FIXTURE_ORDER)}`,
+    ]) {
+      const result = await measure(path);
+      const summary = `${path} ${result.js.toFixed(1)} KB JS (/ ${home.js.toFixed(1)} KB), ${result.html.toFixed(1)} KB HTML`;
+      console.log(summary);
+      sized.push({ path, summary, ...result });
+    }
+    for (const { path, summary, js, html, cache } of sized) {
+      expect(js, summary).toBeLessThanOrEqual(home.js + 10);
+      expect(html, summary).toBeLessThanOrEqual(40);
+      expect(cache ?? '', path).not.toMatch(/public|s-maxage/);
+      expect(cache ?? '', path).toMatch(/no-store|private/);
+    }
+  });
+});
