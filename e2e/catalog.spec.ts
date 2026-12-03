@@ -282,8 +282,12 @@ test.describe('listing quality', () => {
     page,
   }) => {
     await page.goto('/fixture-seating');
-    await page.locator('select[name="sort"]').selectOption('PRICE_ASC');
-    await expect(page).toHaveURL(/[?&]sort=PRICE_ASC(&|$)/);
+    // The enhancer listens once the listing has hydrated; a change before that does nothing (a
+    // shopper without JavaScript submits the form), so under a parallel run the choice is repeated.
+    await expect(async () => {
+      await page.locator('select[name="sort"]').selectOption('PRICE_ASC');
+      await expect(page).toHaveURL(/[?&]sort=PRICE_ASC(&|$)/, { timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
     const cheapest = [...listingCards].sort((a, b) => a.pricePaise - b.pricePaise)[0];
     await expect(cardLink(page, 0)).toHaveAttribute('href', `/products/${cheapest?.slug}`);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
