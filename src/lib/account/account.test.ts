@@ -1,0 +1,154 @@
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it, vi } from 'vitest';
+
+import { sessionFrom } from '@/lib/api/personal';
+import { server } from '@/tests/msw';
+
+import { isPersonalPath, loginPath, safeNext } from './next';
+import { resolveCustomer } from './session';
+import {
+  accountProblemOf,
+  isAccountProblem,
+  mergeCodes,
+  parseMergeCodes,
+  welcomeWords,
+} from './words';
+
+vi.mock('next/headers', () => ({ cookies: vi.fn(), headers: vi.fn() }));
+
+const API = 'http://127.0.0.1:7999/api/v1';
+const jar = (pairs: Record<string, string>) =>
+  Object.entries(pairs).map(([name, value]) => ({ name, value }));
+
+describe('safeNext (lead decision 2)', () => {
+  it('keeps an internal path, its query and its hash', () => {
+    expect(safeNext('/cart')).toBe('/cart');
+    expect(safeNext('/products/oak-bed?colour=walnut#reviews')).toBe(
+      '/products/oak-bed?colour=walnut#reviews',
+    );
+    expect(safeNext('/account/orders/CW%2F2026-27%2F000123')).toBe(
+      '/account/orders/CW%2F2026-27%2F000123',
+    );
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['empty', ''],
+    ['not a string', ['/cart']],
+    ['protocol-relative', '//evil.example/path'],
+    ['a backslash', '/\\evil.example'],
+    ['a leading backslash', '\\\\evil.example'],
+    ['a scheme', 'https://evil.example/'],
+    ['javascript', 'javascript:alert(1)'],
+    ['a relative path', 'cart'],
+    ['an encoded double slash', '/%2F%2Fevil.example'],
+    ['an encoded backslash', '/%5Cevil.example'],
+    ['a header break', '/cart%0D%0ASet-Cookie:x=1'],
+    ['a space', '/cart page'],
+    ['a storefront tool', '/_cw/auth/login'],
+    ['the tool root', '/_cw'],
+    ['the API', '/api/v1/auth/me'],
+    ['the API in capitals', '/API/v1/cart'],
+    ['an encoded tool path', '/%5Fcw/status'],
+    ['malformed encoding', '/cart%E0%A4%A'],
+    ['too long', `/${'a'.repeat(512)}`],
+    ['back into sign-in', '/account/login?next=/cart'],
+  ])('refuses %s', (_label, value) => {
+    expect(safeNext(value)).toBe('/account');
+  });
+
+  it('builds the login address and tells personal pages apart', () => {
+    expect(loginPath('/account')).toBe('/account/login?next=%2Faccount');
+    expect(loginPath('//evil.example', 'disabled')).toBe(
+      '/account/login?next=%2Faccount&problem=disabled',
+    );
+    expect(isPersonalPath('/account/orders')).toBe(true);
+    expect(isPersonalPath('/cart?done=quantity')).toBe(true);
+    expect(isPersonalPath('/wishlist/shared/abc')).toBe(false);
+    expect(isPersonalPath('/accounting')).toBe(false);
+  });
+});
+
+describe('account words (lead decisions 6 and 7)', () => {
+  it('maps the API’s failures to our codes without saying whether an account exists', () => {
+    expect(accountProblemOf({ status: 401, code: 'INVALID_CREDENTIALS' }, 'login')).toBe(
+      'credentials',
+    );
+    expect(accountProblemOf({ status: 401, code: 'INVALID_CREDENTIALS' }, 'password')).toBe(
+      'current-password',
+    );
+    expect(accountProblemOf({ status: 403, code: 'ACCOUNT_DISABLED' })).toBe('disabled');
+    expect(accountProblemOf({ status: 401, code: 'ACCOUNT_LOCKED' })).toBe('locked');
+    expect(accountProblemOf({ status: 429, code: 'RATE_LIMITED' })).toBe('rate-limited');
+    expect(accountProblemOf({ status: 409, code: 'CONFLICT' }, 'register')).toBe('exists');
+    expect(accountProblemOf({ status: 409, code: 'CONFLICT' }, 'profile')).toBe('contact-taken');
+    expect(
+      accountProblemOf({
+        status: 422,
+        code: 'VALIDATION_ERROR',
+        details: { field: 'password', issues: ['is too common'] },
+      }),
+    ).toBe('password-weak');
+    expect(accountProblemOf({ status: 422, code: 'ADDRESS_LIMIT_REACHED' }, 'address-create')).toBe(
+      'address-limit',
+    );
+    expect(accountProblemOf({ status: 0, code: 'CAPABILITY_OFF' })).toBe('unavailable');
+    expect(accountProblemOf(new Error('boom'))).toBe('failed');
+    expect(isAccountProblem('toString')).toBe(false);
+  });
+
+  it('turns a merge report into codes, never numbers', () => {
+    expect(
+      mergeCodes({
+        merged: true,
+        added: 2,
+        incremented: 0,
+        clamped: [{ lineKey: 'k', requestedQty: 9, finalQty: 3, reason: 'STOCK' }],
+        skipped: [],
+        couponOutcome: 'DROPPED',
+        wishlistItemsMoved: 1,
+      }),
+    ).toEqual(['added', 'lowered', 'coupon-dropped', 'saved']);
+    expect(mergeCodes({ merged: false, added: 3 })).toEqual([]);
+    expect(mergeCodes(null)).toEqual([]);
+    expect(parseMergeCodes('saved.added.evil')).toEqual(['added', 'saved']);
+    expect(parseMergeCodes('1')).toEqual([]);
+    expect(parseMergeCodes(['added'])).toBeNull();
+    expect(welcomeWords(['added'])).toBe(
+      'Welcome back. You’re signed in. We added the pieces from your earlier visit to your cart.',
+    );
+  });
+});
+
+describe('resolveCustomer (lead decision 4)', () => {
+  const customer = { id: 'c1', name: 'Asha', status: 'ACTIVE' };
+
+  it('a guest makes no call; a refresh cookie alone is the trap', async () => {
+    expect((await resolveCustomer(sessionFrom([]))).kind).toBe('guest');
+    expect((await resolveCustomer(sessionFrom(jar({ cw_cus_rt: 'r' })))).kind).toBe('refresh');
+  });
+
+  it('asks /auth/me when the access cookie is there and reads its answer', async () => {
+    const answers = [
+      HttpResponse.json({ success: true, data: { customer }, meta: null }),
+      HttpResponse.json(
+        { success: false, error: { code: 'TOKEN_EXPIRED', message: 'x' } },
+        { status: 401 },
+      ),
+      HttpResponse.json(
+        { success: false, error: { code: 'ACCOUNT_DISABLED', message: 'x' } },
+        { status: 401 },
+      ),
+      HttpResponse.json(
+        { success: false, error: { code: 'TOKEN_INVALID', message: 'x' } },
+        { status: 401 },
+      ),
+    ];
+    server.use(http.get(`${API}/auth/me`, () => answers.shift()));
+    const both = sessionFrom(jar({ cw_cus_at: 'a.b.c', cw_cus_rt: 'r', cw_cus_csrf: 't' }));
+    expect(await resolveCustomer(both)).toMatchObject({ kind: 'customer', customer });
+    expect((await resolveCustomer(both)).kind).toBe('refresh');
+    expect(await resolveCustomer(both)).toMatchObject({ kind: 'blocked', problem: 'disabled' });
+    expect((await resolveCustomer(sessionFrom(jar({ cw_cus_at: 'a.b.c' })))).kind).toBe('guest');
+  });
+});

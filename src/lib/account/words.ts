@@ -1,0 +1,154 @@
+import type { CartMergeReportDto } from '@shared/types/cart';
+
+/**
+ * Prompt 10: every result of a sign-in or account action, in our words, by a closed set of codes
+ * (a URL can only ever pick one of these, never carry text). Never the API's message: it may say
+ * whether an account exists or carry numbers we do not show (lead decision 6, D35).
+ */
+export const ACCOUNT_DONE = {
+  registered: 'Welcome to ClearWood. Your account is ready.',
+  'signed-in': 'Welcome back. You’re signed in.',
+  profile: 'Your details are saved.',
+  password: 'Your password is changed. You’re now signed out on your other devices.',
+  'address-added': 'Address added.',
+  'address-saved': 'Address saved.',
+  'address-removed': 'Address removed.',
+  'address-default': 'Your default address is updated.',
+  'reset-sent':
+    'If an account uses that email, we’ve sent it a link to choose a new password. The link works for a limited time.',
+  reset: 'Your password is reset. Please sign in with the new one.',
+  'otp-sent': 'We’ve sent you a code. Enter it below to sign in.',
+} as const;
+export type AccountDone = keyof typeof ACCOUNT_DONE;
+
+export const ACCOUNT_PROBLEM = {
+  credentials: 'That email and password don’t match. Please try again.',
+  locked:
+    'Too many tries. For your safety, signing in to this account is paused for a few minutes. Please try again later.',
+  disabled: 'This account can’t be used to sign in. Please contact us and we’ll help.',
+  'rate-limited': 'That was a lot of tries in a minute. Please wait a moment and try again.',
+  exists:
+    'We couldn’t create an account with those details. If you already have one, please sign in instead.',
+  'contact-taken': 'We couldn’t save that email or phone number. Please check it, or use another.',
+  'password-weak':
+    'Please choose a stronger password: at least 10 characters, not a common password, and not your email or phone number.',
+  'current-password': 'Your current password isn’t right. Please try again.',
+  invalid: 'Please check the details below and try again.',
+  'reset-token': 'This link has expired or was already used. Please ask for a new one.',
+  'otp-code': 'That code isn’t right or has expired. Please try again, or ask for a new code.',
+  'address-limit': 'You have the most addresses an account can keep. Remove one to add another.',
+  'address-conflict': 'This address changed in another tab. Here it is as it is now.',
+  'not-found': 'We couldn’t find that. It may have been removed.',
+  'session-ended': 'Your session has ended. Please sign in again.',
+  'signed-out-safety': 'For your safety we signed you out on this device. Please sign in again.',
+  unavailable: 'This isn’t available online right now. Please contact us and we’ll help.',
+  failed: 'We couldn’t do that just now. Please try again.',
+} as const;
+export type AccountProblem = keyof typeof ACCOUNT_PROBLEM;
+
+export const isAccountDone = (value: unknown): value is AccountDone =>
+  typeof value === 'string' && Object.hasOwn(ACCOUNT_DONE, value);
+export const isAccountProblem = (value: unknown): value is AccountProblem =>
+  typeof value === 'string' && Object.hasOwn(ACCOUNT_PROBLEM, value);
+
+/** The API's failure as one of our problem codes (decision 6: never more than the API says). */
+export function accountProblemOf(error: unknown, action?: string): AccountProblem {
+  const { status, code, details } = (error ?? {}) as {
+    status?: number;
+    code?: string;
+    details?: unknown;
+  };
+  if (code === 'CAPABILITY_OFF') return 'unavailable';
+  if (status === 429 || code === 'RATE_LIMITED' || code === 'RATE_LIMITED_PROXY') {
+    return 'rate-limited';
+  }
+  if (code === 'ACCOUNT_DISABLED') return 'disabled';
+  if (code === 'ACCOUNT_LOCKED') return 'locked';
+  if (code === 'INVALID_CREDENTIALS') {
+    return action === 'password' ? 'current-password' : 'credentials';
+  }
+  if (code === 'ADDRESS_LIMIT_REACHED') return 'address-limit';
+  if (code === 'STALE_RESOURCE' || (status === 409 && action?.startsWith('address'))) {
+    return 'address-conflict';
+  }
+  if (status === 409) return action === 'profile' ? 'contact-taken' : 'exists';
+  if (code === 'TOKEN_REUSE') return 'signed-out-safety';
+  if (
+    status === 401 &&
+    (code === 'TOKEN_EXPIRED' || code === 'TOKEN_INVALID' || code === 'NOT_AUTHENTICATED')
+  ) {
+    return action === 'reset' ? 'reset-token' : 'session-ended';
+  }
+  if (status === 404) return 'not-found';
+  if (status === 400 || status === 422) {
+    const field = (details as { field?: unknown } | null)?.field;
+    if (field === 'password' || field === 'newPassword') return 'password-weak';
+    if (action === 'reset') return 'reset-token';
+    if (action === 'otp-verify') return 'otp-code';
+    return 'invalid';
+  }
+  return 'failed';
+}
+
+/* -------------------------------------------------------------- the merge notice (decision 7) */
+
+export const MERGE_WORDS = {
+  added: 'We added the pieces from your earlier visit to your cart.',
+  lowered: 'Some quantities were lowered to what we can send.',
+  skipped: 'Some pieces from your earlier visit are no longer available, so we left them out.',
+  'coupon-kept': 'Your coupon is applied.',
+  'coupon-dropped': 'The coupon from your earlier visit doesn’t apply now, so we took it off.',
+  saved: 'The pieces you saved are in your wishlist.',
+} as const;
+export type MergeCode = keyof typeof MERGE_WORDS;
+const MERGE_ORDER = Object.keys(MERGE_WORDS) as MergeCode[];
+
+/** What the merge report says, as codes only: never a number of pieces or a stock count. */
+export function mergeCodes(report: Partial<CartMergeReportDto> | null | undefined): MergeCode[] {
+  if (!report?.merged) return [];
+  const codes = new Set<MergeCode>();
+  if ((report.added ?? 0) + (report.incremented ?? 0) > 0) codes.add('added');
+  if ((report.clamped?.length ?? 0) > 0) codes.add('lowered');
+  if ((report.skipped?.length ?? 0) > 0) codes.add('skipped');
+  if (report.couponOutcome === 'TOOK_GUEST' || report.couponOutcome === 'KEPT_CUSTOMER') {
+    codes.add('coupon-kept');
+  }
+  if (report.couponOutcome === 'DROPPED') codes.add('coupon-dropped');
+  if ((report.wishlistItemsMoved ?? 0) > 0) codes.add('saved');
+  return MERGE_ORDER.filter((code) => codes.has(code));
+}
+
+/** `?welcome=added.saved` → the known codes, in our order; anything else is dropped. */
+export function parseMergeCodes(value: unknown): MergeCode[] | null {
+  if (typeof value !== 'string' || value.length > 120) return null;
+  if (value === '1') return [];
+  const asked = new Set(value.split('.'));
+  return MERGE_ORDER.filter((code) => asked.has(code));
+}
+
+export function welcomeWords(codes: readonly MergeCode[]): string {
+  return [ACCOUNT_DONE['signed-in'], ...codes.map((code) => MERGE_WORDS[code])].join(' ');
+}
+
+/* -------------------------------------------------------------- orders */
+
+export const ORDER_STATUS_WORDS: Record<string, string> = {
+  DRAFT: 'Not placed yet',
+  PENDING_PAYMENT: 'Waiting for payment',
+  PAYMENT_FAILED: 'Payment didn’t go through',
+  CONFIRMED: 'Confirmed',
+  PROCESSING: 'Being prepared',
+  READY_TO_SHIP: 'Ready to ship',
+  SHIPPED: 'Shipped',
+  OUT_FOR_DELIVERY: 'Out for delivery',
+  DELIVERED: 'Delivered',
+  CANCELLED: 'Cancelled',
+  RETURN_REQUESTED: 'Return requested',
+  RETURNED: 'Returned',
+  REFUNDED: 'Refunded',
+  PARTIALLY_REFUNDED: 'Partly refunded',
+  EXPIRED: 'Expired',
+};
+
+export const orderStatusWords = (status: string): string =>
+  ORDER_STATUS_WORDS[status] ?? 'In progress';
