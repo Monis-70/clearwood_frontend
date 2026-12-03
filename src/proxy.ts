@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { wishlistRoutes } from '@/lib/api/endpoints';
+import { proxyGet } from '@/lib/api/proxy-client';
 import { expandedGroup, parseListingParams } from '@/lib/catalog/listing-params';
 import {
   collectionExists,
@@ -56,6 +58,14 @@ function decodedLastSegment(path: string): string {
 
 function apiOrigin(): string | null {
   return process.env.CLEARWOOD_API_ORIGIN?.trim() || null;
+}
+
+const SHARE_TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
+
+/** A shared wishlist exists while its token is live (backend `wishlist.service.ts:245-262`). */
+async function sharedWishlistExists(origin: string, token: string): Promise<boolean> {
+  if (!SHARE_TOKEN.test(token)) return false;
+  return (await proxyGet(origin, wishlistRoutes.shared, { token })) !== null;
 }
 
 function rewriteTo(request: NextRequest, pathname: string): NextResponse {
@@ -132,6 +142,9 @@ async function contentRoute(
     check = (origin) => helpExists(origin, 'article', third);
   } else if (first === 'enquiry' && segments.length === 2) {
     check = (origin) => offeredFormKeys(origin).then((keys) => keys.has(second));
+  } else if (first === 'wishlist' && second === 'shared' && segments.length === 3) {
+    // Prompt 09 B6: never cached, so a revoked link stops at once.
+    check = (origin) => sharedWishlistExists(origin, third);
   } else {
     return null;
   }
