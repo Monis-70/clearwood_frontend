@@ -1,8 +1,7 @@
 'use client';
 
 import { Minus, Plus } from 'lucide-react';
-import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 
 import type { CartDto, CartIssueDto, CartLineDto } from '@shared/types/cart';
 
@@ -16,13 +15,21 @@ import { cartRoutes } from '@/lib/api/endpoints';
 import { describeError, isApiError } from '@/lib/api/errors';
 import { formatINR, plural } from '@/lib/format';
 import { resolveImage } from '@/lib/media/resolve';
-import { CART_PAGE_LIVE, CART_PATH, CHECKOUT_PATH, productPath } from '@/lib/urls';
+import { CART_HINT, setCount } from '@/lib/shopper-hints';
+import {
+  CART_PAGE_LIVE,
+  CART_PATH,
+  CHECKOUT_PAGE_LIVE,
+  CHECKOUT_PATH,
+  productPath,
+} from '@/lib/urls';
 
 /**
- * The cart until Prompt 09 (lead decision 10): add with ONE Idempotency-Key per click, then a
- * small drawer with the lines, quantities, the API's subtotal and "Remove". Money is only ever
- * the API's; every error and issue is our own calm copy, never the backend's text (which can
- * contain stock numbers).
+ * The mini cart (Prompt 06, shared since Prompt 09 B2): opened by "Add to cart" on the product
+ * page and by the header's cart link. Add with ONE Idempotency-Key per click, then a drawer with
+ * the lines, quantities, the API's subtotal, price changes and "Remove". Money is only ever the
+ * API's; every error and issue is our own calm copy, never the backend's text (which can contain
+ * stock numbers). It also keeps the header badge and the "this browser has a cart" hint current.
  */
 export interface AddInput {
   slug: string;
@@ -39,6 +46,14 @@ export async function addToCart(input: AddInput, idempotencyKey: string): Promis
     },
     idempotencyKey,
   });
+  setCount(CART_HINT, result.data.quantityTotal);
+  return result.data;
+}
+
+/** The cart as it is now (the header's mini cart opens with it). */
+export async function loadCart(): Promise<CartDto> {
+  const result = await browserRequest<CartDto>(cartRoutes.get);
+  setCount(CART_HINT, result.data.quantityTotal);
   return result.data;
 }
 
@@ -49,6 +64,9 @@ export function cartProblem(error: unknown): string {
   if (isApiError(error)) {
     if (error.status === 404 || SOLD_OUT.has(error.code)) {
       return 'This option is not available right now. Please choose another.';
+    }
+    if (error.status === 409 && error.code === 'CART_CONFLICT') {
+      return 'Your cart changed in another tab. Here it is as it is now.';
     }
     if (error.status === 400 || error.status === 409 || error.status === 422) {
       return "We couldn't add that quantity. Please try a smaller number.";
@@ -64,12 +82,16 @@ const ISSUE_TEXT: Partial<Record<CartIssueDto['code'], string>> = {
   ABOVE_MAX_QTY: 'That is more than one order can take. Please lower the quantity.',
   BELOW_MIN_QTY: 'Please choose a larger quantity.',
   UNAVAILABLE: 'No longer available. Please remove it.',
-  PRICE_CHANGED: 'The price has changed since you added it.',
+  NOT_SERVICEABLE: 'We don’t deliver this to your pincode yet.',
 };
 
-function issueFor(cart: CartDto, line: CartLineDto): string | null {
+function noteFor(cart: CartDto, line: CartLineDto): string | null {
   const issue = cart.issues.find((item) => item.lineId === line.id && ISSUE_TEXT[item.code]);
-  return issue ? (ISSUE_TEXT[issue.code] ?? null) : null;
+  if (issue) return ISSUE_TEXT[issue.code] ?? null;
+  // Reported once by the API (Prompt 09 fact 10): this answer may be the only one that says so.
+  return cart.priceChanges.some((change) => change.lineId === line.id)
+    ? 'The price has changed since you added it.'
+    : null;
 }
 
 export default function MiniCart({
@@ -77,14 +99,26 @@ export default function MiniCart({
   open,
   onOpenChange,
   onCart,
+  navigate,
 }: {
   cart: CartDto;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCart: (cart: CartDto) => void;
+  /** The app router's push: links navigate in the app (the drawer may live in its own root). */
+  navigate?: (href: string) => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+
+  const follow = (href: string) => (event: MouseEvent<HTMLAnchorElement>) => {
+    onOpenChange(false);
+    if (!navigate || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) {
+      return;
+    }
+    event.preventDefault();
+    navigate(href);
+  };
 
   const change = async (line: CartLineDto, qty: number | null) => {
     setBusy(line.id);
@@ -98,9 +132,14 @@ export default function MiniCart({
               body: { qty },
             });
       onCart(result.data);
+      setCount(CART_HINT, result.data.quantityTotal);
       announce(qty === null ? `Removed ${line.name}` : `Quantity ${qty}`);
     } catch (error) {
       setProblem(cartProblem(error));
+      // A 409 means another tab moved first: show the cart as it is now (Prompt 09, D51).
+      if (isApiError(error) && error.status === 409) {
+        await loadCart().then(onCart, () => undefined);
+      }
     } finally {
       setBusy(null);
     }
@@ -115,7 +154,7 @@ export default function MiniCart({
       title={`Your cart (${plural(cart.quantityTotal, { one: 'item', other: 'items' })})`}
       closeLabel="Close cart"
     >
-      <div className="flex min-h-full flex-col">
+      <div className="flex min-h-full flex-col" data-mini-cart="">
         {lines.length === 0 ? (
           <p className="p-6 text-body text-ink-soft">Your cart is empty.</p>
         ) : (
@@ -124,7 +163,7 @@ export default function MiniCart({
               const image = resolveImage(line.image, { frame: 1, slot: 'mini-cart', crop: true });
               const options =
                 line.options.map((option) => option.label).join(' · ') || line.variantName;
-              const issue = issueFor(cart, line);
+              const note = noteFor(cart, line);
               const max = line.maxOrderQty ?? Number.POSITIVE_INFINITY;
               return (
                 <li key={line.id} className="flex gap-3 py-4" aria-busy={busy === line.id}>
@@ -134,17 +173,16 @@ export default function MiniCart({
                     ) : null}
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <Link
+                    <a
                       href={productPath(line.productSlug)}
-                      prefetch={false}
-                      onClick={() => onOpenChange(false)}
+                      onClick={follow(productPath(line.productSlug))}
                       className="text-body font-medium text-ink hover:underline"
                     >
                       {line.name}
-                    </Link>
+                    </a>
                     {options ? <p className="text-small text-ink-soft">{options}</p> : null}
                     <p className="text-body text-ink tabular">{formatINR(line.subtotalPaise)}</p>
-                    {issue ? <p className="text-small text-danger">{issue}</p> : null}
+                    {note ? <p className="text-small text-danger">{note}</p> : null}
                     <div className="mt-1 flex items-center justify-between gap-2">
                       <div className="flex items-center rounded-pill border border-line">
                         <IconButton
@@ -199,21 +237,31 @@ export default function MiniCart({
               </p>
               <p className="mt-1 text-small text-ink-soft">
                 {cart.breakdown.pricesIncludeTax
-                  ? 'Delivery is calculated at checkout.'
-                  : 'GST and delivery are calculated at checkout.'}
+                  ? 'Delivery is shown in your cart.'
+                  : 'GST and delivery are shown in your cart.'}
               </p>
             </>
           ) : null}
           <div className="mt-4 flex flex-col gap-2">
-            {CART_PAGE_LIVE && lines.length > 0 ? (
-              <>
-                <Link href={CHECKOUT_PATH} className={buttonClasses({ variant: 'primary' })}>
-                  Checkout
-                </Link>
-                <Link href={CART_PATH} className={buttonClasses({ variant: 'secondary' })}>
-                  View cart
-                </Link>
-              </>
+            {CHECKOUT_PAGE_LIVE && lines.length > 0 ? (
+              <a
+                href={CHECKOUT_PATH}
+                onClick={follow(CHECKOUT_PATH)}
+                className={buttonClasses({ variant: 'primary' })}
+              >
+                Checkout
+              </a>
+            ) : null}
+            {CART_PAGE_LIVE ? (
+              <a
+                href={CART_PATH}
+                onClick={follow(CART_PATH)}
+                className={buttonClasses({
+                  variant: CHECKOUT_PAGE_LIVE || lines.length === 0 ? 'secondary' : 'primary',
+                })}
+              >
+                View cart
+              </a>
             ) : null}
             <Button variant="secondary" onClick={() => onOpenChange(false)}>
               Continue shopping

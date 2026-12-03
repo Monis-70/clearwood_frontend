@@ -29,7 +29,7 @@ import { usePdp } from './pdp-state';
 const CustomisePanel = dynamic(() => import('./customise-panel'));
 
 /** The mini cart and the cart calls download on the first "Add to cart". */
-const loadCart = () => import('./mini-cart');
+const loadCart = () => import('@/components/cart/mini-cart');
 const MiniCart = dynamic(loadCart, { ssr: false });
 
 /** Only phones ever show the sticky bar. */
@@ -290,6 +290,7 @@ export function BuyBox({
   whatsapp,
   phone,
   enquiry,
+  wishlist,
 }: {
   header: ReactNode;
   footer: ReactNode;
@@ -303,6 +304,8 @@ export function BuyBox({
   whatsapp: string | null;
   phone: string | null;
   enquiry: { formKey: string; title: string } | null;
+  /** Prompt 09: the heart, server HTML; the header's lazy wiring makes it work. */
+  wishlist?: ReactNode;
 }) {
   const { data, variantId, price, availability, status } = usePdp();
   const [qty, setQty] = useState(data.minQty);
@@ -424,6 +427,7 @@ export function BuyBox({
           <div ref={button} data-main-action className="min-w-0 flex-1">
             {action(false)}
           </div>
+          {wishlist}
         </div>
         {problem ? (
           <p role="alert" className="text-small text-danger">
