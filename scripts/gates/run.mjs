@@ -7,9 +7,10 @@ import { gate as gD } from './g-d-server-purity.mjs';
 import { gate as gE } from './g-e-contract-drift.mjs';
 import { gate as gF } from './g-f-escape-hatches.mjs';
 import { gate as gG } from './g-g-production-host.mjs';
+import { gate as gH } from './g-h-no-database-writes.mjs';
 import { repoFiles } from './lib.mjs';
 
-const gates = [gA, gB, gC, gD, gE, gF, gG];
+const gates = [gA, gB, gC, gD, gE, gF, gG, gH];
 const files = repoFiles();
 let failed = 0;
 

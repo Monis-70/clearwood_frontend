@@ -1238,3 +1238,21 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
     for jhula, swing, hanging chair, hammock chair" (the API chains synonyms); deleted at once.
   * Each storefront search in proofs, e2e:real, e2e:dev and `verify-production.sh` writes a real
     query-log row: the local admin's Search insights show them.
+
+## D49 — Data changes only through the admin UI or the API (Prompt 09 fix-up 0.3, 2026-12-03)
+
+* **Context.** Prompt 08's trash proof (D48) could not be restored from the admin: "Restore"
+  returns a product as DRAFT and "Publish now" refused the seed product (BC-22). Its status was
+  set back to ACTIVE with a direct `UPDATE` in the local database. That bypassed every rule the
+  backend applies on a write (validation, events, cache expiry, the search index), so the proof
+  no longer showed what an admin can actually do. It was a one-time exception.
+* **Decision (binding, RULES §11).** Proofs and tests never write to a database directly: no
+  SQL, no database client, no `docker exec … mysql`. Every change and every restore goes through
+  the admin UI (or, in tests, the public API). If the admin UI cannot restore a state, **stop**,
+  restore what the UI can, and report the rest as a backend gap with its evidence.
+* **Enforced** for committed code by gate **G-H** (`scripts/gates/g-h-no-database-writes.mjs`,
+  in `npm run gates`): SQL writes, database clients, `docker exec` and the local MySQL port fail
+  the gate in tests, scripts and source. Proved red with a probe file and green without it.
+* **Consequence.** BC-22's fix (backend `fc67b3e`) is re-proved through the admin UI alone
+  (D48); Prompt 09's proofs and e2e:real carts are created and removed through the admin UI and
+  the API only.

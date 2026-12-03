@@ -304,6 +304,9 @@ running):
 * **Admin-connection proof** (whenever a prompt asks): change the data in the **local** admin,
   then show the storefront reflecting it after the TTL or `/_cw/revalidate`, with before/after
   screenshots.
+* **Never write to a database directly** (no SQL, no `docker exec … mysql`) in proofs or tests:
+  if the admin UI cannot restore a state, STOP, restore what you can and report a backend gap
+  (D49; gate G-H).
 
 ## 12. Git
 
