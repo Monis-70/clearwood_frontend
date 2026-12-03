@@ -21,6 +21,8 @@ export const SIZES = {
   pdpPair: '(min-width: 1024px) 29vw, 100vw',
   /** PDP thumbnails (64 px squares) and the dimension sheet. */
   pdpThumb: '64px',
+  /** Prompt 09: a cart line's square (96 px on phones, 120 px from 768). */
+  cartLine: '(min-width: 768px) 120px, 96px',
   pdpSheet: '(min-width: 1024px) 640px, 92vw',
   /** The lightbox: the whole viewport, so the largest rendition wins on large screens. */
   lightbox: '100vw',

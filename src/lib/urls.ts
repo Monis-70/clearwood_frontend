@@ -93,12 +93,17 @@ export const STORES_PATH: string | null = '/stores';
 export const PRODUCT_PAGES_LIVE = true;
 
 /**
- * Whether the cart page and checkout exist (Prompt 09). Until then the mini cart offers no
- * "View cart" or "Checkout" button.
+ * Whether the cart page exists (Prompt 09: yes) and whether checkout does (Prompt 11). The mini
+ * cart and the cart page offer "Checkout" only once it is live (RULES §3.3: no dead controls).
  */
-export const CART_PAGE_LIVE = false;
+export const CART_PAGE_LIVE = true;
+export const CHECKOUT_PAGE_LIVE = false;
 export const CART_PATH = '/cart';
 export const CHECKOUT_PATH = '/checkout';
+export const WISHLIST_PATH = '/wishlist';
+
+/** A wishlist shared by its owner (Prompt 09: the API's public share token). */
+export const sharedWishlistPath = (token: string) => `/wishlist/shared/${segment(token)}`;
 
 /**
  * Where a navigation item goes. CATEGORY and COLLECTION links are built from their slugs;
