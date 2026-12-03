@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { server } from '@/tests/msw';
 
-import { cartRoutes, catalogRoutes, wishlistRoutes } from './endpoints';
-import { personalRequest, sessionFrom } from './personal';
+import { accountRoutes, authRoutes, cartRoutes, catalogRoutes, wishlistRoutes } from './endpoints';
+import { anonymousSession, personalRequest, sessionAfter, sessionFrom } from './personal';
 
 vi.mock('next/headers', () => ({ cookies: vi.fn(), headers: vi.fn() }));
 
@@ -34,16 +34,60 @@ describe('sessionFrom', () => {
   });
 
   it('is empty for a fresh visitor; a CSRF cookie without a session is not sent', () => {
-    expect(sessionFrom(jar({ cw_cus_csrf: 'orphan', other: 'x' }))).toEqual({
+    expect(sessionFrom(jar({ cw_cus_csrf: 'orphan', other: 'x' }))).toMatchObject({
       cookie: null,
       csrf: null,
       forwardedFor: null,
+      customer: { access: false, refresh: false },
     });
     expect(sessionFrom(jar({ cw_cart: GUEST }), 'not an address; evil').forwardedFor).toBeNull();
   });
 
+  it('notes a refresh cookie (the trap) without ever forwarding it', () => {
+    const session = sessionFrom(jar({ cw_cus_rt: 'refresh-token', cw_cus_csrf: 'tok' }));
+    expect(session.customer).toEqual({ access: false, refresh: true });
+    expect(session.cookie).toBeNull();
+  });
+
   it('drops a cookie value that could smuggle another header', () => {
     expect(sessionFrom(jar({ cw_cart: 'x\r\nset-cookie: y' })).cookie).toBeNull();
+  });
+});
+
+describe('sessionAfter and anonymousSession', () => {
+  it('takes the cookies sign-in just set, keeps the guest cookie, and forgets cleared ones', () => {
+    const guest = sessionFrom(jar({ cw_cart: GUEST }), '203.0.113.9');
+    const signedIn = sessionAfter(guest, [
+      'cw_cus_at=new.access.token; Path=/; Max-Age=900; HttpOnly; SameSite=Lax',
+      'cw_cus_rt=new-refresh; Path=/; Expires=Sat, 02 Jan 2100 00:00:00 GMT; HttpOnly',
+      'cw_cus_csrf=new-csrf; Path=/; Expires=Sat, 02 Jan 2100 00:00:00 GMT; SameSite=Lax',
+    ]);
+    expect(signedIn.cookie).toBe(
+      `cw_cart=${GUEST}; cw_cus_at=new.access.token; cw_cus_csrf=new-csrf`,
+    );
+    expect(signedIn.csrf).toBe('new-csrf');
+    expect(signedIn.customer).toEqual({ access: true, refresh: true });
+    expect(signedIn.forwardedFor).toBe('203.0.113.9');
+
+    const merged = sessionAfter(signedIn, [
+      'cw_cart=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+    ]);
+    expect(merged.cookie).toBe('cw_cus_at=new.access.token; cw_cus_csrf=new-csrf');
+    const signedOut = sessionAfter(merged, [
+      'cw_cus_at=; Path=/; Max-Age=0',
+      'cw_cus_rt=; Path=/; Max-Age=0',
+      'cw_cus_csrf=; Path=/; Max-Age=0',
+    ]);
+    expect(signedOut).toMatchObject({ cookie: null, customer: { access: false, refresh: false } });
+  });
+
+  it('an anonymous session keeps only the forwarded address', () => {
+    const session = sessionFrom(jar({ cw_cart: GUEST, cw_cus_at: 'a.b.c' }), '203.0.113.9');
+    expect(anonymousSession(session)).toMatchObject({
+      cookie: null,
+      csrf: null,
+      forwardedFor: '203.0.113.9',
+    });
   });
 });
 
@@ -90,13 +134,51 @@ describe('personalRequest', () => {
     expect(seen[0]?.get('x-csrf-token')).toBeNull();
   });
 
-  it('refuses anything but the cart and wishlist endpoints', async () => {
+  it('refuses what is not the shopper’s own: the catalog, and refresh (the server never refreshes)', async () => {
     await expect(
       personalRequest(catalogRoutes.product, sessionFrom([]), { params: { slug: 'x' } }),
     ).rejects.toThrow('Not a shopper endpoint');
-    await expect(personalRequest(cartRoutes.merge, sessionFrom([]))).rejects.toThrow(
+    await expect(personalRequest(authRoutes.refresh, sessionFrom([]))).rejects.toThrow(
       'Not a shopper endpoint',
     );
+    await expect(
+      personalRequest(accountRoutes.createAddress, sessionFrom([]), { body: {} }),
+    ).rejects.toThrow('needs an idempotency key');
+  });
+
+  it('a customer call sends its Idempotency-Key; a gated route waits for /version', async () => {
+    let key: string | null = null;
+    let forgot = 0;
+    server.use(
+      http.post(`${API}/me/addresses`, ({ request }) => {
+        key = request.headers.get('idempotency-key');
+        return HttpResponse.json(
+          { success: true, data: { id: 'a1' }, meta: null },
+          { status: 201 },
+        );
+      }),
+      http.get(`${API}/version`, () =>
+        HttpResponse.json({
+          success: true,
+          data: { drivers: { mail: 'log', otp: 'log' } },
+          meta: null,
+        }),
+      ),
+      http.post(`${API}/auth/forgot-password`, () => {
+        forgot += 1;
+        return HttpResponse.json({ success: true, data: { sent: true }, meta: null });
+      }),
+    );
+    const customer = sessionFrom(jar({ cw_cus_at: 'a.b.c', cw_cus_csrf: 'tok' }));
+    await personalRequest(accountRoutes.createAddress, customer, {
+      body: { fullName: 'A' },
+      idempotencyKey: 'key-123456',
+    });
+    expect(key).toBe('key-123456');
+    await expect(
+      personalRequest(authRoutes.forgotPassword, sessionFrom([]), { body: { email: 'a@b.co' } }),
+    ).rejects.toMatchObject({ code: 'CAPABILITY_OFF' });
+    expect(forgot).toBe(0);
   });
 
   it('turns the API’s error envelope into an ApiError (a 409 conflict keeps its code)', async () => {
