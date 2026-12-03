@@ -1339,6 +1339,22 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
   BACKWARD COMPATIBILITY: optional; a client that sends none behaves as today. TESTS: two writes
   with the same `version` → the second is 409; a write without one still works; every write kind
   increments it. The storefront then adds the field in one place (`src/lib/cart/actions.ts`).
+  * *Fixed in the backend on 2026-12-04* (`bf82c0b`). Every change moves `Cart.version`
+    (`cart.repository.ts` recount, pincode, coupon, reorder, autoFix's dropped coupon); reads never
+    do; a new or absent cart is 0. Every cart write except add and validate takes an optional
+    `If-Match` (`cart.controller.ts:57-72`: `N`, `"N"` or `W/"N"`): any other version answers 409
+    `CART_CONFLICT` with `details.currentVersion`, a malformed header 422. Probed on the local
+    API (Prompt 10 fix-up 0.2): reads leave the version alone, a stale `If-Match` is refused
+    with the current version, no header still works.
+  * **Now (Prompt 10 fix-up 0.2).** `CartView.version` is the version the page rendered. Every
+    cart write except "Fix my cart" names it: the island and the mini cart send `If-Match` with
+    the version they hold; every no-JavaScript form carries it as a hidden `version` field that
+    the handler turns into `If-Match` (`planCartAction`, `src/lib/cart/actions.ts`). A refused
+    write is the 409 path above (read again, say what changed; or `?problem=conflict`). The fake
+    API keeps a real version and the same rule. Proved with two tabs on one guest cookie: tab A
+    raises a quantity, tab B's stale Remove is refused and the line survives — on the fake API
+    (with and without JavaScript, `e2e/cart.spec.ts`) and on the local stack
+    (`e2e-real/cart.spec.ts`: the version moved, B's remove left it and the line unchanged).
 
 ## D52 — The shopper's lazy wiring: badges, hearts and recently viewed (Prompt 09)
 

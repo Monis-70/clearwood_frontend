@@ -25,6 +25,8 @@ export interface BrowserCallOptions {
    * shopper acts, and pass the same key again when retrying that same action.
    */
   idempotencyKey?: string;
+  /** The cart version this write was decided on (`If-Match`; a newer cart answers 409, BC-24). */
+  ifMatch?: number;
 }
 
 export interface BrowserResult<T, M> extends ApiResult<T, M> {
@@ -108,6 +110,7 @@ export async function browserRequest<T, M = Record<string, unknown> | null>(
     }
     if (def.idempotent && options.idempotencyKey)
       headers['idempotency-key'] = options.idempotencyKey;
+    if (options.ifMatch !== undefined) headers['if-match'] = `"${options.ifMatch}"`;
     const context = { requestId, method: def.method, path: def.path };
 
     const controller = new AbortController();

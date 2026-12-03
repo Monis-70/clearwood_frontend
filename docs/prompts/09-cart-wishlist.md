@@ -104,7 +104,8 @@ standards"). Cart rules:
   would be an invented field (RULES §3.2 wins over a prompt). So: no write sends `version`; the
   409 `CART_CONFLICT` the API does produce (two writes racing on one line) is handled exactly as
   decided (refetch, say what changed). Backend gap **BC-24** asks for a real compare-and-set on
-  `version`.
+  `version`. *(BC-24 was fixed in backend `bf82c0b`; since Prompt 10 fix-up 0.2 every cart write
+  except "Fix my cart" names the rendered version as `If-Match`, D51.)*
 * **Decision 7**: the API supports **guest** wishlists (fact 16): hearts work for guests, no
   "Sign in to save".
 * **Decision 9**: **BC-3 has landed** for banners (fact 19): `CART_PROMO` banners are built.

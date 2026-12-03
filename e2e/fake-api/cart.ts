@@ -18,7 +18,10 @@ import { lineProduct, serviceability, slugOfProduct, type LineProduct } from './
  * Prompt 09 A5: the cart and wishlists as the backend answers them (backend `fc67b3e`, facts
  * 1–23 of docs/prompts/09-cart-wishlist.md), per `cw_cart` session:
  * - reads never mint the cookie; writes do (and refresh it); `GET /wishlists` mints like the API;
- * - `version` stays 0 and no write reads it; a 409 CART_CONFLICT comes from a lost race only;
+ * - `version` moves on every change and never on a read; every write except add and validate
+ *   takes an optional `If-Match` and refuses an older version with 409 CART_CONFLICT
+ *   `{ currentVersion }`, a malformed one with 422 (BC-24, backend `bf82c0b`
+ *   `cart.controller.ts:57-72`); a 409 also comes from a lost race (`conflictNext`);
  * - the Idempotency-Key replays with `Idempotent-Replay: true`;
  * - issues with `autoFix`, price changes reported once, coupons, pincodes, saved for later;
  * - every amount is computed HERE (the fake is the API); the storefront only displays them.
@@ -60,6 +63,8 @@ interface List {
 
 interface Session {
   id: string;
+  /** Moves on every change (BC-24); a new cart is 0, like the API's. */
+  version: number;
   lines: Line[];
   coupon: string | null;
   pincode: string | null;
@@ -80,6 +85,7 @@ const next = (prefix: string) => `${prefix}${(sequence += 1)}`;
 function newSession(): Session {
   const session: Session = {
     id: `fixturecart${randomBytes(9).toString('hex')}`,
+    version: 0,
     lines: [],
     coupon: null,
     pincode: null,
@@ -429,7 +435,7 @@ function cartDto(session: Session | null, coupon: CartDto['coupon'] = null): Car
     blockingCount,
     minOrderValuePaise: 0,
     updatedAt: NOW,
-    version: 0,
+    version: session.version,
   };
 }
 
@@ -548,6 +554,7 @@ function addLine(session: Session, body: Record<string, unknown>) {
       addedUnit: unit,
     });
   }
+  session.version += 1;
   return true;
 }
 
@@ -560,6 +567,7 @@ function validate(session: Session, autoFix: boolean) {
     toQty?: number;
   }> = [];
   if (autoFix) {
+    const couponBefore = session.coupon;
     for (const issue of issues) {
       const line = session.lines.find((item) => item.id === issue.lineId);
       if (issue.code === 'COUPON_INVALID') session.coupon = null;
@@ -581,6 +589,9 @@ function validate(session: Session, autoFix: boolean) {
         line.qty = issue.suggestedQty;
       }
     }
+    // Dropping the coupon and the recount after fixes each move the version (BC-24).
+    if (session.coupon !== couponBefore) session.version += 1;
+    if (fixes.length > 0) session.version += 1;
   }
   const blockingCount = issues.filter((issue) => issue.severity === 'BLOCKING').length;
   return {
@@ -606,6 +617,25 @@ const fail = (status: number, code: string, message: string, details: unknown = 
 function readCookie(request: IncomingMessage): Session | null {
   const id = /(?:^|;\s*)cw_cart=([^;]+)/.exec(request.headers.cookie ?? '')?.[1] ?? null;
   return id ? (sessions.get(id) ?? null) : null;
+}
+
+const IF_MATCH = /^\s*(?:W\/)?"?(\d{1,9})"?\s*$/;
+
+/** A write that names the version it saw (`If-Match`): an older one is refused (BC-24). */
+function stale(request: IncomingMessage, session: Session): Reply | null {
+  const header = request.headers['if-match'];
+  if (header === undefined) return null;
+  const match = IF_MATCH.exec(String(header));
+  if (!match) {
+    return fail(422, 'VALIDATION_ERROR', 'If-Match must be the cart version', {
+      header: 'If-Match',
+    });
+  }
+  return Number(match[1]) === session.version
+    ? null
+    : fail(409, 'CART_CONFLICT', 'Your cart changed in another tab — reload', {
+        currentVersion: session.version,
+      });
 }
 
 async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
@@ -751,6 +781,8 @@ export async function handleCart(request: IncomingMessage, response: ServerRespo
       pathname,
     );
   if (lineMatch) {
+    const refused = stale(request, session);
+    if (refused) return reply(refused);
     const line = session.lines.find((item) => item.id === lineMatch[1]);
     if (!line)
       return reply(
@@ -762,6 +794,7 @@ export async function handleCart(request: IncomingMessage, response: ServerRespo
         // Another tab changed this line first: the compare-and-set on its quantity loses (fact 6).
         session.conflictNext = false;
         line.qty = Math.min(MAX_QTY, line.qty + 1);
+        session.version += 1;
         return reply(
           fail(409, 'CART_CONFLICT', 'This item changed in another tab — reload', {
             lineId: line.id,
@@ -773,30 +806,38 @@ export async function handleCart(request: IncomingMessage, response: ServerRespo
         return reply(fail(422, 'VALIDATION_ERROR', 'qty'));
       if (qty === 0) session.lines = session.lines.filter((item) => item !== line);
       else line.qty = Math.min(MAX_QTY, Math.max(1, qty));
+      session.version += 1;
       return reply(ok(cartDto(session)));
     }
     if (method === 'DELETE' && !action) {
       session.lines = session.lines.filter((item) => item !== line);
+      session.version += 1;
       return reply(ok(cartDto(session)));
     }
     if (method === 'POST' && action === 'save-for-later') {
       line.saved = true;
+      session.version += 1;
       return reply(ok(cartDto(session)));
     }
     if (method === 'POST' && action === 'move-to-cart') {
       line.saved = false;
+      session.version += 1;
       return reply(ok(cartDto(session)));
     }
     if (method === 'POST' && action === 'move-to-wishlist') {
       addToList(session, defaultList(session), { slug: line.slug, variantId: line.variantId });
       session.lines = session.lines.filter((item) => item !== line);
+      session.version += 1;
       return reply(ok(cartDto(session)));
     }
   }
 
   if (method === 'DELETE' && pathname === `${API}/cart`) {
+    const refused = stale(request, session);
+    if (refused) return reply(refused);
     session.lines = [];
     session.coupon = null;
+    session.version += 1;
     return reply(ok(cartDto(session)));
   }
   if (method === 'PUT' && pathname === `${API}/cart/pincode`) {
@@ -808,12 +849,17 @@ export async function handleCart(request: IncomingMessage, response: ServerRespo
         ]),
       );
     }
+    const refused = stale(request, session);
+    if (refused) return reply(refused);
     session.pincode = pincode;
+    session.version += 1;
     return reply(ok(cartDto(session)));
   }
   if (method === 'POST' && pathname === `${API}/cart/coupon`) {
     const code = String(body.code ?? '').trim();
     if (code.length < 2 || code.length > 40) return reply(fail(422, 'VALIDATION_ERROR', 'code'));
+    const refused = stale(request, session);
+    if (refused) return reply(refused);
     if (active(session).length === 0)
       return reply(fail(422, 'CART_EMPTY', 'Add something to your cart before using a coupon'));
     const subtotal = active(session).reduce(
@@ -835,9 +881,13 @@ export async function handleCart(request: IncomingMessage, response: ServerRespo
       );
     }
     session.coupon = judged.code;
+    session.version += 1;
     return reply(ok(cartDto(session)));
   }
   if (method === 'DELETE' && pathname === `${API}/cart/coupon`) {
+    const refused = stale(request, session);
+    if (refused) return reply(refused);
+    if (session.coupon) session.version += 1;
     session.coupon = null;
     return reply(ok(cartDto(session)));
   }

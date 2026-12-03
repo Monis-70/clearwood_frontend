@@ -126,10 +126,14 @@ export default function MiniCart({
     try {
       const result =
         qty === null
-          ? await browserRequest<CartDto>(cartRoutes.removeItem, { params: { lineId: line.id } })
+          ? await browserRequest<CartDto>(cartRoutes.removeItem, {
+              params: { lineId: line.id },
+              ifMatch: cart.version,
+            })
           : await browserRequest<CartDto>(cartRoutes.updateItem, {
               params: { lineId: line.id },
               body: { qty },
+              ifMatch: cart.version,
             });
       onCart(result.data);
       setCount(CART_HINT, result.data.quantityTotal);

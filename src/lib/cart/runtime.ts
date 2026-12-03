@@ -11,8 +11,9 @@ import { DONE_WORDS, PROBLEM_WORDS, problemWords } from './words';
 /**
  * Prompt 09 A4 (the browser side of the actions), downloaded on the first action so `/cart` and
  * `/wishlist` stay light: the same plans as the no-JavaScript forms (`actions.ts`), through the
- * same-origin `/api/v1` (the `cw_cart` cookie stays first-party). A 409 reads the cart again and
- * says what changed (D51); no `version` is ever sent.
+ * same-origin `/api/v1` (the `cw_cart` cookie stays first-party). A cart write names the version
+ * this island holds (`If-Match`, BC-24): when another tab moved first the API answers 409, the
+ * cart is read again and what changed is said (D51).
  */
 export interface ActionResult {
   /** The cart as it is now, or null when it could not be read. */
@@ -32,7 +33,7 @@ export async function runCartAction(
   fields: Fields,
   current: CartView,
 ): Promise<ActionResult> {
-  const plan = planCartAction(action, fields);
+  const plan = planCartAction(action, { ...fields, version: String(current.version) });
   if ('problem' in plan) {
     return {
       view: null,
@@ -45,6 +46,7 @@ export async function runCartAction(
       params: plan.params,
       query: plan.query,
       body: plan.body,
+      ifMatch: plan.ifMatch,
     });
     // `validate` answers a report, not a cart: read the cart it changed.
     const view = isCartDto(data) ? toCartView(data) : await freshView();

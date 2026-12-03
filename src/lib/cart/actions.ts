@@ -8,8 +8,8 @@ import { couponProblem, type DoneCode, type ProblemCode } from './words';
  * Prompt 09 A2: every cart and wishlist action, once. A form's fields (the no-JavaScript route
  * handlers) and the island's clicks both become the same API call through `planAction`. Fields
  * are checked here against the shared schemas' rules (backend `schemas/cart.ts`): ids, a quantity
- * of 0–999, a coupon of 2–40 characters, an Indian pincode. Nothing else is ever sent: in
- * particular no `version`, which the API neither reads nor changes (Prompt 09 fact 5, BC-24).
+ * of 0–999, a coupon of 2–40 characters, an Indian pincode, and the cart version a cart write
+ * names in `If-Match` (Prompt 10 fix-up 0.2: BC-24 fixed in backend `bf82c0b`, D51).
  */
 
 export const CART_ACTIONS = [
@@ -34,6 +34,8 @@ export interface Plan {
   params?: Record<string, string>;
   query?: QueryParams;
   body?: unknown;
+  /** The cart version the page rendered, sent as `If-Match` (BC-24). */
+  ifMatch?: number;
   /** What the shopper is told when it worked. */
   done: DoneCode;
 }
@@ -48,8 +50,19 @@ function quantity(value: string | undefined): number | null {
   return Number(value.trim());
 }
 
-/** The API call for a cart action, or the problem with its fields. */
+/**
+ * The API call for a cart action, or the problem with its fields. Every write except "Fix my
+ * cart" (`validate`, which takes none) names the version the page rendered (`If-Match`, BC-24):
+ * the API refuses a stale one with a 409, so a second tab never overwrites the first.
+ */
 export function planCartAction(action: string, fields: Fields): Plan | { problem: ProblemCode } {
+  const plan = cartPlan(action, fields);
+  if ('problem' in plan || action === 'fix' || !fields.version) return plan;
+  const version = /^\d{1,9}$/.test(fields.version) ? Number(fields.version) : null;
+  return version === null ? { problem: 'invalid' } : { ...plan, ifMatch: version };
+}
+
+function cartPlan(action: string, fields: Fields): Plan | { problem: ProblemCode } {
   const line = id(fields.lineId);
   switch (action as CartAction) {
     case 'quantity': {

@@ -271,15 +271,17 @@ describe('describeChanges (a 409 from another tab)', () => {
 });
 
 describe('actions', () => {
-  it('plans each cart action from form fields, and sends no version', () => {
+  it('plans each cart action from form fields; a cart write names the version it saw (BC-24)', () => {
     expect(planCartAction('quantity', { lineId: 'line_1', qty: '3', version: '7' })).toEqual({
       def: expect.objectContaining({ method: 'PATCH', path: '/cart/items/{lineId}' }),
       params: { lineId: 'line_1' },
       body: { qty: 3 },
+      ifMatch: 7,
       done: 'quantity',
     });
-    expect(planCartAction('quantity', { lineId: 'line_1', qty: '0' })).toMatchObject({
+    expect(planCartAction('quantity', { lineId: 'line_1', qty: '0', version: '0' })).toMatchObject({
       def: { method: 'DELETE' },
+      ifMatch: 0,
       done: 'removed',
     });
     expect(planCartAction('coupon', { code: '  FIXTURE10 ' })).toMatchObject({
@@ -288,7 +290,12 @@ describe('actions', () => {
     expect(planCartAction('pincode', { pincode: '560001' })).toMatchObject({
       body: { pincode: '560001' },
     });
-    expect(planCartAction('fix', {})).toMatchObject({ query: { autoFix: true }, done: 'fixed' });
+    // `validate` takes no If-Match on the API: "Fix my cart" never names one.
+    expect(planCartAction('fix', { version: '7' })).toEqual({
+      def: expect.objectContaining({ path: '/cart/validate' }),
+      query: { autoFix: true },
+      done: 'fixed',
+    });
     expect(planCartAction('wishlist', { lineId: 'x' })).toMatchObject({
       def: { path: '/cart/items/{lineId}/move-to-wishlist' },
     });
@@ -302,6 +309,9 @@ describe('actions', () => {
       problem: 'invalid',
     });
     expect(planCartAction('quantity', { lineId: 'a', qty: '-1' })).toEqual({ problem: 'invalid' });
+    expect(planCartAction('remove', { lineId: 'a', version: '"7"' })).toEqual({
+      problem: 'invalid',
+    });
     expect(planCartAction('coupon', { code: 'x' })).toEqual({ problem: 'invalid' });
     expect(planCartAction('pincode', { pincode: '012345' })).toEqual({ problem: 'pincode' });
     expect(planCartAction('explode', {})).toEqual({ problem: 'invalid' });

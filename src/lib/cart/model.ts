@@ -57,6 +57,8 @@ export interface SummaryRow {
 }
 
 export interface CartView {
+  /** The cart's version as the API last answered it: every cart write names it (`If-Match`, BC-24). */
+  version: number;
   quantityTotal: number;
   lines: LineView[];
   saved: LineView[];
@@ -84,6 +86,7 @@ export interface CartView {
 }
 
 export const EMPTY_CART: CartView = {
+  version: 0,
   quantityTotal: 0,
   lines: [],
   saved: [],
@@ -205,6 +208,7 @@ export function toCartView(cart: CartDto | null): CartView {
       }
     : null;
   return {
+    version: cart.version,
     quantityTotal: cart.quantityTotal,
     lines,
     saved: cart.savedForLater.map((line) => lineView(line, [])),

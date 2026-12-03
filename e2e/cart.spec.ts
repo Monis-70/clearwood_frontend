@@ -111,6 +111,25 @@ test.describe('the cart without JavaScript', () => {
     await expect(page.locator('[data-wishlist-empty]')).toBeVisible();
   });
 
+  test('a form from a stale tab is refused, and the cart is shown as it is now (BC-24)', async ({
+    page,
+    context,
+  }) => {
+    await add(page, LOUNGE);
+    await page.goto('/cart');
+    const other = await context.newPage();
+    await other.goto('/cart');
+    await other.getByRole('button', { name: 'Increase quantity of Fixture lounge chair' }).click();
+    await expect(other).toHaveURL(/\/cart\?done=quantity$/);
+
+    await page.getByRole('button', { name: 'Remove Fixture lounge chair' }).click();
+    await expect(page).toHaveURL(/\/cart\?problem=conflict$/);
+    await expect(notice(page)).toHaveText(
+      'Your cart changed in another tab. Here it is as it is now.',
+    );
+    await expect(line(page, 'Fixture lounge chair').locator('output')).toContainText('2');
+  });
+
   test('hearts and the copy button need JavaScript, so they are not there without it', async ({
     page,
   }) => {
@@ -222,6 +241,31 @@ test.describe('the cart with JavaScript', () => {
     await expect(notice(page)).toHaveText(said);
     await expect(page.locator('#cw-live-region')).toHaveText(said);
     await expect(line(page, 'Fixture lounge chair').locator('output')).toContainText('2');
+  });
+
+  test('a stale second tab is refused: its remove never acts on a cart it has not seen (BC-24)', async ({
+    page,
+    context,
+    guard,
+  }) => {
+    guard.allow(/status of 409/);
+    await add(page, LOUNGE);
+    await page.goto('/cart');
+    const other = await context.newPage();
+    await other.goto('/cart');
+    await other.getByRole('button', { name: 'Increase quantity of Fixture lounge chair' }).click();
+    await expect(line(other, 'Fixture lounge chair').locator('output')).toContainText('2');
+
+    // `page` still shows quantity 1: its remove names the old version and the API refuses it.
+    await page.getByRole('button', { name: 'Remove Fixture lounge chair' }).click();
+    await expect(notice(page)).toHaveText(
+      'Your cart changed in another tab. Fixture lounge chair: quantity 2.',
+    );
+    await expect(line(page, 'Fixture lounge chair').locator('output')).toContainText('2');
+    const cart = (await (await page.request.get('/api/v1/cart')).json()) as {
+      data: { lines: Array<{ qty: number }> };
+    };
+    expect(cart.data.lines.map((item) => item.qty)).toEqual([2]);
   });
 
   test('a failing or slow write keeps the cart as it was and says so calmly', async ({

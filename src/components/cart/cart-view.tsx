@@ -3,7 +3,15 @@
 import { clsx as cn } from 'clsx';
 import { Minus, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  createContext,
+  use,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 
 import { ResponsiveImage } from '@/components/media/responsive-image';
 import { buttonClasses } from '@/components/ui/button';
@@ -28,6 +36,15 @@ export interface Contact {
 }
 
 const ACTION = (action: string) => `/_cw/cart/${action}`;
+
+/**
+ * The cart version this page shows: every cart form names it, so a form from a stale tab is
+ * refused by the API (409, BC-24) instead of acting on a cart the shopper has not seen.
+ */
+const VersionContext = createContext(0);
+function Stamp() {
+  return <input type="hidden" name="version" value={use(VersionContext)} />;
+}
 
 function fieldsOf(event: FormEvent<HTMLFormElement>): Record<string, string> {
   const submitter = (event.nativeEvent as SubmitEvent).submitter;
@@ -147,131 +164,141 @@ export function CartView({
   const isEmpty = view.lines.length === 0 && view.saved.length === 0;
 
   return (
-    <div data-cart-view="">
-      <h1 className="font-display text-h1 text-ink">Your cart</h1>
-      {/* The result of the last action: `announce()` speaks it, so this is not a live region too. */}
-      <p
-        ref={noticeRef}
-        tabIndex={-1}
-        data-cart-notice={notice?.tone}
-        className={cn(
-          'mt-3 text-body outline-none',
-          !notice && 'sr-only',
-          notice?.tone === 'problem' ? 'text-danger' : 'text-success',
-        )}
-      >
-        {notice?.text}
-      </p>
-      {isEmpty ? (
-        empty
-      ) : (
-        <div className="mt-6 flex flex-col gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-12">
-          <div className="min-w-0">
-            {view.lines.length > 0 ? (
-              <p className="text-body text-ink-soft">
-                {plural(view.quantityTotal, { one: 'piece', other: 'pieces' })}
-              </p>
-            ) : null}
-            {view.issues.length > 0 || view.fixable ? (
-              <div
-                className="mt-4 rounded-sm border-l-3 border-danger bg-cream px-5 py-4"
-                data-cart-issues=""
-              >
-                <p className="text-body font-medium text-ink">Some pieces need your attention</p>
-                <Issues issues={view.issues} />
-                {view.fixable ? (
-                  <form {...form('fix', 'fix')} className="mt-3">
-                    <button
-                      type="submit"
-                      className={buttonClasses({ variant: 'secondary', size: 'compact' })}
-                    >
-                      Fix my cart
-                    </button>
-                    <p className="mt-2 text-small text-ink-soft">
-                      Removes what we can’t send and lowers quantities to what we can.
-                    </p>
-                  </form>
-                ) : null}
-              </div>
-            ) : null}
-            {view.priceChanges.length > 0 ? (
-              <div className="mt-4 rounded-sm bg-cream px-5 py-4" data-price-changes="">
-                <p className="text-body font-medium text-ink">
-                  Prices changed since you added these
+    <VersionContext value={view.version}>
+      <div data-cart-view="">
+        <h1 className="font-display text-h1 text-ink">Your cart</h1>
+        {/* The result of the last action: `announce()` speaks it, so this is not a live region too. */}
+        <p
+          ref={noticeRef}
+          tabIndex={-1}
+          data-cart-notice={notice?.tone}
+          className={cn(
+            'mt-3 text-body outline-none',
+            !notice && 'sr-only',
+            notice?.tone === 'problem' ? 'text-danger' : 'text-success',
+          )}
+        >
+          {notice?.text}
+        </p>
+        {isEmpty ? (
+          empty
+        ) : (
+          <div className="mt-6 flex flex-col gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-12">
+            <div className="min-w-0">
+              {view.lines.length > 0 ? (
+                <p className="text-body text-ink-soft">
+                  {plural(view.quantityTotal, { one: 'piece', other: 'pieces' })}
                 </p>
-                <ul className="mt-1 text-small text-ink-soft">
-                  {view.priceChanges.map((change) => (
-                    <li key={change.lineId}>
-                      {change.name}: now {formatPaise(change.currentPaise)} (was{' '}
-                      {formatPaise(change.previousPaise)})
-                    </li>
+              ) : null}
+              {view.issues.length > 0 || view.fixable ? (
+                <div
+                  className="mt-4 rounded-sm border-l-3 border-danger bg-cream px-5 py-4"
+                  data-cart-issues=""
+                >
+                  <p className="text-body font-medium text-ink">Some pieces need your attention</p>
+                  <Issues issues={view.issues} />
+                  {view.fixable ? (
+                    <form {...form('fix', 'fix')} className="mt-3">
+                      <button
+                        type="submit"
+                        className={buttonClasses({ variant: 'secondary', size: 'compact' })}
+                      >
+                        Fix my cart
+                      </button>
+                      <p className="mt-2 text-small text-ink-soft">
+                        Removes what we can’t send and lowers quantities to what we can.
+                      </p>
+                    </form>
+                  ) : null}
+                </div>
+              ) : null}
+              {view.priceChanges.length > 0 ? (
+                <div className="mt-4 rounded-sm bg-cream px-5 py-4" data-price-changes="">
+                  <p className="text-body font-medium text-ink">
+                    Prices changed since you added these
+                  </p>
+                  <ul className="mt-1 text-small text-ink-soft">
+                    {view.priceChanges.map((change) => (
+                      <li key={change.lineId}>
+                        {change.name}: now {formatPaise(change.currentPaise)} (was{' '}
+                        {formatPaise(change.previousPaise)})
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {view.lines.length > 0 ? (
+                <ul
+                  aria-label="Pieces in your cart"
+                  className="mt-4 divide-y divide-line border-y border-line"
+                >
+                  {view.lines.map((line, index) => (
+                    <Line
+                      key={line.id}
+                      line={line}
+                      priority={index === 0}
+                      form={form}
+                      busy={busy}
+                    />
                   ))}
                 </ul>
-              </div>
-            ) : null}
-            {view.lines.length > 0 ? (
-              <ul
-                aria-label="Pieces in your cart"
-                className="mt-4 divide-y divide-line border-y border-line"
-              >
-                {view.lines.map((line, index) => (
-                  <Line key={line.id} line={line} priority={index === 0} form={form} busy={busy} />
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-4 text-body text-ink-soft">
-                Nothing in your cart right now. Your saved pieces are below.
-              </p>
-            )}
-            {view.saved.length > 0 ? (
-              <section aria-labelledby="saved-title" className="mt-10">
-                <h2 id="saved-title" className="font-display text-h3 text-ink">
-                  Saved for later
-                </h2>
-                <ul className="mt-4 divide-y divide-line border-y border-line">
-                  {view.saved.map((line) => (
-                    <li key={line.id} className="flex gap-4 py-5" data-saved-line={line.id}>
-                      <Thumb line={line} />
-                      <div className="min-w-0 flex-1">
-                        <Link
-                          href={productPath(line.slug)}
-                          prefetch={false}
-                          className="text-body font-medium text-ink hover:underline"
-                        >
-                          {line.name}
-                        </Link>
-                        {line.details ? (
-                          <p className="text-small text-ink-soft">{line.details}</p>
-                        ) : null}
-                        <div className="mt-2 flex flex-wrap gap-x-6">
-                          <form {...form('restore', `restore-${line.id}`)}>
-                            <input type="hidden" name="lineId" value={line.id} />
-                            <button
-                              type="submit"
-                              className={quiet}
-                              aria-label={`Move to cart: ${line.name}`}
-                            >
-                              Move to cart
-                            </button>
-                          </form>
-                          <form {...form('remove', `remove-${line.id}`)}>
-                            <input type="hidden" name="lineId" value={line.id} />
-                            <button type="submit" className={cn(quiet, 'text-danger')}>
-                              Remove<span className="sr-only"> {line.name}</span>
-                            </button>
-                          </form>
+              ) : (
+                <p className="mt-4 text-body text-ink-soft">
+                  Nothing in your cart right now. Your saved pieces are below.
+                </p>
+              )}
+              {view.saved.length > 0 ? (
+                <section aria-labelledby="saved-title" className="mt-10">
+                  <h2 id="saved-title" className="font-display text-h3 text-ink">
+                    Saved for later
+                  </h2>
+                  <ul className="mt-4 divide-y divide-line border-y border-line">
+                    {view.saved.map((line) => (
+                      <li key={line.id} className="flex gap-4 py-5" data-saved-line={line.id}>
+                        <Thumb line={line} />
+                        <div className="min-w-0 flex-1">
+                          <Link
+                            href={productPath(line.slug)}
+                            prefetch={false}
+                            className="text-body font-medium text-ink hover:underline"
+                          >
+                            {line.name}
+                          </Link>
+                          {line.details ? (
+                            <p className="text-small text-ink-soft">{line.details}</p>
+                          ) : null}
+                          <div className="mt-2 flex flex-wrap gap-x-6">
+                            <form {...form('restore', `restore-${line.id}`)}>
+                              <Stamp />
+                              <input type="hidden" name="lineId" value={line.id} />
+                              <button
+                                type="submit"
+                                className={quiet}
+                                aria-label={`Move to cart: ${line.name}`}
+                              >
+                                Move to cart
+                              </button>
+                            </form>
+                            <form {...form('remove', `remove-${line.id}`)}>
+                              <Stamp />
+                              <input type="hidden" name="lineId" value={line.id} />
+                              <button type="submit" className={cn(quiet, 'text-danger')}>
+                                Remove<span className="sr-only"> {line.name}</span>
+                              </button>
+                            </form>
+                          </div>
                         </div>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+            </div>
+            {view.summary ? <Summary view={view} form={form} contact={contact} /> : null}
           </div>
-          {view.summary ? <Summary view={view} form={form} contact={contact} /> : null}
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </VersionContext>
   );
 }
 
@@ -366,6 +393,7 @@ function Line({
             {...form('quantity', `quantity-${line.id}`)}
             className="flex items-center rounded-pill border border-line"
           >
+            <Stamp />
             <input type="hidden" name="lineId" value={line.id} />
             <button
               type="submit"
@@ -395,18 +423,21 @@ function Line({
             </button>
           </form>
           <form {...form('save', `save-${line.id}`)}>
+            <Stamp />
             <input type="hidden" name="lineId" value={line.id} />
             <button type="submit" className={quiet} aria-label={`Save for later: ${line.name}`}>
               Save for later
             </button>
           </form>
           <form {...form('wishlist', `wishlist-${line.id}`)}>
+            <Stamp />
             <input type="hidden" name="lineId" value={line.id} />
             <button type="submit" className={quiet} aria-label={`Move to wishlist: ${line.name}`}>
               Move to wishlist
             </button>
           </form>
           <form {...form('remove', `remove-${line.id}`)}>
+            <Stamp />
             <input type="hidden" name="lineId" value={line.id} />
             <button type="submit" className={cn(quiet, 'text-danger')}>
               Remove<span className="sr-only"> {line.name}</span>
@@ -473,6 +504,7 @@ function Summary({ view, form, contact }: { view: View; form: FormProps; contact
             {...form('coupon-remove', 'coupon-remove')}
             className="flex items-center justify-between gap-3"
           >
+            <Stamp />
             <p className="text-small text-ink">
               Coupon <span className="font-medium">{coupon.code}</span> applied
             </p>
@@ -485,6 +517,7 @@ function Summary({ view, form, contact }: { view: View; form: FormProps; contact
           </form>
         ) : (
           <form {...form('coupon', 'coupon')}>
+            <Stamp />
             <label htmlFor="cart-coupon" className="text-small font-medium text-ink">
               Coupon code
             </label>
@@ -522,6 +555,7 @@ function Summary({ view, form, contact }: { view: View; form: FormProps; contact
 
       <div className="mt-5 border-t border-line pt-5">
         <form {...form('pincode', 'pincode')}>
+          <Stamp />
           <label htmlFor="cart-pincode" className="text-small font-medium text-ink">
             Delivery pincode
           </label>

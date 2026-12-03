@@ -177,6 +177,43 @@ test.describe('the cart and the wishlist (real stack)', () => {
     }
   });
 
+  test('a stale second tab is refused: the line it tried to remove survives (BC-24)', async ({
+    page,
+    context,
+    guard,
+  }) => {
+    guard.allow(/status of 409/);
+    const item = await inStockProduct(page);
+    try {
+      const added = await page.request.post('/api/v1/cart/items', {
+        headers: { 'idempotency-key': randomUUID() },
+        data: { slug: item.slug, qty: 1 },
+      });
+      expect(added.status()).toBe(201);
+      const first = await apiCart(page);
+      const { name, availableQty } = first.lines[0] ?? { name: '', availableQty: 0 };
+      expect(availableQty, 'precondition: room for two').toBeGreaterThanOrEqual(2);
+      await page.goto('/cart');
+      const other = await context.newPage();
+      await other.goto('/cart');
+      await other.getByRole('button', { name: `Increase quantity of ${name}` }).click();
+      await expect(other.locator('[data-cart-notice]')).toHaveText('Quantity updated.');
+      const moved = await apiCart(page);
+      expect(moved.version, 'the change moved the version').toBeGreaterThan(first.version);
+
+      // `page` still shows the old version: the API refuses its remove (409) and nothing changes.
+      await page.getByRole('button', { name: `Remove ${name}` }).click();
+      await expect(notice(page)).toHaveText(
+        `Your cart changed in another tab. ${name}: quantity 2.`,
+      );
+      const after = await apiCart(page);
+      expect(after.lines.map((line) => line.qty)).toEqual([2]);
+      expect(after.version).toBe(moved.version);
+    } finally {
+      await undo(page);
+    }
+  });
+
   test.describe('without JavaScript', () => {
     test.use({ javaScriptEnabled: false });
 

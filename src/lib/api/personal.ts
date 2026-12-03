@@ -70,6 +70,8 @@ export interface PersonalCallOptions {
   params?: Readonly<Record<string, string | number>>;
   query?: QueryParams;
   body?: unknown;
+  /** The cart version the shopper's page showed (`If-Match`; a newer cart answers 409, BC-24). */
+  ifMatch?: number;
 }
 
 export interface PersonalResult<T> extends ApiResult<T, unknown> {
@@ -99,6 +101,7 @@ export async function personalRequest<T>(
   if (session.forwardedFor) requestHeaders['x-forwarded-for'] = session.forwardedFor;
   if (def.csrf && session.csrf) requestHeaders['x-csrf-token'] = session.csrf;
   if (options.body !== undefined) requestHeaders['content-type'] = 'application/json';
+  if (options.ifMatch !== undefined) requestHeaders['if-match'] = `"${options.ifMatch}"`;
   const context = { requestId, method: def.method, path: def.path };
   const url = `${config.apiBaseUrl}${fillPath(def.path, options.params)}${toQueryString(options.query)}`;
   const started = performance.now();

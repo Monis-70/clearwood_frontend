@@ -64,6 +64,19 @@ describe('browser client', () => {
     expect(key.length).toBeGreaterThanOrEqual(8);
   });
 
+  it('names the cart version it acted on as If-Match, only when given one (BC-24)', async () => {
+    const seen: Array<string | null> = [];
+    server.use(
+      http.delete(`${ORIGIN}/api/v1/cart/items/l1`, ({ request }) => {
+        seen.push(request.headers.get('if-match'));
+        return ok({ lines: [] });
+      }),
+    );
+    await browserRequest(cartRoutes.removeItem, { params: { lineId: 'l1' }, ifMatch: 0 });
+    await browserRequest(cartRoutes.removeItem, { params: { lineId: 'l1' } });
+    expect(seen).toEqual(['"0"', null]);
+  });
+
   it('retries a GET once on a gateway failure', async () => {
     let calls = 0;
     server.use(

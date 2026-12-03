@@ -47,21 +47,30 @@ describe('handleForm (no-JavaScript PRG)', () => {
   });
 
   it('calls the API as this shopper, relays its cookie, and answers 303 with the result', async () => {
-    let seen: { cookie: string | null; body: unknown } | null = null;
+    let seen: { cookie: string | null; ifMatch: string | null; body: unknown } | null = null;
     server.use(
       http.patch(`${API}/cart/items/l1`, async ({ request }) => {
-        seen = { cookie: request.headers.get('cookie'), body: await request.json() };
+        seen = {
+          cookie: request.headers.get('cookie'),
+          ifMatch: request.headers.get('if-match'),
+          body: await request.json(),
+        };
         return HttpResponse.json(
           { success: true, data: { lines: [] }, meta: null },
           { headers: { 'set-cookie': `cw_cart=${GUEST}; Path=/never; HttpOnly; SameSite=Lax` } },
         );
       }),
     );
-    const response = await handleForm(form({ lineId: 'l1', qty: '2' }), 'cart', 'quantity');
+    const response = await handleForm(
+      form({ lineId: 'l1', qty: '2', version: '4' }),
+      'cart',
+      'quantity',
+    );
     expect(response.status).toBe(303);
     expect(response.headers.get('location')).toBe('/cart?done=quantity');
     expect(response.headers.get('set-cookie')).toContain('cw_cart=');
-    expect(seen).toEqual({ cookie: `cw_cart=${GUEST}`, body: { qty: 2 } });
+    // The version the page rendered rides as If-Match: a stale tab's form is refused (BC-24).
+    expect(seen).toEqual({ cookie: `cw_cart=${GUEST}`, ifMatch: '"4"', body: { qty: 2 } });
   });
 
   it('a refused coupon, a conflict and bad fields come back as problems', async () => {

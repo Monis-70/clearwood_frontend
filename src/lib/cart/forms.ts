@@ -79,6 +79,7 @@ export async function handleForm(
       params: plan.params,
       query: plan.query,
       body: plan.body,
+      ifMatch: plan.ifMatch,
     });
     setCookies = result.setCookies;
     response = backTo(kind, outcomeOf(plan, result.data), anchor);

@@ -16,6 +16,11 @@ routes' source lines changed). The local stack was up (API ready, `/version` dri
 * 0.1: contracts re-pinned to backend `bf82c0b` (`npm run contracts:sync`): `CartValidationDto`
   gains `droppedCoupon`; 119 public routes, unchanged apart from source lines;
   `contracts:check` green in both modes, `coverage:check` green.
+* 0.2 (BC-24, D51): every cart write except "Fix my cart" names the version the page rendered
+  as `If-Match` (island, mini cart, and a hidden `version` field in every no-JavaScript form); a
+  409 reads the cart again and says what changed. The fake API keeps a real version with the
+  backend's rule. Two tabs on one guest: the stale tab's Remove is refused and the line survives,
+  on the fake API (with and without JavaScript) and on the local stack.
 
 ---
 
