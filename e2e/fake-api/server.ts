@@ -34,6 +34,7 @@ import {
   RENAMED_PRODUCT,
   serviceability,
 } from './pdp';
+import { handleAccount, isAccountPath } from './account';
 import { CART_PROMO, handleCart, isCartPath } from './cart';
 import {
   FAILING_SUGGEST,
@@ -245,6 +246,11 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
   const url = new URL(request.url ?? '/', `http://127.0.0.1:${PORT}`);
   calls.push(`${request.method} ${url.pathname}${url.search}`);
   if (url.pathname === '/__calls') return send(response, 200, { calls });
+  // Prompt 10: sign-in, the customer's own routes, the merge and the account test control.
+  if (isAccountPath(url.pathname)) {
+    void handleAccount(request, response, url);
+    return;
+  }
   // Prompt 09: the cart, wishlists, the product batch and the cart test control.
   if (isCartPath(url.pathname, request.method ?? 'GET')) {
     void handleCart(request, response, url);

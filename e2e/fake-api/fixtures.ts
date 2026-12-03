@@ -39,7 +39,15 @@ export const version = {
   name: 'Fixture API',
   version: '0.0.0-fixture',
   env: 'test',
-  drivers: { db: 'fake', cache: 'fake', storage: 'fake', mail: 'fake', payment: 'fake' },
+  // Prompt 10: mail and OTP drivers that are not `log`, so reset and OTP are offered (RULES §3.5).
+  drivers: {
+    db: 'fake',
+    cache: 'fake',
+    storage: 'fake',
+    mail: 'smtp',
+    payment: 'fake',
+    otp: 'sms',
+  },
 };
 
 const MEDIA = 'http://127.0.0.1:7998/media';

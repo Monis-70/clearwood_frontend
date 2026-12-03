@@ -5,6 +5,7 @@ import type {
   CartDto,
   CartIssueDto,
   CartLineDto,
+  CartMergeReportDto,
   PriceChangeDto,
   SharedWishlistDto,
   WishlistDto,
@@ -12,6 +13,7 @@ import type {
 import type { LineBreakdown, PriceBreakdown } from '../../src/contracts/shared/types/pricing';
 
 import { listingCards } from './fixtures';
+import { customerIdOf } from './identity';
 import { lineProduct, serviceability, slugOfProduct, type LineProduct } from './pdp';
 
 /**
@@ -403,7 +405,7 @@ function cartDto(session: Session | null, coupon: CartDto['coupon'] = null): Car
     id: session.id,
     status: 'ACTIVE',
     currency: 'INR',
-    isGuest: true,
+    isGuest: !session.id.startsWith(CUSTOMER_CART),
     itemCount: lines.length,
     quantityTotal: lines.reduce((sum, line) => sum + line.qty, 0),
     lines: lines.map((line, index) => lineDto(session, line, index)),
@@ -456,6 +458,96 @@ function newTransient(): Session {
   const session = newSession();
   sessions.delete(session.id);
   return session;
+}
+
+/* ---------------------------------------------------------------- customers (Prompt 10) */
+
+const CUSTOMER_CART = 'customer-';
+
+/** A customer's own cart and lists: one per customer, made when first needed, never a cookie. */
+function customerCart(customerId: string): Session {
+  const id = `${CUSTOMER_CART}${customerId}`;
+  const known = sessions.get(id);
+  if (known) return known;
+  const session = newSession();
+  sessions.delete(session.id);
+  session.id = id;
+  sessions.set(id, session);
+  return session;
+}
+
+/** Lines in a customer's cart, for a test that sets one up (`POST /__account`). */
+export function seedCustomerCart(customerId: string, lines: Array<{ slug: string; qty: number }>) {
+  const session = customerCart(customerId);
+  for (const line of lines) addLine(session, line);
+}
+
+/**
+ * `POST /cart/merge` (backend `cartMerge.service.ts`, SUM_QUANTITIES): the guest's lines join the
+ * customer's (clamped to the maximum), the coupon is kept or taken, the guest's saved pieces
+ * move to the customer's default list, and the guest cart is gone.
+ */
+export function mergeGuestCart(guestId: string | null, customerId: string): CartMergeReportDto {
+  const target = customerCart(customerId);
+  const guest = guestId ? sessions.get(guestId) : undefined;
+  const report: CartMergeReportDto = {
+    merged: false,
+    cartId: target.id,
+    guestCartId: guest?.id ?? null,
+    added: 0,
+    incremented: 0,
+    clamped: [],
+    skipped: [],
+    couponOutcome: 'NONE',
+    couponReason: null,
+    wishlistItemsMoved: 0,
+    recentlyViewedMerged: 0,
+  };
+  if (!guest || guest === target) return report;
+  for (const line of guest.lines) {
+    const known = target.lines.find(
+      (item) => item.slug === line.slug && item.variantId === line.variantId,
+    );
+    const lineKey = `key-${line.slug}-${line.variantId}`;
+    if (guest.unavailable.has(line.slug)) {
+      report.skipped.push({ lineKey, reason: 'UNAVAILABLE' });
+      continue;
+    }
+    const wanted = (known?.qty ?? 0) + line.qty;
+    const finalQty = Math.min(MAX_QTY, wanted);
+    if (wanted > finalQty) {
+      report.clamped.push({ lineKey, requestedQty: wanted, finalQty, reason: 'MAX_QTY' });
+    }
+    if (known) {
+      known.qty = finalQty;
+      report.incremented += 1;
+    } else {
+      target.lines.push({ ...line, id: next('line'), qty: finalQty });
+      report.added += 1;
+    }
+  }
+  if (guest.coupon) {
+    const valid = !guest.retired.has(guest.coupon);
+    if (!valid) report.couponOutcome = 'DROPPED';
+    else if (target.coupon) report.couponOutcome = 'KEPT_CUSTOMER';
+    else {
+      target.coupon = guest.coupon;
+      report.couponOutcome = 'TOOK_GUEST';
+    }
+  }
+  const from = guest.lists.find((list) => list.isDefault);
+  if (from && from.items.length > 0) {
+    const into = defaultList(target);
+    for (const item of from.items) {
+      if (into.items.some((entry) => entry.slug === item.slug)) continue;
+      into.items.push({ ...item, id: next('item') });
+      report.wishlistItemsMoved += 1;
+    }
+  }
+  target.version += 1;
+  sessions.delete(guest.id);
+  report.merged = true;
+  return report;
 }
 
 /* ---------------------------------------------------------------- wishlists */
@@ -680,7 +772,9 @@ export async function handleCart(request: IncomingMessage, response: ServerRespo
   const method = request.method ?? 'GET';
   const { pathname } = url;
   const body = method === 'GET' || method === 'DELETE' ? {} : await readJson(request);
-  let session = readCookie(request);
+  // Prompt 10: a signed-in customer's own cart wins over the guest cookie, like the API.
+  const customerId = customerIdOf(request);
+  let session = customerId ? customerCart(customerId) : readCookie(request);
 
   // Test control: steer one cart (by its cookie value) without touching any other.
   if (pathname === '/__cart') {
@@ -747,7 +841,8 @@ export async function handleCart(request: IncomingMessage, response: ServerRespo
 
   const minted = !session;
   session ??= newSession();
-  const reply = (answer: Reply) => send(response, { ...answer, mint: true }, session?.id);
+  const reply = (answer: Reply) =>
+    send(response, { ...answer, mint: !customerId }, customerId ? undefined : session?.id);
   if (method === 'GET' && pathname === `${API}/wishlists`) {
     defaultList(session);
     return reply(ok(session.lists.map((list) => listDto(session as Session, list))));
