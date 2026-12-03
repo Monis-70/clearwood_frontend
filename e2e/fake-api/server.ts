@@ -27,10 +27,6 @@ import {
   version,
 } from './fixtures';
 import {
-  addItem,
-  cartDto,
-  cartFor,
-  changeItem,
   productDetail,
   productFaqs,
   productGallery,
@@ -38,6 +34,7 @@ import {
   RENAMED_PRODUCT,
   serviceability,
 } from './pdp';
+import { CART_PROMO, handleCart, isCartPath } from './cart';
 import {
   FAILING_SUGGEST,
   SLOW_SUGGEST,
@@ -69,7 +66,9 @@ const routes: Record<string, Route> = {
   [`${API}/content/announcement`]: () => ok(announcement),
   [`${API}/content/home`]: () => ok(cmsHome()),
   [`${API}/content/stores`]: () => ok(stores()),
-  [`${API}/content/banners`]: () => ok([]),
+  // Prompt 09: the cart page's promotion (BC-3 has landed); no other placement has a banner.
+  [`${API}/content/banners`]: (url) =>
+    ok(url.searchParams.get('placement') === 'CART_PROMO' ? CART_PROMO : []),
   [`${API}/content/faq-categories`]: () => ok(FAQ_GROUPS),
   [`${API}/content/help`]: () => ok(helpOverview),
   [`${API}/catalog/new-arrivals`]: () => ok(cards),
@@ -223,44 +222,14 @@ async function readJson(request: IncomingMessage): Promise<Record<string, unknow
 }
 
 /**
- * The writes the product page makes (Prompt 06): the view beacon and a guest cart kept per
- * `cw_cart` cookie, with the API's idempotent add. Anything else is still 405.
+ * The product page's view beacon (Prompt 06). The cart and wishlists are `cart.ts` (Prompt 09).
+ * Anything else is still 405.
  */
 async function write(request: IncomingMessage, response: ServerResponse, url: URL) {
   const { pathname } = url;
   if (request.method === 'POST' && /^\/api\/v1\/catalog\/products\/[^/]+\/view$/.test(pathname)) {
     await readJson(request);
     return send(response, 202, { success: true, data: { recorded: true }, meta: null });
-  }
-  const cookie = /(?:^|;\s*)cw_cart=([^;]+)/.exec(request.headers.cookie ?? '')?.[1] ?? null;
-  const cart = cartFor(cookie);
-  const headers = { 'set-cookie': `cw_cart=${cart.id}; Path=/; HttpOnly; SameSite=Lax` };
-  const reply = (answer: { status: number; data?: unknown; code?: string; message?: string }) =>
-    answer.data
-      ? send(response, answer.status, { success: true, data: answer.data, meta: null }, headers)
-      : send(
-          response,
-          answer.status,
-          {
-            success: false,
-            error: { code: answer.code, message: answer.message, traceId: 'fake' },
-          },
-          headers,
-        );
-  if (request.method === 'GET' && pathname === `${API}/cart`) {
-    return reply({ status: 200, data: cartDto(cart) });
-  }
-  if (request.method === 'POST' && pathname === `${API}/cart/items`) {
-    const key = request.headers['idempotency-key'];
-    return reply(addItem(cart, await readJson(request), typeof key === 'string' ? key : null));
-  }
-  const line = /^\/api\/v1\/cart\/items\/([^/]+)$/.exec(pathname)?.[1];
-  if (line && request.method === 'PATCH') {
-    const body = await readJson(request);
-    return reply(changeItem(cart, decodeURIComponent(line), Number(body.qty) || 1));
-  }
-  if (line && request.method === 'DELETE') {
-    return reply(changeItem(cart, decodeURIComponent(line), null));
   }
   return send(response, 405, {
     success: false,
@@ -276,6 +245,11 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
   const url = new URL(request.url ?? '/', `http://127.0.0.1:${PORT}`);
   calls.push(`${request.method} ${url.pathname}${url.search}`);
   if (url.pathname === '/__calls') return send(response, 200, { calls });
+  // Prompt 09: the cart, wishlists, the product batch and the cart test control.
+  if (isCartPath(url.pathname, request.method ?? 'GET')) {
+    void handleCart(request, response, url);
+    return;
+  }
   // Prompt 08: suggest answers late or fails for its fixture queries.
   if (request.method === 'GET' && url.pathname === `${API}/search/suggest`) {
     const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
@@ -303,7 +277,7 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
     if (url.pathname.startsWith('/media/broken-')) return response.end('not a png');
     return response.end(png(url.pathname));
   }
-  if (request.method !== 'GET' || url.pathname === `${API}/cart`) {
+  if (request.method !== 'GET') {
     void write(request, response, url);
     return;
   }

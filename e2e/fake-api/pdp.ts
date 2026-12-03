@@ -1,4 +1,3 @@
-import type { CartDto, CartLineDto } from '../../src/contracts/shared/types/cart';
 import type { GalleryItemDto } from '../../src/contracts/shared/types/media';
 import type {
   PriceBreakdown,
@@ -469,139 +468,28 @@ export function serviceability(pincode: string): ServiceabilityResult {
 
 /* --------------------------------------------------------------------- the cart */
 
-interface Cart {
-  id: string;
-  lines: Array<{ id: string; slug: string; variantId: string; qty: number }>;
-  version: number;
-}
-
-const carts = new Map<string, Cart>();
-const replies = new Map<string, CartDto>();
-let sequence = 0;
-
-export function cartFor(id: string | null): Cart {
-  const existing = id ? carts.get(id) : undefined;
-  if (existing) return existing;
-  sequence += 1;
-  const cart: Cart = { id: `fixture-cart-${sequence}`, lines: [], version: 0 };
-  carts.set(cart.id, cart);
-  return cart;
-}
-
-export function cartDto(cart: Cart): CartDto {
-  const lines: CartLineDto[] = cart.lines.map((line, position) => {
-    const fixture = bySlug.get(line.slug) as Fixture;
-    const variant = variantOf(fixture, line.variantId) as Variant;
-    return {
-      id: line.id,
-      lineKey: line.id,
-      productId: fixture.card.id,
-      productSlug: line.slug,
-      variantId: variant.id,
-      sku: fixture.card.sku,
-      name: fixture.card.name,
-      variantName: null,
-      qty: line.qty,
-      saveState: 'IN_CART',
-      position,
-      note: null,
-      image: fixture.card.image,
-      options: fixture.options.flatMap((attribute) =>
-        attribute.values
-          .filter((value) => variant.valueIds.includes(value.valueId))
-          .map((value) => ({
-            attributeId: attribute.attributeId,
-            attributeCode: attribute.code,
-            attributeName: attribute.name,
-            valueId: value.valueId,
-            label: value.label,
-            colorHex: value.colorHex,
-          })),
-      ),
-      unitPricePaise: variant.price,
-      listPricePaise: fixture.listPricePaise,
-      subtotalPaise: variant.price * line.qty,
-      discountPaise: 0,
-      taxPaise: 0,
-      totalPaise: variant.price * line.qty,
-      savingsPaise: 0,
-      addedUnitPricePaise: variant.price,
-      lastUnitPricePaise: null,
-      addedAt: '2026-01-01T00:00:00.000Z',
-      availableQty: 7,
-      inStock: true,
-      isMadeToOrder: variant.status === 'MADE_TO_ORDER',
-      leadTimeDays: variant.leadTimeDays ?? null,
-      minOrderQty: 1,
-      maxOrderQty: 3,
-      allowCustomization: false,
-    } as CartLineDto;
-  });
-  const subtotal = lines.reduce((sum, line) => sum + line.subtotalPaise, 0);
+/**
+ * What a cart or wishlist line needs to know about a product (Prompt 09: the fake cart in
+ * `cart.ts`): its card, the chosen (or default) variant, the options and the MRP. Every listing
+ * card has one, so hearts and adds work on any fixture piece.
+ */
+export function lineProduct(slug: string, variantId: string | null) {
+  const fixture = bySlug.get(slug);
+  if (!fixture) return null;
+  const variant = variantOf(fixture, variantId);
+  if (!variant) return null;
   return {
-    id: cart.id,
-    status: 'ACTIVE',
-    currency: 'INR',
-    isGuest: true,
-    itemCount: lines.length,
-    quantityTotal: lines.reduce((sum, line) => sum + line.qty, 0),
-    lines,
-    savedForLater: [],
-    breakdown: { subtotalPaise: subtotal, pricesIncludeTax: false } as PriceBreakdown,
-    coupon: null,
-    delivery: null,
-    priceChanges: [],
-    issues: [],
-    isCheckoutReady: lines.length > 0,
-    blockingCount: 0,
-    minOrderValuePaise: 0,
-    updatedAt: '2026-01-01T00:00:00.000Z',
-    version: cart.version,
-  } as CartDto;
+    card: fixture.card,
+    variant,
+    options: fixture.options,
+    listPricePaise: fixture.listPricePaise,
+  };
 }
+export type LineProduct = NonNullable<ReturnType<typeof lineProduct>>;
 
-type CartAnswer = { status: number; data?: CartDto; code?: string; message?: string };
-
-/** POST /cart/items: one line per key; the same Idempotency-Key replays the first answer. */
-export function addItem(cart: Cart, body: Record<string, unknown>, key: string | null): CartAnswer {
-  if (!key)
-    return { status: 400, code: 'IDEMPOTENCY_KEY_REQUIRED', message: 'Idempotency-Key required' };
-  const replay = replies.get(key);
-  if (replay) return { status: 201, data: replay };
-  const fixture = bySlug.get(String(body.slug));
-  const variant = fixture && variantOf(fixture, (body.variantId as string) ?? null);
-  if (!fixture || !variant || variant.status === 'OUT_OF_STOCK') {
-    return {
-      status: 404,
-      code: 'NOT_FOUND',
-      message: 'That option is not available (backend text)',
-    };
-  }
-  const qty = Number(body.qty) || 1;
-  const line = cart.lines.find(
-    (item) => item.slug === fixture.card.slug && item.variantId === variant.id,
-  );
-  if (line) line.qty += qty;
-  else
-    cart.lines.push({
-      id: `line-${cart.lines.length + 1}-${variant.id}`,
-      slug: fixture.card.slug,
-      variantId: variant.id,
-      qty,
-    });
-  cart.version += 1;
-  const data = cartDto(cart);
-  replies.set(key, data);
-  return { status: 201, data };
-}
-
-export function changeItem(cart: Cart, lineId: string, qty: number | null): CartAnswer {
-  const index = cart.lines.findIndex((line) => line.id === lineId);
-  if (index < 0) return { status: 404, code: 'NOT_FOUND', message: 'No such line' };
-  if (qty === null) cart.lines.splice(index, 1);
-  else (cart.lines[index] as Cart['lines'][number]).qty = Math.min(3, Math.max(1, qty));
-  cart.version += 1;
-  return { status: 200, data: cartDto(cart) };
+/** A product's slug from its id (the wishlist takes either). */
+export function slugOfProduct(id: string): string | null {
+  return listingCards.find((item) => item.id === id)?.slug ?? null;
 }
 
 /** The fake resolver's product answers: a renamed slug 301s to its product (Prompt 06 A1). */
