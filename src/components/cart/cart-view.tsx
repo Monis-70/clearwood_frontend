@@ -84,6 +84,22 @@ export function CartView({
   const [notice, setNotice] = useState(initialNotice);
   // One action at a time, whatever the render timing: a second press is ignored (D51).
   const inFlight = useRef(false);
+  // The control an action started from. When the action takes it away (its line left the cart) or
+  // disables it (a stepper at its bound), the keyboard goes to the result, never to <body>.
+  const origin = useRef<HTMLElement | null>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const [settled, setSettled] = useState(0);
+  useEffect(() => {
+    const from = origin.current;
+    origin.current = null;
+    if (!from) return;
+    if (from.isConnected && from.matches(':disabled')) {
+      const other = from.closest('form')?.querySelector<HTMLElement>('button:not(:disabled)');
+      (other ?? noticeRef.current)?.focus();
+    } else if (!from.isConnected || document.activeElement === document.body) {
+      noticeRef.current?.focus();
+    }
+  }, [settled]);
 
   // The page says this browser has (or has no) cart, and drops a PRG message from the address.
   useEffect(() => {
@@ -99,6 +115,7 @@ export function CartView({
     event.preventDefault();
     if (inFlight.current) return;
     inFlight.current = true;
+    origin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const fields = fieldsOf(event);
     setBusy(key);
     try {
@@ -114,6 +131,7 @@ export function CartView({
     } finally {
       inFlight.current = false;
       setBusy(null);
+      setSettled((count) => count + 1);
     }
   };
 
@@ -131,11 +149,13 @@ export function CartView({
   return (
     <div data-cart-view="">
       <h1 className="font-display text-h1 text-ink">Your cart</h1>
+      {/* The result of the last action: `announce()` speaks it, so this is not a live region too. */}
       <p
-        role="status"
+        ref={noticeRef}
+        tabIndex={-1}
         data-cart-notice={notice?.tone}
         className={cn(
-          'mt-3 text-body',
+          'mt-3 text-body outline-none',
           !notice && 'sr-only',
           notice?.tone === 'problem' ? 'text-danger' : 'text-success',
         )}

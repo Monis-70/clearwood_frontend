@@ -2,7 +2,15 @@
 
 import { clsx as cn } from 'clsx';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 
 import { announce } from '@/lib/announce';
 import { WISHLIST_PATH } from '@/lib/urls';
@@ -30,6 +38,17 @@ export function WishlistActions({
   const router = useRouter();
   const [notice, setNotice] = useState(initialNotice);
   const [busy, setBusy] = useState(false);
+  // The lists come back from the server (`router.refresh`); once they have, a control the action
+  // took away (a removed piece, Share replaced by the link) leaves the keyboard on the result.
+  const [refreshing, startRefresh] = useTransition();
+  const origin = useRef<HTMLElement | null>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const from = origin.current;
+    if (!from || busy || refreshing) return;
+    origin.current = null;
+    if (!from.isConnected || document.activeElement === document.body) noticeRef.current?.focus();
+  }, [busy, refreshing]);
 
   useEffect(() => {
     void import('@/lib/shopper-hints').then(({ WISHLIST_HINT, setCount }) =>
@@ -53,6 +72,7 @@ export function WishlistActions({
     if (!action.startsWith(PREFIX)) return;
     event.preventDefault();
     if (busy) return;
+    origin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const fields: Record<string, string> = {};
     new FormData(form).forEach((value, name) => {
       if (typeof value === 'string') fields[name] = value;
@@ -63,7 +83,7 @@ export function WishlistActions({
       const result = await runWishlistAction(action.slice(PREFIX.length), fields);
       setNotice({ tone: result.tone, text: result.message });
       announce(result.message);
-      router.refresh();
+      startRefresh(() => router.refresh());
     } finally {
       setBusy(false);
     }
@@ -72,11 +92,13 @@ export function WishlistActions({
   return (
     // The forms inside are the controls; this only listens to their submit events.
     <div onSubmit={onSubmit} aria-busy={busy || undefined} data-wishlist-page="">
+      {/* The result of the last action: `announce()` speaks it, so this is not a live region too. */}
       <p
-        role="status"
+        ref={noticeRef}
+        tabIndex={-1}
         data-wishlist-notice={notice?.tone}
         className={cn(
-          'mt-3 text-body',
+          'mt-3 text-body outline-none',
           !notice && 'sr-only',
           notice?.tone === 'problem' ? 'text-danger' : 'text-success',
         )}

@@ -263,6 +263,127 @@ test.describe('the cart with JavaScript', () => {
     await expect(page.getByLabel('Delivery pincode')).toBeFocused();
   });
 
+  test('keyboard: every line action, the coupon and Fix my cart; focus never falls to the page', async ({
+    page,
+    request,
+    context,
+  }) => {
+    await add(page, LOUNGE, 2);
+    await add(page, SOFA);
+    await add(page, SHELF);
+    await page.goto('/cart');
+    const press = async (name: string, key = 'Enter') => {
+      await page.getByRole('button', { name }).focus();
+      await page.keyboard.press(key);
+    };
+    // A stepper at its bound hands the keyboard to its other button.
+    await press('Decrease quantity of Fixture lounge chair', 'Space');
+    await expect(notice(page)).toHaveText('Quantity updated.');
+    await expect(
+      page.getByRole('button', { name: 'Increase quantity of Fixture lounge chair' }),
+    ).toBeFocused();
+    // An action that takes its control away leaves the keyboard on its result.
+    for (const [control, said] of [
+      ['Remove Fixture bookshelf', 'Removed from your cart.'],
+      ['Save for later: Fixture sofa', 'Saved for later.'],
+      ['Move to cart: Fixture sofa', 'Moved back to your cart.'],
+      ['Move to wishlist: Fixture sofa', 'Moved to your wishlist.'],
+    ] as const) {
+      await press(control);
+      await expect(notice(page)).toHaveText(said);
+      await expect(notice(page)).toBeFocused();
+    }
+    // From the result, Tab goes on into the cart.
+    await page.keyboard.press('Tab');
+    await expect(page.locator('[data-cart-view] :focus')).toHaveCount(1);
+
+    await page.getByLabel('Coupon code').focus();
+    await page.keyboard.type('FIXTURE10');
+    await page.keyboard.press('Enter');
+    await expect(notice(page)).toHaveText('Coupon applied.');
+    await expect(notice(page)).toBeFocused();
+    await press('Remove coupon');
+    await expect(notice(page)).toHaveText('Coupon removed.');
+    await expect(notice(page)).toBeFocused();
+
+    await steer(request, context, { stock: { [LOUNGE]: 0 } });
+    await page.reload();
+    await press('Fix my cart');
+    await expect(notice(page)).toHaveText('We updated your cart so it can be ordered.');
+    await expect(notice(page)).toBeFocused();
+    await expect(page.locator('[data-cart-empty]')).toBeVisible();
+  });
+
+  test('keyboard: share, copy, stop sharing and move to cart on /wishlist; a heart by Space and Enter', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await add(page, SOFA);
+    await page.goto('/cart');
+    await page.getByRole('button', { name: 'Move to wishlist: Fixture sofa' }).click();
+    await expect(notice(page)).toHaveText('Moved to your wishlist.');
+    await page.goto('/wishlist');
+    const said = page.locator('[data-wishlist-notice]');
+    const press = async (name: string) => {
+      await page.getByRole('button', { name }).focus();
+      await page.keyboard.press('Enter');
+    };
+    await press('Share this list');
+    await expect(said).toHaveText('Anyone with the link can now see this list.');
+    await expect(said).toBeFocused();
+    await press('Copy link');
+    await expect(page.locator('#cw-live-region')).toHaveText('Link copied');
+    await expect(page.getByRole('button', { name: 'Copied' })).toBeFocused();
+    await press('Stop sharing');
+    await expect(said).toHaveText('This list is private again. The old link no longer works.');
+    await expect(said).toBeFocused();
+    await press('Move to cart: Fixture sofa');
+    await expect(said).toHaveText('Moved to your cart.');
+    await expect(said).toBeFocused();
+    await expect(page.locator('[data-wishlist-empty]')).toBeVisible();
+
+    // Hearts are toggle buttons: Space saves, Enter unsaves, and the keyboard stays on the heart.
+    await page.goto('/fixture-seating');
+    await expect(page.locator('a[data-search-trigger][aria-haspopup="dialog"]')).toBeVisible();
+    const heart = page.locator('button[data-heart]').first();
+    await heart.focus();
+    await page.keyboard.press('Space');
+    await expect(heart).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Enter');
+    await expect(heart).toHaveAttribute('aria-pressed', 'false');
+    await expect(heart).toBeFocused();
+  });
+
+  test('keyboard: the mini cart opens from the header, changes and removes, and gives focus back', async ({
+    page,
+  }) => {
+    await add(page, LOUNGE);
+    await page.goto('/');
+    await expect(page.locator('a[data-search-trigger][aria-haspopup="dialog"]')).toBeVisible();
+    const cartLink = page.locator('a[data-counter="cart"]');
+    await cartLink.focus();
+    await page.keyboard.press('Enter');
+    const drawer = page.getByRole('dialog', { name: /^Your cart/ });
+    await expect(drawer).toHaveAccessibleName('Your cart (1 item)');
+    const plus = drawer.getByRole('button', { name: 'Increase quantity of Fixture lounge chair' });
+    await plus.focus();
+    await page.keyboard.press('Enter');
+    // The same drawer, updated in place: the keyboard stays on the button it pressed.
+    await expect(drawer).toHaveAccessibleName('Your cart (2 items)');
+    await expect(plus).toBeFocused();
+    await drawer.getByRole('button', { name: /^Remove/ }).focus();
+    await page.keyboard.press('Enter');
+    await expect(drawer).toContainText('Your cart is empty.');
+    // The removed line took its button away: the keyboard stays inside the dialog.
+    expect(
+      await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))),
+    ).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(cartLink).toBeFocused();
+  });
+
   test('the empty cart, the promotion, axe and every width', async ({ page }) => {
     await page.goto('/cart');
     await expect(page.locator('[data-cart-empty]')).toContainText('Your cart is empty.');
