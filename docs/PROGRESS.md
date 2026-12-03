@@ -21,6 +21,9 @@ routes' source lines changed). The local stack was up (API ready, `/version` dri
   409 reads the cart again and says what changed. The fake API keeps a real version with the
   backend's rule. Two tabs on one guest: the stale tab's Remove is refused and the line survives,
   on the fake API (with and without JavaScript) and on the local stack.
+* 0.3 (BC-25, D53): "Fix my cart" reads the API's `droppedCoupon`; the `COUPON_INVALID`
+  workaround and its unit test are gone. The fake API's `validate` answers `droppedCoupon`; e2e:
+  a coupon the admin deleted is taken off by Fix my cart, which says it fixed the cart.
 
 ---
 

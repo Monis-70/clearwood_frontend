@@ -342,15 +342,27 @@ describe('actions', () => {
     expect(problemOf(new Error('boom'))).toBe('failed');
   });
 
-  it('"Fix my cart" that only drops an invalid coupon says it fixed something (BC-25)', () => {
+  it('"Fix my cart" says it fixed something when a line changed or the API dropped the coupon (BC-25)', () => {
     const plan = planCartAction('fix', {});
     if ('problem' in plan) throw new Error('planned');
     const coupon = { code: 'COUPON_INVALID', severity: 'WARNING' };
-    expect(outcomeOf(plan, { fixes: [], issues: [coupon] })).toEqual({ done: 'fixed' });
-    expect(outcomeOf(plan, { fixes: [], issues: [] })).toEqual({ done: 'checked' });
-    expect(outcomeOf(plan, { fixes: [{ lineId: 'l1', action: 'REMOVED' }], issues: [] })).toEqual({
+    expect(outcomeOf(plan, { fixes: [], issues: [coupon], droppedCoupon: 'OLD10' })).toEqual({
       done: 'fixed',
     });
+    // Reported but not dropped (a check without autoFix): nothing changed.
+    expect(outcomeOf(plan, { fixes: [], issues: [coupon], droppedCoupon: null })).toEqual({
+      done: 'checked',
+    });
+    expect(outcomeOf(plan, { fixes: [], issues: [], droppedCoupon: null })).toEqual({
+      done: 'checked',
+    });
+    expect(
+      outcomeOf(plan, {
+        fixes: [{ lineId: 'l1', action: 'REMOVED' }],
+        issues: [],
+        droppedCoupon: null,
+      }),
+    ).toEqual({ done: 'fixed' });
   });
 });
 

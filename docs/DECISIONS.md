@@ -1426,6 +1426,13 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
   `fixes` entry for the dropped coupon (`{ action: 'COUPON_DROPPED', code }`). BACKWARD
   COMPATIBILITY: additive. TESTS: a cart with an invalid coupon, autoFix → `fixes` names it. Until
   then the storefront counts a reported `COUPON_INVALID` as fixed (`src/lib/cart/actions.ts`).
+  * *Fixed in the backend on 2026-12-04* (`bf82c0b`), differently from the ask:
+    `CartValidationDto.droppedCoupon` (additive) is the code autoFix took off, else null
+    (`cartValidation.service.ts:264-271`). **Now (Prompt 10 fix-up 0.3)** "Fix my cart" says it
+    fixed something when `fixes` lists a line or `droppedCoupon` names a code; the
+    `COUPON_INVALID` workaround is gone. The fake API's `validate` answers `droppedCoupon`, and
+    a test can retire a coupon as if the admin deleted it (`retireCoupon`); e2e: apply, retire,
+    Fix my cart → "We updated your cart so it can be ordered." and the cart has no coupon.
 * **Measured**: `/cart` 149.2 KB JS (`/` + 2.6 KB, cap + 12; the production-build budget test);
   on the real stack 32.6 KB HTML gzip with 3 lines, LCP 1.22 s and CLS 0 at 390 × 844 (4× CPU,
   150 ms RTT).

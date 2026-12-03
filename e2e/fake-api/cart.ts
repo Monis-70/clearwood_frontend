@@ -72,6 +72,8 @@ interface Session {
   stock: Map<string, number>;
   price: Map<string, number>;
   unavailable: Set<string>;
+  /** Coupon codes this test made disappear (`retireCoupon`), as if the admin deleted them. */
+  retired: Set<string>;
   conflictNext: boolean;
   failNext: boolean;
   slowNextMs: number;
@@ -93,6 +95,7 @@ function newSession(): Session {
     stock: new Map(),
     price: new Map(),
     unavailable: new Set(),
+    retired: new Set(),
     conflictNext: false,
     failNext: false,
     slowNextMs: 0,
@@ -119,8 +122,17 @@ const stockOf = (session: Session, line: Line) =>
 const active = (session: Session) => session.lines.filter((line) => !line.saved);
 
 /** The fixture coupons: FIXTURE10 (10 % off), FIXTUREOLD (expired), FIXTUREBIG (₹5,00,000 min). */
-function judgeCoupon(code: string, subtotal: number) {
+function judgeCoupon(code: string, subtotal: number, retired: ReadonlySet<string> = new Set()) {
   const upper = code.toUpperCase();
+  // A code the test retired is gone, as if the admin deleted it (Prompt 09 B9, BC-25).
+  if (retired.has(upper)) {
+    return {
+      valid: false as const,
+      code: upper,
+      rejectionCode: 'COUPON_NOT_FOUND',
+      message: 'That coupon code does not exist',
+    };
+  }
   if (upper === 'FIXTURE10') return { valid: true as const, code: upper };
   if (upper === 'FIXTUREOLD') {
     return {
@@ -176,7 +188,7 @@ function breakdownOf(session: Session): PriceBreakdown {
     };
   });
   const subtotal = priced.reduce((sum, line) => sum + line.subtotalPaise, 0);
-  const coupon = session.coupon ? judgeCoupon(session.coupon, subtotal) : null;
+  const coupon = session.coupon ? judgeCoupon(session.coupon, subtotal, session.retired) : null;
   const discount = coupon?.valid ? Math.floor(subtotal / 1000) * 100 : 0;
   const components: PriceBreakdown['components'] = [];
   let shipping = 0;
@@ -294,7 +306,7 @@ function issuesOf(session: Session): CartIssueDto[] {
       (sum, line) => sum + unitOf(session, line) * line.qty,
       0,
     );
-    const coupon = judgeCoupon(session.coupon, subtotal);
+    const coupon = judgeCoupon(session.coupon, subtotal, session.retired);
     if (!coupon.valid) {
       issues.push({
         lineId: null,
@@ -566,8 +578,8 @@ function validate(session: Session, autoFix: boolean) {
     fromQty?: number;
     toQty?: number;
   }> = [];
+  const couponBefore = session.coupon;
   if (autoFix) {
-    const couponBefore = session.coupon;
     for (const issue of issues) {
       const line = session.lines.find((item) => item.id === issue.lineId);
       if (issue.code === 'COUPON_INVALID') session.coupon = null;
@@ -599,6 +611,8 @@ function validate(session: Session, autoFix: boolean) {
     isCheckoutReady: blockingCount === 0 && active(session).length > 0,
     blockingCount,
     fixes,
+    // The coupon autoFix took off because it no longer applies (BC-25, backend `bf82c0b`).
+    droppedCoupon: session.coupon !== couponBefore ? couponBefore : null,
   };
 }
 
@@ -678,6 +692,7 @@ export async function handleCart(request: IncomingMessage, response: ServerRespo
       target.price.set(slug, paise);
     for (const slug of (body.unavailable ?? []) as string[]) target.unavailable.add(slug);
     for (const slug of (body.available ?? []) as string[]) target.unavailable.delete(slug);
+    if (typeof body.retireCoupon === 'string') target.retired.add(body.retireCoupon.toUpperCase());
     if (body.conflictNext) target.conflictNext = true;
     if (body.failNext) target.failNext = true;
     if (typeof body.slowNextMs === 'number') target.slowNextMs = body.slowNextMs;
@@ -866,7 +881,7 @@ export async function handleCart(request: IncomingMessage, response: ServerRespo
       (sum, line) => sum + unitOf(session as Session, line) * line.qty,
       0,
     );
-    const judged = judgeCoupon(code, subtotal);
+    const judged = judgeCoupon(code, subtotal, session.retired);
     if (!judged.valid) {
       return reply(
         ok(

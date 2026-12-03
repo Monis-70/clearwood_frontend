@@ -209,6 +209,33 @@ test.describe('the cart with JavaScript', () => {
     await expect(page.locator('[data-cart-issues]')).toHaveCount(0);
   });
 
+  test('"Fix my cart" takes off a coupon that no longer applies, and says so (BC-25)', async ({
+    page,
+    request,
+    context,
+  }) => {
+    await add(page, LOUNGE);
+    await page.goto('/cart');
+    await page.getByLabel('Coupon code').fill('FIXTURE10');
+    await page.getByLabel('Coupon code').press('Enter');
+    await expect(notice(page)).toHaveText('Coupon applied.');
+    // The admin deletes the coupon: the API reports it, and only autoFix takes it off.
+    await steer(request, context, { retireCoupon: 'FIXTURE10' });
+    await page.reload();
+    await expect(page.locator('[data-cart-issues]')).toContainText(
+      'Your coupon no longer applies. Fix your cart to remove it.',
+    );
+    await page.getByRole('button', { name: 'Fix my cart' }).click();
+    // No line changed: only the API's `droppedCoupon` says something was fixed.
+    await expect(notice(page)).toHaveText('We updated your cart so it can be ordered.');
+    await expect(page.locator('[data-cart-issues]')).toHaveCount(0);
+    await expect(page.locator('#coupon-problem')).toHaveCount(0);
+    const cart = (await (await page.request.get('/api/v1/cart')).json()) as {
+      data: { coupon: unknown };
+    };
+    expect(cart.data.coupon).toBeNull();
+  });
+
   test('a price change is said once; the summary is the new breakdown', async ({
     page,
     request,
