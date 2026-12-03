@@ -195,6 +195,10 @@ first live CMS page from the API's `/sitemap-pages.xml` and expects 200 for it a
 also searches for a word from the first new arrival's name and expects `/search?q={word}` to
 answer 200 with `noindex, follow` (search pages are never indexed). That one request is a real
 search: the backend writes one query-log row for it, which shows in the admin's Search insights.
+Since Prompt 09 it also checks the personal pages: `/cart` and `/wishlist` answer 200 with
+`noindex, nofollow`, a `Cache-Control` that is `private`/`no-store` and never `public` or
+`s-maxage` (a shared cache in front of the storefront would otherwise serve one shopper's cart to
+another), and no `cw_cart` cookie for a visitor without one (reading a cart creates nothing).
 A 404 for a live
 category, product or CMS page means the proxy cannot reach the API; a 301 to `http://` or
 `localhost` means nginx is not passing `Host` and `X-Forwarded-Proto`. WARN lines for pages that

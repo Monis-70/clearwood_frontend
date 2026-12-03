@@ -181,6 +181,37 @@ else
   fi
 fi
 
+# Cart and wishlist (Prompt 09): personal pages, read per request with the shopper's cookies. They
+# must never be indexed nor cached publicly (a shared cache would show one shopper's cart to
+# another), and a visit without cookies creates nothing (no cw_cart cookie is set). Read-only.
+echo "== Cart and wishlist"
+for path in /cart /wishlist; do
+  answer="$(curl -s --max-time 30 -D - "$SITE$path" | tr -d '\r')"
+  code="$(head -n 1 <<<"$answer" | grep -oE ' [0-9]{3}' | head -n 1 | tr -d ' ')"
+  cache="$(grep -i '^cache-control:' <<<"$answer" | head -n 1 | cut -d' ' -f2-)"
+  if [[ "$code" != "200" ]]; then
+    fail "$path -> ${code:-no answer}"
+    continue
+  fi
+  if grep -q '<meta name="robots" content="noindex, nofollow"' <<<"$answer"; then
+    pass "$path -> 200, noindex"
+  else
+    fail "$path -> 200 without noindex (personal pages must never be indexed)"
+  fi
+  if grep -qiE 'public|s-maxage' <<<"$cache"; then
+    fail "$path Cache-Control '$cache' is public: a shared cache could serve one shopper's page to another"
+  elif grep -qiE 'private|no-store' <<<"$cache"; then
+    pass "$path Cache-Control: $cache"
+  else
+    fail "$path Cache-Control '${cache:-none}': expected private or no-store"
+  fi
+  if grep -qi '^set-cookie: cw_cart=' <<<"$answer"; then
+    fail "$path set a cw_cart cookie for a visitor without one (a read must create nothing)"
+  else
+    pass "$path sets no cookie for a new visitor"
+  fi
+done
+
 echo "== Sitemap and robots"
 robots="$(curl -s --max-time 20 "$SITE/robots.txt")"
 sitemap_line="$(grep -i '^sitemap:' <<<"$robots" | head -n 1)"
