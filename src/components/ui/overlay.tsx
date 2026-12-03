@@ -9,14 +9,14 @@ import { clsx as cn } from 'clsx';
 import { IconButton } from './button';
 import { Icon } from './icon';
 
-const OVERLAY =
+export const OVERLAY =
   'fixed inset-0 z-40 bg-[rgba(30,26,22,0.48)] data-[state=open]:animate-[cw-fade-in_var(--d-2)_var(--ease-out)]';
 
 /**
  * Our overlays are opened by buttons outside Radix (often after a lazy import), so Radix has no
  * trigger to return focus to. Remember whatever had focus when the overlay opened, and return it.
  */
-function useReturnFocus() {
+export function useReturnFocus() {
   const previous = useRef<HTMLElement | null>(null);
   return {
     onOpenAutoFocus: () => {

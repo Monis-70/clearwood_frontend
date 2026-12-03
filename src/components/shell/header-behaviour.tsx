@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
 const CONDENSE_AFTER = 120;
@@ -19,6 +20,7 @@ export function HeaderBehaviour({
   headerId: string;
   publish?: boolean;
 }) {
+  const router = useRouter();
   useEffect(() => {
     const header = document.getElementById(headerId);
     if (!header) return;
@@ -64,5 +66,21 @@ export function HeaderBehaviour({
       if (frame) window.cancelAnimationFrame(frame);
     };
   }, [headerId, publish]);
+
+  // Prompt 08 B3: the search link's wiring downloads after hydration, so it is not part of any
+  // page's initial JavaScript (D47); until then, and without JavaScript, the link opens `/search`.
+  useEffect(() => {
+    const header = document.getElementById(headerId);
+    if (!header) return;
+    let live = true;
+    let detach: (() => void) | undefined;
+    void import('./search-trigger').then((module) => {
+      if (live) detach = module.attachSearch(header, router);
+    });
+    return () => {
+      live = false;
+      detach?.();
+    };
+  }, [headerId, router]);
   return null;
 }

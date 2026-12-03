@@ -23,17 +23,21 @@ function IconLink({
   label,
   icon,
   className,
+  searchTrigger = false,
 }: {
   href: string;
   label: string;
   icon: LucideIcon;
   className?: string;
+  /** The search link: `HeaderBehaviour` opens the search panel from it (Prompt 08). */
+  searchTrigger?: boolean;
 }) {
   return (
     <Link
       href={href}
       prefetch={false}
       aria-label={label}
+      data-search-trigger={searchTrigger ? '' : undefined}
       className={cn(
         'inline-flex size-11 items-center justify-center rounded-pill text-ink transition-colors duration-(--d-1) hover:bg-ink/6',
         className,
@@ -101,7 +105,7 @@ export function SiteHeader({
               <div className="hidden flex-1 lg:block" />
             )}
             <div className="flex items-center">
-              <IconLink href="/search" label="Search" icon={Search} />
+              <IconLink href="/search" label="Search" icon={Search} searchTrigger />
               <IconLink href="/wishlist" label="Wishlist" icon={Heart} className="max-lg:hidden" />
               <IconLink href="/account" label="Account" icon={User} className="max-lg:hidden" />
               <IconLink href="/cart" label="Cart" icon={ShoppingBag} />
