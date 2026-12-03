@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import { EMPTY_FINISH } from './fake-api/fixtures';
 import { expect, test } from './support/guard';
 import { SHOT, settle } from './support/settle';
@@ -176,5 +178,52 @@ test.describe('visual baselines, product page (1440)', () => {
     await page.getByRole('button', { name: /Open photo 1 of/ }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(page).toHaveScreenshot('pdp-lightbox-1440.png', SHOT);
+  });
+});
+
+/** Prompt 08 B12: search on the fake API (results, zero results, the suggestion list open). */
+const SEARCHES = [
+  ['search-results', '/search?q=fixture'],
+  ['search-zero', '/search?q=zzzz'],
+] as const;
+
+/** Opens the header search once its lazy wiring is in, and types until the list shows. */
+async function openSuggestions(page: Page) {
+  await page.goto('/');
+  await settle(page);
+  await page.locator('a[data-search-trigger][aria-haspopup="dialog"]').first().click();
+  await page.getByRole('combobox', { name: 'Search furniture' }).pressSequentially('fix');
+  await expect(page.getByRole('option')).toHaveCount(8);
+}
+
+test.describe('visual baselines, search (1440)', () => {
+  for (const [name, path] of SEARCHES) {
+    test(`search: ${name} (1440)`, async ({ page }) => {
+      await page.goto(path);
+      await settle(page);
+      await expect(page).toHaveScreenshot(`${name}-1440.png`, { ...SHOT, fullPage: true });
+    });
+  }
+
+  test('search: the suggestion list open (1440)', async ({ page }) => {
+    await openSuggestions(page);
+    await expect(page).toHaveScreenshot('search-suggest-1440.png', SHOT);
+  });
+});
+
+test.describe('visual baselines, search (390)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  for (const [name, path] of SEARCHES) {
+    test(`@mobile search: ${name} (390)`, async ({ page }) => {
+      await page.goto(path);
+      await settle(page);
+      await expect(page).toHaveScreenshot(`${name}-390.png`, { ...SHOT, fullPage: true });
+    });
+  }
+
+  test('@mobile search: the suggestion list open (390)', async ({ page }) => {
+    await openSuggestions(page);
+    await expect(page).toHaveScreenshot('search-suggest-390.png', SHOT);
   });
 });
