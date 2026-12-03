@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import type { APIRequestContext, Page } from '@playwright/test';
 
-import type { PincodeLookupDto } from '../src/contracts/shared/types/cart';
+import type { CartDto, PincodeLookupDto } from '../src/contracts/shared/types/cart';
 import { expect, test } from '../e2e/support/guard';
 
 /**
@@ -144,6 +144,47 @@ test.describe('sign-in and the account (real stack)', () => {
     await expect(page).toHaveURL(/\/$/);
     expect((await page.request.get('/api/v1/auth/me')).status()).toBe(401);
     expect((await page.request.get('/account', { maxRedirects: 0 })).status()).toBe(307);
+  });
+
+  test('a guest cart merges on sign-in through the API’s explicit merge, said once on /cart (BC-26)', async ({
+    page,
+    request,
+  }) => {
+    const customer = await registerCustomer(request);
+    const listed = await page.request.get('/api/v1/catalog/products?limit=100');
+    expect(listed.ok()).toBe(true);
+    const product = (
+      (await listed.json()) as { data: { items: Array<{ slug: string; stockStatus: string }> } }
+    ).data.items.find((item) => item.stockStatus === 'IN_STOCK');
+    if (!product) throw new Error('No live product in stock.');
+    const added = await page.request.post('/api/v1/cart/items', {
+      headers: { 'idempotency-key': randomUUID() },
+      data: { slug: product.slug, qty: 1 },
+    });
+    expect(added.status()).toBe(201);
+    try {
+      await signIn(page, customer, '/cart');
+      await expect(page.locator('[data-cart-notice]')).toHaveText(
+        'Welcome back. You’re signed in. We added the pieces from your earlier visit to your cart.',
+      );
+      await expect(page).toHaveURL(/\/cart$/);
+      await expect(page.locator('[data-cart-line]')).toHaveCount(1);
+      await expect(page.locator('a[data-counter="cart"] [data-count]')).toHaveText('1');
+      expect((await page.context().cookies()).some((entry) => entry.name === 'cw_cart')).toBe(
+        false,
+      );
+      const cart = (await (await page.request.get('/api/v1/cart')).json()) as { data: CartDto };
+      expect(cart.data.lines.map((line) => line.productSlug)).toEqual([product.slug]);
+      await page.reload();
+      await expect(page.getByText('We added the pieces from your earlier visit')).toHaveCount(0);
+    } finally {
+      // The customer stays (BC-29); its cart is emptied. A customer's write echoes the CSRF cookie.
+      const csrf = (await page.context().cookies()).find((entry) => entry.name === 'cw_cus_csrf');
+      const emptied = await page.request.delete('/api/v1/cart', {
+        headers: csrf ? { 'x-csrf-token': csrf.value } : {},
+      });
+      expect(emptied.ok(), 'empty the cart').toBe(true);
+    }
   });
 
   test('the seed’s blocked customer is told the account can’t be used, and nothing else', async ({
