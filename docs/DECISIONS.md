@@ -976,6 +976,9 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
   bands alternate so no two touch (§6.1); the first block under a page header loses its top padding.
 * BC-20: the API hydrates every featured testimonial and every store whatever the block chose;
   the reader applies the block's own `testimonialIds` / `featuredOnly` / `limit` and `storeIds`.
+  Fixed in the backend on 2026-12-01 (`d75b0f7`): the API now applies the block's selection too.
+  The reader keeps applying it, as a defence against an older API (the fake API still sends
+  everything, so the e2e proves the defence).
 * A scheduled block shows or hides at once when the admin saves (the save revalidates `cms`), but
   nothing revalidates when its window opens or closes on its own: it appears or disappears within
   the CMS cache life (5 minutes).
@@ -1029,6 +1032,12 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
 * BC-19: a page slug rename writes a PAGE `SlugRedirect`, but the resolver's `findEntity` ignores
   pages, so the old URL is a 404 on the real stack (B9 proof); the storefront already follows a
   resolver `REDIRECT` for pages (fake e2e) and needs no change when the backend fixes it.
+  Fixed in the backend on 2026-12-01 (`d75b0f7`): `findEntity` finds live pages, so the resolver
+  answers PAGE for `/about-us` and REDIRECT (301) for a renamed page's old slug. Proved through the
+  admin UI on 2026-12-03 with no storefront change: renaming `about-us` to `about-us-08` made
+  `/about-us-08` answer 200 in 2.9 s and `/about-us` 301 to it in 3.2 s; renaming it back restored
+  `/about-us` (2.4 s) and left `/about-us-08` → 301 `/about-us`, the redirect e2e:real now checks.
+  The page-API check in the proxy stays for a resolver that does not answer PAGE.
 * Metadata: the SEO title as written when it differs from the page title (else the site's title
   template), the description falling back to the excerpt, the canonical the page's own path unless
   the admin set one on this site, `noindex` honoured without turning indexing on anywhere it is off.
@@ -1103,3 +1112,47 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
   within the noise (1.97 vs 2.22 s, 2.28 vs 2.50 s). The 2.5 s budget holds with little margin
   here; what would buy it back is less main-thread work before first paint (less HTML to parse,
   D30, or less script), not a faster image.
+
+## D46 — Fix-ups before Prompt 08 (2026-12-03)
+
+* **Gated islands never hide server HTML** (0.1). A freshly started server's first render of a
+  page streamed each `gatedLazy` island's Suspense fallback, with the island's HTML in a hidden
+  chunk that only JavaScript reveals. On the product page that cold HTML kept being served (four
+  requests in a row: related products and delivery check hidden each time). Now:
+  * Rails: the list is plain server HTML outside any boundary (`RailFrame`); only the prev/next
+    controls are an island (`RailControls`), eager in `Rail` and lazy in `LazyRail`. The controls
+    render nothing on the server or while hydrating, so a no-JavaScript page gets no dead buttons
+    and the lazy copy's empty fallback is the same HTML.
+  * Delivery check: the form's markup is `DeliveryForm` (server-safe). The product page renders it
+    on the server as the live check's fallback, so no form code joins the page's initial JS.
+  * Countdown: its fallback already printed the deadline (D40).
+  * `e2e/cold-server.spec.ts` starts a second server from the e2e build, where every route is cold,
+    and reads each island's page without JavaScript.
+* **The WhatsApp button keeps its corner; the hero's call to action leaves its lane** (0.2).
+  * The problem: at 390 × 844 the local home's first screen put the full-width hero CTA under the
+    floating button (2352 px² overlap; 2912 px² at 375 × 812).
+  * The fix: below 640 px, where the shell shows the button (`data-fab`), `.cw-hero-cta` is 4 rem
+    narrower than the content box, so it ends before the button's 56 px + 1 rem lane. The button
+    never moves.
+  * Proof: a geometry e2e puts the CTA on the button's line at 390, 375 and 360. No baseline
+    changed: on `home-cms-390` the narrower button stays within the 1 % pixel tolerance.
+* **BC-19 and BC-20 are fixed in the backend** (0.3, `d75b0f7`). Recorded in D42 (resolver PAGE and
+  301, admin-UI proof) and D39 (the reader's own selection stays as a defence).
+* **No enquiry field depends on a form key** (0.4).
+  * The problem: `COMMERCIAL_FORMS` / `QUANTITY_FORMS` named `bulk-order`, `contract-work` and
+    `become-a-partner`. These are keys the admin types on navigation items, categories and CTA
+    blocks, i.e. business data (RULES §3.1), and no API says which fields a form wants.
+  * The fix: every form now offers company, quantity and budget (all optional, as the API accepts
+    them on every form) in a "Buying for a business?" disclosure. An error in one of them opens
+    it and only the shopper closes it (a controlled `open` folded it away mid-typing once the
+    error was fixed). DESIGN_LANGUAGE §5.17 is amended to match.
+  * Amounts: putting the budget on every form spread a silent failure. A non-number ("50k") made
+    `toPaise` throw inside validation (submit did nothing), and a budget the API refuses was
+    reported on `budgetPaise`, a field nobody sees. Now "50,000" reads as 50000, a non-number fails
+    the schema's own check, budget errors show (and clear) on the rupees field, and quantity and
+    budget have plain messages. A dom test proves each of the three (it fails without any one).
+  * No baseline changed: the inline form only appears on `/enquiry/{key}` pages, which have none
+    (SERVICE pages open the dialog).
+* **The CMS home has an HTML budget guard** (0.5). In the `cms` project, the fake CMS home's served
+  HTML at the default gzip level must stay within 60 KB for the desktop and the phone user agent,
+  like the product page's guard (D30, D37).
