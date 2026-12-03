@@ -38,13 +38,13 @@ as written. Finish with the handoff it specifies.
 | 05 | [05-catalog-browse.md](05-catalog-browse.md): landings, listings, filters, collections | `frontend_clearwood` | **DONE** (2026-11-30): `npm run verify`, `npm run e2e`, `npm run e2e:dev` and `npm run e2e:real` green; B9 proofs restored; see `docs/PROGRESS.md` | lead + reviewer |
 | 06 | [06-product-detail.md](06-product-detail.md): product detail page | `frontend_clearwood` | **DONE** (2026-11-30): `npm run verify`, `npm run e2e`, `npm run e2e:dev` and `npm run e2e:real` green; B9 proofs restored; see `docs/PROGRESS.md` | lead + reviewer |
 | 07 | [07-home-cms.md](07-home-cms.md): home and CMS content | `frontend_clearwood` | **DONE** (2026-12-01): `npm run verify`, `npm run e2e`, `npm run e2e:dev` and `npm run e2e:real` green; B9 proofs restored; re-checked the same day against the lead's decisions (four fixes: the home without JavaScript, the countdown's hold and its deadline without JavaScript, one log line); see `docs/PROGRESS.md` | lead + reviewer |
-| 08 | [08-search.md](08-search.md): search combobox and results | `frontend_clearwood` | **READY** (2026-12-03): finalised by the lead from the draft and 8 decisions; backend facts verified at `d75b0f7`; run after the Prompt 07 fix-ups (D46) | lead |
-| 09 | cart-wishlist | `frontend_clearwood` | PLANNED | lead |
+| 08 | [08-search.md](08-search.md): search combobox and results | `frontend_clearwood` | **DONE** (2026-12-03): after the Prompt 07 fix-ups (D46); `npm run verify`, `npm run e2e`, `npm run e2e:dev` and `npm run e2e:real` green; B9 proofs restored; see `docs/PROGRESS.md` | lead + reviewer |
+| 09 | [09-cart-wishlist.md](09-cart-wishlist.md): cart and wishlist | `frontend_clearwood` | **DRAFT** (2026-12-03): the lead finalises it before it is run | lead |
 | 10 | auth-account | `frontend_clearwood` | PLANNED | lead |
 | 11 | checkout-orders | `frontend_clearwood` | PLANNED | lead + reviewer |
 | 12 | hardening-launch | `frontend_clearwood` | PLANNED | lead + reviewer |
 
-**Order**: 01 ✓ → 02A ✓ → 03 ✓ → 03B ✓ → 05 ✓ → 06 ✓ → 07 ✓ → **08** → 09 → 10 → 11 → 12, with 02B in
+**Order**: 01 ✓ → 02A ✓ → 03 ✓ → 03B ✓ → 05 ✓ → 06 ✓ → 07 ✓ → 08 ✓ → **09** → 10 → 11 → 12, with 02B in
 a backend window any time before 09. Real photos come later from the owner, through the admin; no
 prompt waits for them. (The old Prompt 04, design system and shell, was merged into 03.)
 

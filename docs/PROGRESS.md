@@ -4,6 +4,54 @@
 
 ---
 
+## 2026-12-03 — Prompt 07 fix-ups (D46) and Prompt 08 (search)
+
+**Complete.** Backend `main` `d75b0f7` (BC-19 and BC-20 fixed); `npm run contracts:check` OK (pin
+`7a87ffb`). The local stack was down at the start (Docker stopped); it was started with
+`stack.ps1 up`, `backend` and `admin`, plus `npm run dev` on :3001, and the gate passed
+(`/catalog/resolve?path=/about-us` answers PAGE). An uncommitted, stale `00-INDEX.md` change (an
+old status table) was discarded.
+
+**Part 0, fix-ups** (each with a test that fails without it; D46):
+* `81657f4` (0.1): gated islands print their server HTML on a cold first render: rails as server
+  HTML with lazy controls, the delivery form as the check's fallback; `e2e/cold-server.spec.ts`.
+* `e9cf094` (0.2): on phones the hero CTA leaves the WhatsApp button's lane (geometry e2e at 390,
+  375 and 360; the button keeps its corner).
+* `5a81fea` (0.3): BC-19 proof re-run through the admin UI (old URL 301 in 3.2 s, restored); an
+  e2e:real test for a renamed page's 301; D42 and D39 updated.
+* `dcc77cf` (0.4): no enquiry field depends on a form key (RULES §3.1): business fields in a
+  "Buying for a business?" disclosure on every form; with it, a silent failure on budgets (a
+  `toPaise` throw) fixed.
+* `13d8654` (0.5): an HTML budget guard for the CMS home (desktop and phone, 60 KB gzip).
+
+**Prompt 08** (`400ae7c`, finalised READY from the draft with the lead's 8 decisions; backend facts
+verified in source):
+* Part A: `9ce4053` `q` in the listing's URL state (`/search` only); `d876c3d` the `/search`
+  reader (one call per search, the 422 as a message); `4c7fd30` the suggestion model and recent
+  searches; `b840255` the fake API's search, suggest and `q` on the listing.
+* Part B: `bc29a01` and `3edfc26` (room under the PDP cap: recent searches out of the shell's
+  module, the toast region mounts with the first toast); `0ff79e4` the 404's ways on shared;
+  `3b4bb5d` `/search`; `81e09fe` the lazy header panel and APG combobox; `21825ac`, `972d939`
+  tests on the fake API, the real stack and the dev console; `956329d` the production check.
+* One search = one `GET /search` (the backend logs every call); "Show more" reads
+  `/catalog/products?q=`; nothing prefetches `/search`; no click beacon (D47). No redirect,
+  did-you-mean or popular searches (the API has none); text-only suggestions (BC-21).
+* B9 (admin UI, restored; `probe:local` identical; admin snapshot identical apart from price
+  metadata): product rename found in 0.6 s; trash gone in 0.1–0.2 s (its restore needed a local
+  database status reset: Restore returns DRAFT and the seed product fails the publish gate, BC-22);
+  a synonym set in effect in 0.1 s (D48).
+
+**Gates** (HEAD after the docs commit): `npm run verify` green (348 tests, 7/7 gates, `/` 146.6 KB);
+`npm run e2e` 149/149 (the PDP guard at 149.5 KB, `/search` 145.4 KB); `npm run e2e:dev` 4/4;
+`npm run e2e:real` 32/32; every commit typechecks on its own. `/search?q=sofa` on the real
+stack: 52.6 KB HTML gzip, LCP 568 ms and CLS 0 at 390 (4× CPU, 150 ms RTT). Captures in
+`.artifacts/screens/08/` (six widths, four states, `NOTES.md`).
+
+**Next**: Prompt 09 (cart and wishlist) is drafted (`docs/prompts/09-cart-wishlist.md`, DRAFT);
+the lead finalises it. Open for the lead: click-through analytics (`POST /search/click`), BC-21
+(suggestion thumbnails) and BC-22 (seed products fail the publish gate).
+
+---
 ## 2026-12-01 — Prompt 07 (home and CMS content): verification pass, four fixes
 
 **Complete.** The same brief was sent again after Prompt 07 had been finished and pushed
