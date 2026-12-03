@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
 
 import { Container } from '@/components/layout/container';
 import { ProductGrid } from '@/components/product/product-card';
@@ -24,6 +25,8 @@ export default async function SharedWishlistPage({
   params,
 }: PageProps<'/[device]/wishlist/shared/[token]'>) {
   const { token } = await params;
+  // Uncached and anonymous: nothing of it may be prerendered (a revoked link stops at once).
+  await connection();
   const [list, settings] = await Promise.all([readSharedWishlist(token), getSettings()]);
   if (!list) notFound();
   const cards = list.items.flatMap((item) => (item.product ? [item.product] : []));
