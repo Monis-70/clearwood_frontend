@@ -307,6 +307,12 @@ async function openMiniCart(page: Page) {
         ),
     )
     .toBe(true);
+  // On an idle machine Playwright's click scrolls the sticky header's link into view (the page
+  // behind moves 44 px at 390); under load it does not. The page behind stays at the top.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
 }
 
 test.describe('visual baselines, cart and wishlist (1440)', () => {
