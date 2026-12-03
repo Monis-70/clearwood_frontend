@@ -71,7 +71,8 @@ test.describe('CMS blocks: the registry', () => {
     const priority = page.locator('img[fetchpriority="high"]');
     await expect(priority).toHaveCount(1);
     await expect(page.locator('[data-hero-slide="0"] img[fetchpriority="high"]')).toHaveCount(1);
-    // BC-20: the API hydrates every testimonial and store; the block's own choice is applied here.
+    // The fake API sends every testimonial and store, as the backend did before BC-20 was fixed:
+    // the block's own choice is still applied here (a defence against an older API).
     const quotes = page.locator('[data-block="TESTIMONIALS"] blockquote');
     await expect(quotes).toHaveCount(2);
     const stores = page.locator('[data-block="STORE_LOCATOR"] li');

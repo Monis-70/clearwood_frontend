@@ -82,9 +82,10 @@ export function decideProduct(slug: string, resolved: ResolveResultDto | null): 
 /**
  * What a root path means (RULES §4, Prompt 05 §5), from its segments and the backend resolver's
  * answer, which resolves by the LAST segment (product, then category, then collection) and
- * carries 301 targets for renamed slugs. `isPage` says the last segment is a live CMS page
- * (Prompt 07: the resolver does not look pages up yet, BC-19, so the proxy asks the page API).
- * A resolver REDIRECT to a renamed page is followed like any other the day it sends one.
+ * carries 301 targets for renamed slugs. `isPage` says the last segment is a live CMS page (the
+ * proxy asks the page API when the resolver found nothing). Since BC-19 was fixed (backend
+ * d75b0f7) the resolver itself answers PAGE for a live page and REDIRECT for a renamed one's old
+ * slug; both are followed here.
  */
 export function decideRoot(
   segments: readonly string[],

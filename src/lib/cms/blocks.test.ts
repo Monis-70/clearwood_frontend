@@ -157,7 +157,7 @@ describe('block readers', () => {
   });
 });
 
-describe('BC-20: settings the backend ignores', () => {
+describe('BC-20: the block’s own selection, applied again over what the API sent', () => {
   const rows = [testimonial('t1', true), testimonial('t2', false), testimonial('t3', true)];
 
   it('keeps hand-picked testimonials in the chosen order, else the featured ones, up to the limit', () => {

@@ -96,8 +96,9 @@ async function catalogRoute(
     case 'redirect':
       return permanentRedirect(request, decision.location);
     default: {
-      // Not a catalog path: a one-segment path may be a live CMS page (the resolver does not look
-      // pages up yet, BC-19). An unreachable page API keeps the 404 (the resolver answered).
+      // Not a catalog path: a one-segment path may still be a live CMS page. The resolver answers
+      // PAGE for live pages since BC-19 was fixed (backend d75b0f7); this check stays for a
+      // resolver that does not. An unreachable page API keeps the 404 (the resolver answered).
       const slug = segments.length === 1 ? (segments[0] as string) : null;
       const isPage = slug ? await pageExists(origin, slug).catch(() => false) : false;
       return isPage && slug

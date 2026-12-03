@@ -227,7 +227,10 @@ function heroSlides(config: Rec, data: Rec): HeroSlide[] {
   return slides.filter((slide) => slide.media || slide.headline);
 }
 
-/** BC-20: the backend ignores `testimonialIds` and `featuredOnly`; apply them to what it sent. */
+/**
+ * TESTIMONIALS: `testimonialIds`, else `featuredOnly`, then `limit`. The API applies them since
+ * BC-20 was fixed (backend d75b0f7); applying them again keeps the block right on an older API.
+ */
 export function pickTestimonials(config: Rec, rows: unknown): Testimonial[] {
   const valid = list(rows)
     .map(rec)
@@ -250,7 +253,10 @@ export function pickTestimonials(config: Rec, rows: unknown): Testimonial[] {
   }));
 }
 
-/** BC-20: the backend sends every active store; `storeIds`, when set, chooses and orders them. */
+/**
+ * STORE_LOCATOR: `storeIds`, when set, chooses and orders the stores. The API does it too since
+ * BC-20 was fixed (backend d75b0f7); applying it again keeps the block right on an older API.
+ */
 export function pickStores(config: Rec, rows: unknown): Store[] {
   const stores = list(rows)
     .map(parseStore)

@@ -579,7 +579,7 @@ export function cmsPage(slug: string) {
   }
 }
 
-/** A renamed page as the resolver will report it once BC-19 is fixed (the storefront follows it). */
+/** A renamed page as the resolver reports it since BC-19 was fixed (backend d75b0f7). */
 export const RENAMED_PAGE = { from: 'old-fixture-story', to: 'fixture-story' };
 
 export function resolvePage(path: string): ResolveResultDto | null {

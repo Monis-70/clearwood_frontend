@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 import type { Page } from '@playwright/test';
 
 import { axe } from '../e2e/support/cms';
@@ -116,6 +119,45 @@ test.describe('home and CMS content (real stack)', () => {
     expect(new URL(moved.headers().location ?? '', SITE).pathname).toBe(`/${first}`);
     guard.allow(/status of 404/);
     expect((await page.goto('/no-such-page-e2e'))?.status()).toBe(404);
+  });
+
+  test('a renamed page’s old URL 301s to its current one (BC-19, backend d75b0f7)', async ({
+    page,
+  }) => {
+    // The public API cannot list redirects, so candidates come from the environment or from the
+    // last admin proof (`.artifacts/b9-08/page-redirects.txt`); the resolver decides (D32).
+    const leftovers = path.join(process.cwd(), '.artifacts', 'b9-08', 'page-redirects.txt');
+    const candidates = [
+      ...(process.env.E2E_REAL_PAGE_REDIRECTS ?? '').split(','),
+      ...(fs.existsSync(leftovers) ? fs.readFileSync(leftovers, 'utf8').split(/\r?\n/) : []),
+    ]
+      .map((candidate) => candidate.trim())
+      .filter((candidate) => /^\/[a-z0-9-]+$/.test(candidate));
+    let found: { from: string; to: string } | null = null;
+    for (const from of candidates) {
+      const answer = await get<{
+        type: string;
+        redirectTo: string | null;
+        entity: { type: string } | null;
+      }>(page, `/catalog/resolve?path=${encodeURIComponent(from)}`);
+      if (answer.type === 'REDIRECT' && answer.entity?.type === 'PAGE' && answer.redirectTo) {
+        found = { from, to: answer.redirectTo };
+        break;
+      }
+    }
+    if (!found) {
+      test.skip(
+        true,
+        'No renamed CMS page is known locally (the public API cannot list redirects): rename a page in the admin, then set E2E_REAL_PAGE_REDIRECTS=/its-old-slug.',
+      );
+      return;
+    }
+    const moved = await page.request.get(found.from, { maxRedirects: 0 });
+    expect(moved.status(), found.from).toBe(301);
+    expect(new URL(moved.headers().location ?? '', SITE).pathname).toBe(found.to);
+    const response = await page.goto(found.from);
+    expect(response?.status()).toBe(200);
+    await expect(page).toHaveURL(`${SITE}${found.to}`);
   });
 
   test('a made-to-order product links the cancellation page exactly when it is live', async ({
