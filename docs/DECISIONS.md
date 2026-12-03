@@ -1322,6 +1322,7 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
   and no module that uses it (or `src/lib/data/cart.ts`) is cached. Proved red with a probe.
 * **Consequence.** Prompt 10 extends the client to `cus` endpoints and decides what the server
   does with an expired access cookie (the silent-guest trap: the server must not refresh).
+  *Done in Prompt 10: D54 (the session, the trap), D55 (the sign-in and account forms).*
 
 ## D51 — Cart concurrency without a working `version` (Prompt 09, BC-24)
 
@@ -1452,3 +1453,185 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
   0.12 s and publish 0.08 s (BC-23: publishing re-stamps the date). Since BC-23's fix (backend
   `b358026`) the unpublish → Publish now row restores fully: re-run in Prompt 10 fix-up 0.4
   (0.07 s and 0.06 s; `publishedAt` and the new-arrivals order unchanged, D48).
+
+## D54 — The customer session: who is asking, the silent-guest trap, one refresh at a time (Prompt 10)
+
+* **Context.** Lead decisions 1, 4 and 5 of Prompt 10, within D6 (the server never refreshes a
+  session and never forwards `cw_cus_rt`). Facts at backend `bf82c0b`: the API's optional auth
+  turns any bad token into a guest without saying so (`optionalAuth.ts:17-18`), so a cart or
+  wishlist read can never reveal an expired session; refresh rotates the token with **no grace
+  window**, so two refreshes with one token are reuse, which revokes the whole family and clears
+  the cookies (`token.service.ts:179-248`); customer routes re-check the account on every request
+  (`authenticate.ts:59-90`).
+* **Decision.**
+  * **Who is asking** (`resolveCustomer`, `src/lib/account/session.ts`, never cached). No access
+    cookie: a guest, or "refresh" when the refresh cookie is present (the personal client notes
+    that it is there and never forwards it). An access cookie: `GET /auth/me` → the customer;
+    `ACCOUNT_DISABLED` / `ACCOUNT_LOCKED` → blocked (the login page with its reason); another 401
+    → "refresh" (a guest without a refresh cookie); anything else → "failed" (a calm "we couldn't
+    load this" with a retry, never a guest page).
+  * **The trap** (decision 4). A personal page (`/account/*`, `/cart`, `/wishlist`) in "refresh"
+    renders "Signing you in…" (noindex, no-store). Its script calls
+    `ensureSession({ since: performance.timeOrigin })` and `location.replace`s the same URL with
+    `signed=1`; a page that is still trapped with `signed=1` stops there, so it can never reload
+    in a loop. Without JavaScript it says "Please sign in again" with the login and `next`.
+  * **Before the page renders** (`src/proxy.ts`, step 5). `/account/*` (not the sign-in pages)
+    without any customer cookie is a real 307 to `/account/login?next=…` with `Cache-Control:
+    private, no-store`. The proxy asks only whether a cookie is present
+    (`src/lib/account/cookies.ts`); only the personal client reads a value. Needed because a
+    page streams, so its own `redirect()` keeps status 200 (D21); the page-level redirect stays
+    for what the proxy cannot see (an expired or blocked session).
+  * **The browser session** (`src/lib/session/browser-session.ts`). Loaded only when the readable
+    CSRF cookie says a customer is signed in, so guests never download it. `ensureSession()` runs
+    before every non-public browser call (`browserRequest`) and before every account form the
+    island sends. It is single-flight: one promise per tab, and `navigator.locks`
+    (`cw-customer-refresh`) across tabs. Inside the lock a tab skips the refresh when another tab
+    refreshed after it started, or (without `since`) when the access cookie still has 60 s left.
+  * **The session hint**: `cw:session` = `<expiresAt>:<refreshedAt>` in localStorage
+    (`shopper-hints.ts`, RULES §8). Two times only: no token, no identity.
+  * **Only a 401 ends a session in the browser.** A refused refresh (reuse, expired, revoked,
+    disabled) clears the hints and goes to the login with its reason: "For your safety we signed
+    you out on this device" for `TOKEN_REUSE`. A 403 (CSRF, or the dev stack's CORS) or a network
+    error never signs anyone out.
+* **Evidence.**
+  * Fake API (its refresh takes 150 ms, so tabs that do not wait for each other overlap): the trap
+    with and without JavaScript (`cw_cus_at` deleted on `/account`, `/cart`, `/wishlist`); two
+    tabs refreshing at once stay signed in; a replayed refresh token → signed out, told why, hints
+    cleared.
+  * Local stack (e2e:real): the trap on `/account/orders`.
+  * Unit tests: `src/lib/account/account.test.ts`, `src/lib/session/browser-session.dom.test.ts`,
+    `src/proxy.test.ts`.
+* **Consequence.** Prompt 11's browser calls go through `browserRequest`, so they get
+  `ensureSession` for free; a checkout page rendered on the server uses `accountState` /
+  `resolveCustomer`.
+
+## D55 — Sign-in and account forms: PRG handlers, closed codes, the explicit merge (Prompt 10, BC-26)
+
+* **Context.** Lead decisions 3, 6 and 7. Every sign-in and account form must work without
+  JavaScript, never put a password in a URL, never confirm that an account exists, and tell the
+  shopper what happened to the guest cart. Fact 5: login, register and OTP verify merge a guest
+  cart they are sent, but **discard the report** (`customer-auth.service.ts:79-102`).
+* **Decision.**
+  * **Handlers**: `POST /_cw/auth/{login|register|logout|forgot|reset|otp-request|otp-verify}`
+    and `POST /_cw/account/{profile|password|address-create|-update|-delete|-default}`
+    (`src/lib/account/forms.ts`). They are same-origin only (as D50), take an 8 KB form body, and
+    check fields against the shared schemas' rules before any call. They call the API through the
+    personal client, relay its `Set-Cookie` unchanged, and answer a 303 to the page with closed
+    codes (`done`, `problem`, `field`, `max`; never text from the address, `resultOf`). With
+    JavaScript the island asks for JSON and shows the same words in place, so nothing typed is
+    lost; the server sends the words (`message`), so the island carries no word table.
+  * **The same answer for any account**: one sentence for every failed login; forgot-password
+    always answers "sent" (only a rate limit or an outage is said); an existing email at register
+    is the API's `CONFLICT` in our words. Passwords are read from the body, sent to the API, and
+    written nowhere else. The reset page carries the emailed token in its URL, so it is
+    `referrer: no-referrer`.
+  * **The merge**: sign-in calls login or register **without** `cw_cart` (`anonymousSession`).
+    Then, with the guest cookie and the cookies just issued (`sessionAfter`), it calls
+    `POST /cart/merge` and turns the report into closed codes (`mergeCodes`): `added`, `lowered`,
+    `skipped`, `coupon-kept`, `coupon-dropped`, `saved`. A personal destination gets
+    `?welcome=<codes>` (`new.` for a registration). The page says it once in words, never a stock
+    number; `PageNotice` then takes the codes out of the address and calls
+    `expectShopperData()`, so the badges count the customer's own cart and lists. A merge that
+    fails leaves the shopper signed in and the guest cart on its cookie.
+* **Evidence.**
+  * Fake API: every handler with and without JavaScript; a failed sign-in's address never holds
+    the password; the merge notice (pieces added, quantities lowered, saved pieces moved), once,
+    and the badges.
+  * Local stack (e2e:real): a guest cart merged through the API's explicit merge, said once on
+    `/cart`, `cw_cart` cleared, the API's cart holding the product.
+  * Unit tests: `src/lib/account/forms.test.ts`, `account.test.ts`.
+* **BC-26** (backend gap). WHY: the sign-in answer drops what the merge did, so a client must
+  sign in without the guest cookie and merge again to be able to tell the shopper. That is two
+  calls, and a window in which the guest cart is neither merged nor shown. ENDPOINT:
+  `POST /auth/login`, `/auth/register`, `/auth/otp/verify` (`customer-auth.service.ts:79-102`).
+  RESPONSE CHANGE: `mergeReport: CartMergeReportDto | null` beside `{customer, tokens}` (null when
+  no guest cart was sent). BACKWARD COMPATIBILITY: additive. TESTS: sign in with a guest cookie
+  whose cart has a line → the report says `added: 1` and the cookie is cleared; without one →
+  `null`. The storefront would then drop its second call (`signIn` in `forms.ts`).
+
+## D56 — Sign-out (Prompt 10)
+
+* **Decision** (lead decision 8). Sign-out is a POST form everywhere it appears (the account
+  sidebar, the phone account menu), so it works without JavaScript.
+  * With JavaScript it signs out from the browser (`signOut`, `POST /api/v1/auth/logout` without
+    `ensureSession`). The refresh cookie travels with that call, so the API ends this device's
+    whole session family.
+  * Without JavaScript the handler `POST /_cw/auth/logout` signs out with the access cookie's
+    session. The server holds no refresh cookie (D6), and the API revokes that session's family
+    (fact 12).
+  * Either way the API clears every customer cookie and the shopper lands on `/`. With
+    JavaScript the browser also clears `cw:cart`, `cw:wishlist` and `cw:session`, and the badges
+    with them (without JavaScript there are none); recently viewed stays.
+  * "Sign out everywhere else" is not built: the API has no customer sessions route (BC-27).
+    Changing the password signs every other device out (fact 14), and the security page says so.
+* **Evidence.** e2e on the fake API with and without JavaScript (session ended, badges cleared,
+  recently viewed kept); e2e:real signs out and `GET /auth/me` answers 401.
+* **BC-27** (backend gap). WHY: a customer cannot see where they are signed in, nor sign out a
+  lost phone without changing the password (lead decisions 8 and 9). ENDPOINT:
+  `GET /auth/sessions` and `DELETE /auth/sessions/{id}`, plus `POST /auth/sessions/revoke-others`
+  (customer + CSRF), like the admin's (`admin.routes.ts:363-386`). RESPONSE CHANGE: a list of
+  `{id, deviceLabel, createdAt, lastUsedAt, current}`. BACKWARD COMPATIBILITY: new routes.
+  TESTS: two sign-ins → two sessions, `current` on one; revoke-others → the other's refresh is
+  401 `TOKEN_INVALID`. The security page would then add the list and the button.
+
+## D57 — The account pages (Prompt 10)
+
+* **Pages** (decisions 1 and 9): `/account/login`, `/register`, `/forgot-password`,
+  `/reset-password`, `/otp`, and the account at `/account`, `/profile`, `/addresses` (`/new`,
+  `/{id}`), `/security`, `/orders` and `/orders/{number…}`. They are read per request and never
+  cached (`private, no-cache, no-store`), `noindex, nofollow`, and every link to them is
+  `prefetch={false}`. The sign-in pages never redirect, so there is no loop.
+  * Forms follow DESIGN_LANGUAGE §5.12: one column, labels above, help below, the API's password
+    rule said before submit, the password show/hide button inside the field (`aria-pressed`, only
+    with JavaScript), and a problem in one message above the form with its field marked and
+    focused.
+  * The account has a sidebar from 1024 px; on phones the home is the menu and every subpage
+    links back.
+* **Capabilities** (RULES §3.5). The forgot and reset pages show the form only when `/version`
+  reports a mail driver other than `log`, else how to reach the shop (from settings). `/account/otp`
+  exists only when the OTP driver is not `log`: otherwise the proxy answers a real 404 (the
+  capability is checked there, because the page streams, D21), and the login offers no code
+  sign-in.
+* **Addresses** (fact 18): default delivery and billing badges; edit, make default and remove
+  are text actions; the pincode fills the city and state through the public lookup (loaded only
+  when typed); the API's limit is said with its own number (`details.max`).
+* **Orders**: statuses in our words. The list goes a page at a time (`?page=`, Newer and Older
+  orders as plain links, from the API's `PaginationMeta`); the first version read only page 1,
+  so a 21st order was out of reach, fixed before release. An order's number is one segment:
+  `/account/orders/CW%2F2026-27%2F000123`, and the plain-slash form is accepted too. Its money
+  comes only from the API: the rows add up to its total; GST is a row only when it was added on
+  top, otherwise "Includes ₹x GST" under the total.
+  * An unknown order shows the branded not-found with status 200: the page streams (D21) and the
+    proxy cannot know a customer's orders. It is noindex and never cached.
+* **The account link** in the header goes to `/account` (`prefetch={false}`), which sends a
+  guest to the login (D54).
+* **Measured.**
+  * JS: every account page is within `/` + 8.4 KB (cap + 10): `/account/login` 154.1 KB,
+    `/account` 153.3 KB, `/account/addresses/new` 155.0 KB, `/` 146.6 KB.
+  * HTML: 15–19 KB gzip on the fake API, 30–34 KB on the real stack (cap 40).
+  * On the real stack at 390 × 844 (4× CPU, 150 ms RTT, median of three cold runs):
+    `/account/login` LCP 2.01 s, CLS 0; `/account` LCP 1.00 s, CLS 0. At 1440, CLS 0.0007–0.0018
+    is the header's priority+ re-fit on every page (D25).
+  * The product page guard is unchanged.
+* **AG-1** (admin gap). WHY: staff cannot find, block or unblock a customer (fact 24), so a
+  blocked account can only be made in the database, and the block proof (Prompt 10 B5) had to
+  use the seed's blocked customer through the API. ENDPOINT (admin API and UI): `GET
+  /admin/customers` (search by email or phone), `GET /admin/customers/{id}`, and
+  `POST /admin/customers/{id}/status {status: ACTIVE|BLOCKED, reason}`, which revokes the
+  customer's sessions when blocking; a "Customers" screen with a Block / Unblock action. RESPONSE
+  CHANGE: new routes. BACKWARD COMPATIBILITY: additive. TESTS: block → the customer's next call
+  is 401 `ACCOUNT_DISABLED` and their sign-in says the account can't be used; unblock → sign-in
+  works.
+* **BC-28** (backend gap). WHY: with mail and OTP on `log` locally, a test cannot read a reset
+  token or a one-time code without the database or the API's logs (D49), so reset and OTP are
+  proved on the fake API only (decision 10). ENDPOINT: a development-only outbox,
+  `GET /dev/outbox?to={email|phone}` → the last message's token or code, mounted only when
+  `NODE_ENV` is not production and the driver is `log`. RESPONSE CHANGE: new route.
+  BACKWARD COMPATIBILITY: absent in production. TESTS: forgot-password → the outbox holds a
+  token that resets the password; in production the route is 404.
+* **BC-29** (backend gap). WHY: tests that create customers through the API cannot remove them
+  (decision 11); every e2e:real and e2e:dev run leaves an account behind (listed in
+  `docs/PROGRESS.md`), and shoppers cannot close their own account. ENDPOINT:
+  `DELETE /auth/me {password}` (customer + CSRF): anonymise or soft-delete the customer, revoke
+  every session, clear the cookies. RESPONSE CHANGE: new route. BACKWARD COMPATIBILITY: additive.
+  TESTS: delete → sign-in is 401 `INVALID_CREDENTIALS`; orders keep their frozen snapshot.

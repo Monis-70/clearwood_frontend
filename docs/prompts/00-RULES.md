@@ -220,7 +220,9 @@ shopping easier or strengthen ClearWood? If not, cut it.
   `jsonLd` made absolute; sitemap and robots proxied from the backend; real 404s and 301s.
 * **Security**:
   * No tokens or personal data in browser storage. `localStorage` holds only UI preferences
-    (dismissed announcement id, recent searches, pincode, cart/wishlist "exists" hints).
+    (dismissed announcement id, recent searches, pincode, cart/wishlist "exists" hints, recently
+    viewed product slugs) and, for a signed-in customer, `cw:session`: when the access cookie
+    expires and when a tab last refreshed it (two times, never a token or an identity; D54).
   * CSP per mode.
   * No third-party scripts, except Razorpay's script when checkout advertises it.
   * Render CMS HTML (RICH_TEXT, CUSTOM_HTML, help article bodies, FAQ answers) only after a
