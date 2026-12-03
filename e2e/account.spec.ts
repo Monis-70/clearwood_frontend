@@ -390,10 +390,11 @@ test.describe('sign-in and the account with JavaScript', () => {
     expect(rotated.status()).toBe(200);
     await context.clearCookies({ name: 'cw_cus_at' });
     await page.goto('/account');
-    await expect(page).toHaveURL(/\/account\/login\?next=%2Faccount&problem=signed-out-safety$/);
     await expect(problem(page, 'login')).toHaveText(
       'For your safety we signed you out on this device. Please sign in again.',
     );
+    // Said once: once the page is live the address keeps only `next` (PageNotice).
+    await expect(page).toHaveURL(/\/account\/login\?next=%2Faccount$/);
     expect(await page.evaluate(() => window.localStorage.getItem('cw:cart'))).toBeNull();
     expect(
       await page.evaluate(() => window.localStorage.getItem('cw:recently-viewed')),
@@ -533,6 +534,8 @@ test.describe('sign-in and the account with JavaScript', () => {
     await page.getByLabel('Full name', { exact: true }).fill('Meera Iyer');
     await page.getByLabel('Mobile number', { exact: true }).fill('9812345678');
     await page.getByLabel('Pincode', { exact: true }).fill('560001');
+    // City and state are required and come from the lookup: wait for them before submitting.
+    await expect(page.getByLabel('City', { exact: true })).toHaveValue('Bengaluru');
     await page
       .getByLabel('House, flat, building and street', { exact: true })
       .fill('7 Lavelle Road');
