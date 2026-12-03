@@ -57,7 +57,7 @@ export function AccountShell({
   children,
 }: {
   current: AccountSection;
-  heading: string;
+  heading: ReactNode;
   notice?: ReactNode;
   children: ReactNode;
 }) {

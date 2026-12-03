@@ -55,8 +55,13 @@ function AddressBlock({ title, address }: { title: string; address: OrderAddress
   );
 }
 
-/** Rows of money from the order itself (frozen at placement), each only when it has one. */
+/**
+ * Rows of money from the order itself (frozen at placement), each only when it has one. GST is a
+ * row only when it was added on top; when prices included it, it is a note under the total (as on
+ * the cart, D53), so the rows always add up to the API's total.
+ */
 function totals(order: OrderDto) {
+  const taxIncluded = order.breakdown?.pricesIncludeTax === true;
   return [
     { key: 'subtotal', label: 'Subtotal', paise: order.subtotalPaise, sign: '', show: true },
     {
@@ -67,7 +72,13 @@ function totals(order: OrderDto) {
       show: order.discountPaise > 0,
     },
     { key: 'shipping', label: 'Delivery', paise: order.shippingPaise, sign: '', show: true },
-    { key: 'tax', label: 'GST', paise: order.taxPaise, sign: '', show: order.taxPaise > 0 },
+    {
+      key: 'tax',
+      label: 'GST',
+      paise: order.taxPaise,
+      sign: '',
+      show: order.taxPaise > 0 && !taxIncluded,
+    },
     {
       key: 'rounding',
       label: 'Rounding',
@@ -104,7 +115,11 @@ export default async function OrderPage({
   return (
     <AccountShell
       current="orders"
-      heading={`Order ${data.orderNumber}`}
+      heading={
+        <>
+          Order <span className="whitespace-nowrap">{data.orderNumber}</span>
+        </>
+      }
       notice={<PageNotice text={null} tone="done" />}
     >
       <div className="flex flex-col gap-10" data-order-detail={data.orderNumber}>
@@ -173,6 +188,11 @@ export default async function OrderPage({
               <dd className="font-medium text-ink tabular">{formatPaise(data.grandTotalPaise)}</dd>
             </div>
           </dl>
+          {data.breakdown?.pricesIncludeTax === true && data.taxPaise > 0 ? (
+            <p className="mt-1 ml-auto max-w-sm text-right text-small text-ink-soft">
+              Includes {formatPaise(data.taxPaise)} GST
+            </p>
+          ) : null}
         </section>
         {data.shippingAddress || data.billingAddress ? (
           <section aria-labelledby="order-addresses" className="grid gap-6 sm:grid-cols-2">
