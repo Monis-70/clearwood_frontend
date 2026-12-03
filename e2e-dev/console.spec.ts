@@ -79,6 +79,19 @@ async function contentPaths(page: Page): Promise<string[]> {
   return [...pages, `/help/articles/${help.slug}`, `/enquiry/${menu.leadFormKey}`];
 }
 
+/** A word from a live product's name that the suggestions answer (D32: whatever the data is). */
+async function searchWord(page: Page): Promise<string> {
+  const response = await page.request.get('/api/v1/catalog/products?limit=20');
+  const items = ((await response.json()) as { data: { items: Array<{ name: string }> } }).data
+    .items;
+  for (const word of items.flatMap((item) => item.name.toLowerCase().split(/[^\p{L}\p{N}]+/u))) {
+    if (word.length < 4) continue;
+    const suggest = await page.request.get(`/api/v1/search/suggest?q=${encodeURIComponent(word)}`);
+    if (((await suggest.json()) as { data: unknown[] }).data.length > 0) return word;
+  }
+  throw new Error('No live product name that search suggests anything for, in the local data.');
+}
+
 test.describe('dev console (next dev, local stack)', () => {
   test('pages, the mega panel and the enquiry dialog log nothing', async ({ page, guard }) => {
     guard.allow(/status of 404/);
@@ -91,6 +104,18 @@ test.describe('dev console (next dev, local stack)', () => {
     guard.allow(MEDIA_HINT);
     for (const path of PAGES) await visit(page, path);
     for (const path of await contentPaths(page)) await visit(page, path);
+
+    // Prompt 08: search for a word from a live product's name (D32), zero results, the panel.
+    const word = await searchWord(page);
+    for (const path of [`/search?q=${encodeURIComponent(word)}`, '/search?q=zzqxv', '/search']) {
+      await visit(page, path);
+    }
+    await page.locator('a[data-search-trigger][aria-haspopup="dialog"]').first().click();
+    await page.getByRole('combobox', { name: 'Search furniture' }).pressSequentially(word);
+    await expect(page.getByRole('listbox')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Search' })).toBeHidden();
 
     await visit(page, '/');
     const nav = page.getByRole('navigation', { name: 'Main' });
