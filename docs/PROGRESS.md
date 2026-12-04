@@ -95,7 +95,8 @@ API's customers (`8e74368`).
 **Gates** (HEAD before the docs commit, `1af7dfd`): `npm run verify` green (426 tests in 58 files,
 8/8 gates, `/` 146.6 KB); `npm run e2e` 216/216 (product page 149.6 KB, `/cart` 150.2 KB, every
 account page at or under `/`); `npm run e2e:real` 39/39; `npm run e2e:dev` 5/5; every commit since
-`dab6138` typechecks and lints on its own. Next: Prompt 11 (checkout and orders), not started.
+`dab6138` typechecks and lints on its own. Next: Prompt 11 (checkout and orders), drafted (DRAFT,
+not run): `docs/prompts/11-checkout-orders.md`.
 
 ---
 
