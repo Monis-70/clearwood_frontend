@@ -173,11 +173,15 @@ async function registerCustomer(): Promise<{ email: string; password: string }> 
   });
   expect(response.status(), 'register').toBe(201);
   await api.dispose();
+  console.log(`e2e:dev customer left behind (no self-delete, BC-29): ${email}`);
   return { email, password };
 }
 
 test.describe('dev console (next dev, local stack)', () => {
   test('pages, the mega panel and the enquiry dialog log nothing', async ({ page, guard }) => {
+    // next dev compiles each route on its first visit, and the trace of this walk (~100 MB) is
+    // written inside the test's time: 180 s left no margin (2026-12-04).
+    test.slow();
     guard.allow(/status of 404/);
     // The dev stack's origin (:3301) is not in the local backend's CORS allowlist (:3001 and
     // :3101 are), so the product view beacon and the recently viewed rail's batch read (both
@@ -235,8 +239,31 @@ test.describe('dev console (next dev, local stack)', () => {
       await shopper.clean();
     }
 
-    // Prompt 10: the sign-in pages signed out, then a customer of the test's own (left behind:
-    // the API has no self-delete, BC-29) through the account and out again.
+    // Prompt 06: product pages (picked from the API, D32), a variant change and the lightbox.
+    for (const slug of await productSlugs(page)) {
+      await visit(page, `/products/${slug}`);
+      const option = page.locator('[role="radio"][aria-checked="false"]:not([aria-disabled])');
+      if ((await option.count()) > 0) {
+        await option.first().click();
+        await expect(page).toHaveURL(/variant=/);
+      }
+      const photo = page.getByRole('button', { name: /^Open photo 1 of/ });
+      if ((await photo.count()) > 0) {
+        await photo.click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toBeHidden();
+      }
+    }
+  });
+
+  /**
+   * Prompt 10, a test of its own (next dev compiles each account route on its first visit): the
+   * sign-in pages signed out, then a customer of the test's own (left behind: the API has no
+   * self-delete, BC-29) through the account and out again.
+   */
+  test('the sign-in and account pages log nothing', async ({ page, guard }) => {
+    guard.allow(MEDIA_HINT);
     for (const path of ['/account/login', '/account/register', '/account/forgot-password']) {
       await visit(page, path);
     }
@@ -264,23 +291,6 @@ test.describe('dev console (next dev, local stack)', () => {
       .getByRole('button', { name: 'Sign out' })
       .click();
     await expect(page).toHaveURL(/\/$/);
-
-    // Prompt 06: product pages (picked from the API, D32), a variant change and the lightbox.
-    for (const slug of await productSlugs(page)) {
-      await visit(page, `/products/${slug}`);
-      const option = page.locator('[role="radio"][aria-checked="false"]:not([aria-disabled])');
-      if ((await option.count()) > 0) {
-        await option.first().click();
-        await expect(page).toHaveURL(/variant=/);
-      }
-      const photo = page.getByRole('button', { name: /^Open photo 1 of/ });
-      if ((await photo.count()) > 0) {
-        await photo.click();
-        await expect(page.getByRole('dialog')).toBeVisible();
-        await page.keyboard.press('Escape');
-        await expect(page.getByRole('dialog')).toBeHidden();
-      }
-    }
   });
 
   test('@mobile pages, the drawer and the enquiry dialog log nothing', async ({ page, guard }) => {
