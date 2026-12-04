@@ -6,7 +6,7 @@
 
 ## 2026-12-04 — Prompt 10 fix-ups and Prompt 10 (sign-in and the account)
 
-**In progress.** Backend `main` `bf82c0b` (BC-23, BC-24 and BC-25 fixed). Baseline on `dab6138`
+**Complete.** Backend `main` `bf82c0b` (BC-23, BC-24 and BC-25 fixed). Baseline on `dab6138`
 (= `origin/main`): `npm run verify` green (379 tests in 55 files, 8/8 gates, `/` 146.6 KB);
 `npm run contracts:check -- --against-backend` failed as expected (`types/cart.ts` and the cart
 routes' source lines changed). The local stack was up (API ready, `/version` drivers `mail: log`,
@@ -36,7 +36,66 @@ routes' source lines changed). The local stack was up (API ready, `/version` dri
 gates, `/` 146.6 KB; `npm run e2e` 186 passed): A1 the personal client reaches the customer's own
 routes (`d25e90d`); A2 `safeNext`, the account words, `resolveCustomer` (`57da994`); A3 the form
 handlers with the explicit merge (`adb01a0`); A4 the browser session (`ad5af78`); A5 the fake
-API's customers (`8e74368`). Next: Part B, the pages.
+API's customers (`8e74368`).
+
+**Prompt 10 Part B** (D54–D57):
+* Pages: `b370738` the sign-in pages (login, register, forgot and reset, the one-time code; the
+  "contact us" state while mail is `log`); `c80a7ba` the account (home, profile, addresses,
+  security, orders, the order at `/account/orders/CW%2F…`); `a9c0f44` the trap on `/cart` and
+  `/wishlist` ("Signing you in…", never a guest by mistake) and the proxy's 307 for a guest's
+  `/account/*`; `2a8e102` `/account/otp` is a real 404 while OTP is `log` (decided in the proxy:
+  a page streams, D21), and only a 401 ends a session in the browser (the dev stack's CORS 403
+  does not).
+* Tests: `16433aa` 21 fake e2e tests (every §1 row with JavaScript off and on, axe on every page,
+  keyboard walks, the trap, two tabs refreshing at once, `TOKEN_REUSE`, the merge notice);
+  `057cf30` 8 baselines (login, register, account home, order detail at 1440 and 390);
+  `0a061ee` e2e:real (a customer of its own: sign-in, profile, an address with the API's
+  pincode autofill, the trap, sign-out; the seed's blocked customer) and e2e:dev; `76b91e9`
+  e2e:real: a guest cart merged on sign-in through the API's explicit merge (BC-26's way round).
+* Fixed after review: `28ff985` an order's GST is a note when prices include it and its number
+  never breaks (found in the captures); `c846ebe` the orders list goes a page at a time
+  (`?page=`, the API's `PaginationMeta`) instead of stopping at 20; `81ee924` the account's client
+  islands carried tailwind-merge (8.6 KB, against D20): the full e2e caught `/cart` at `/` +
+  12.3 KB; now `/cart` is 150.2 KB and every account page loads no more than `/`; Remove on an
+  address is red as designed; `e2dd923` two e2e waits (the login's notice before its address,
+  the pincode lookup before submitting); `733dcdf` the mini cart's two baselines re-recorded with
+  the page behind at the top (on an idle machine Playwright's click scrolled the sticky header's
+  link into view, 44 px at 390 and 94 px at 1440; under load it did not, so the 390 baseline
+  failed in the full suite; the drawer is pixel-identical).
+* B5 (admin UI only, D49; `.artifacts/b10/orders-proof.mjs`): Aarav's `CW/2026-27/000001`
+  "Return requested" → "Delivered": `/account/orders` showed it 0.6 s after the save; back to
+  "Return requested" 0.6 s, restored; `probe:local` identical. Drift: the order's timeline keeps
+  the two customer-visible steps. Blocking a customer is not possible in the admin (AG-1: no
+  customer screen; `/customers` has no page, the only related links are "Customer groups" and
+  "Carts & wishlists"); the seed's blocked customer is told the account can't be used (e2e:real).
+* B6: 54 captures in `.artifacts/screens/10/` (9 states × 6 widths) with `NOTES.md` (design
+  checklist); 4 of 8 image views.
+* B7 (real stack, final build): `/account/login` LCP 2.26 s (2.01 s in an earlier run), CLS 0;
+  `/account` LCP 1.33 s, CLS 0 (390 × 844, 4× CPU, 150 ms RTT); HTML 30–34 KB gzip; every account
+  page `private, no-cache, no-store` and `noindex, nofollow`; a guest's `/account` is a 307.
+* Production: `96f013b` `verify-production.sh` checks `/account/login` (200, noindex, private)
+  and `/account` without cookies (307 to the login, `private, no-store`); dry run on the local
+  build: the four account lines PASS (TLS, robots, the media origin and `/_cw/status` fail by
+  design locally). DEPLOY step 8.
+* Docs: `282a72f` D54–D57 with the gaps BC-26 (the sign-in answer drops the merge report), BC-27
+  (no customer sessions route), BC-28 (no dev outbox for reset and OTP), BC-29 (no self-delete)
+  and AG-1 (no admin customer screen or block); RULES §8 (`cw:session`).
+* e2e:dev: the account walk is a test of its own, and the long page walk is `test.slow()`: on
+  `next dev` it took 134–172 s of its 180 s, and writing its trace (~100 MB) counts too.
+* **Left behind** (the API has no self-delete, BC-29; never cleaned with SQL, D49):
+  `e2e-real-64573640-b29`, `e2e-real-ff6a66fa-03e`, `e2e-real-a15fa353-5cf`,
+  `e2e-real-d24ff232-603`, `e2e-real-e1a39c39-1af`, `e2e-real-b49b7665-be0`,
+  `e2e-measure-43164238-3`, `e2e-measure-fab312a6-6`, `e2e-measure-f939500d-f`,
+  `e2e-measure-af290890-e`, `e2e-captures-e32fdf75-f`, `e2e-dev-289e2321-cda`,
+  `e2e-dev-fa934ecf-53c`, `e2e-dev-542aa8d3-b3e` (all `@example.com`), and one
+  `e2e-dev-…@example.com` from the first e2e:dev run, which did not print its address yet. Each
+  e2e:real run adds two, each e2e:dev run one; none keeps a cart line (the merge test empties its
+  customer's cart).
+
+**Gates** (HEAD before the docs commit, `1af7dfd`): `npm run verify` green (426 tests in 58 files,
+8/8 gates, `/` 146.6 KB); `npm run e2e` 216/216 (product page 149.6 KB, `/cart` 150.2 KB, every
+account page at or under `/`); `npm run e2e:real` 39/39; `npm run e2e:dev` 5/5; every commit since
+`dab6138` typechecks and lints on its own. Next: Prompt 11 (checkout and orders), not started.
 
 ---
 

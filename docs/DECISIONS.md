@@ -1605,14 +1605,17 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
     proxy cannot know a customer's orders. It is noindex and never cached.
 * **The account link** in the header goes to `/account` (`prefetch={false}`), which sends a
   guest to the login (D54).
-* **Measured.**
-  * JS: every account page is within `/` + 8.4 KB (cap + 10): `/account/login` 154.1 KB,
-    `/account` 153.3 KB, `/account/addresses/new` 155.0 KB, `/` 146.6 KB.
+* **Measured** (final build).
+  * JS: every account page loads no more than `/` (cap `/` + 10 KB): `/account/login` 145.5 KB,
+    `/account` 144.7 KB, `/account/addresses/new` 146.0 KB, `/` 146.6 KB; `/cart` 150.2 KB
+    (`/` + 3.6). The account's client islands use `clsx`, not tailwind-merge (D20): before that
+    fix the full e2e caught `/cart` at `/` + 12.3 KB and the account pages carried 8.6 KB more.
   * HTML: 15–19 KB gzip on the fake API, 30–34 KB on the real stack (cap 40).
   * On the real stack at 390 × 844 (4× CPU, 150 ms RTT, median of three cold runs):
-    `/account/login` LCP 2.01 s, CLS 0; `/account` LCP 1.00 s, CLS 0. At 1440, CLS 0.0007–0.0018
-    is the header's priority+ re-fit on every page (D25).
-  * The product page guard is unchanged.
+    `/account/login` LCP 2.26 s (2.01 s in an earlier run of the same build), CLS 0; `/account`
+    LCP 1.33 s, CLS 0. At 1440 LCP is under 0.2 s; CLS 0.0007–0.0018 is the header's priority+
+    re-fit on every page (D25).
+  * The product page guard is unchanged (149.6 KB).
 * **AG-1** (admin gap). WHY: staff cannot find, block or unblock a customer (fact 24), so a
   blocked account can only be made in the database, and the block proof (Prompt 10 B5) had to
   use the seed's blocked customer through the API. ENDPOINT (admin API and UI): `GET
