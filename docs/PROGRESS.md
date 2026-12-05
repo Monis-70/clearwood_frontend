@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-12-05 — Prompt 11 fix-ups and Prompt 11 (checkout and orders)
+
+**In progress.** Backend `main` `41c3394` (Phase 0 of the backend's production program, 9 commits
+on `bf82c0b`; not on origin yet: the backend's `origin/main` is `bf82c0b`). Baseline `14aebe0`
+(= `origin/main`, Prompt 10 done). The local stack was up (`/version`: `payment: mock`,
+`shipping: manual`, `mail` and `otp` `log`; admin on :3000; `npm run dev` on :3001).
+
+**Part 0, fix-ups**:
+* 0.1: contracts re-pinned to backend `41c3394` (`npm run contracts:sync`), **formatting only**:
+  Prettier re-wrapped `cms/blockRegistry.ts`, `enums.ts`, `schemas/cms.ts` and
+  `schemas/fulfilment.ts` (backend `docs/CONTRACT_CHANGES.md`, `f885878`); 119 public routes, the
+  route inventory identical apart from source lines; `contracts:check` green in both modes,
+  `coverage:check` green.
+
+---
+
 ## 2026-12-04 — Prompt 10 fix-ups and Prompt 10 (sign-in and the account)
 
 **Complete.** Backend `main` `bf82c0b` (BC-23, BC-24 and BC-25 fixed). Baseline on `dab6138`

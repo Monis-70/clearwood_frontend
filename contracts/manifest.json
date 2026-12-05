@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "backend": {
-    "commit": "bf82c0b12c755fab8e2615e54df2b9eb0b488b21",
-    "shortCommit": "bf82c0b",
+    "commit": "41c3394f70ddda43f026a8e124e95f79f1f04561",
+    "shortCommit": "41c3394",
     "branch": "main",
     "merged": true,
     "dirty": false,
@@ -11,19 +11,19 @@
   "shared": {
     "source": "shared/src",
     "files": {
-      "cms/blockRegistry.ts": "7395b22a71357e58ca990ac7018ba2a539cf513174c92c49b2868ee324db16cb",
+      "cms/blockRegistry.ts": "cb27f301667da75aa3e7e9a791f663c50ccda8e2974753864859d8807fadf208",
       "constants.ts": "a519708ef70688ab4144653efb805eb4a6aa9c30dc370ac4e62515ca3367e368",
-      "enums.ts": "29c3f612273305ca6e52255702ca0ec03e6dc337c430f7cc488ff4b98659af24",
+      "enums.ts": "c30a6980ee9c1cc606ee0c653bfeda7d6853028fb0570ef11c9a94e016970d2b",
       "index.ts": "41aceca7a8f30c3ad71488ae4dd037197cf93650cb4e6d7d3300c5f2e0df3bba",
       "money.ts": "7e2cd6eb746b38d1382a07b91fde47e9a888d84ce361e081ae8bd5ae70b3b872",
       "schemas/auth.ts": "dbe58a3bddef5e34972137da4a6404ba20209c179de5956bcc95735e93fd6f50",
       "schemas/cart.ts": "a0dd8a05a66987d1bbe414ef766809de8f5e78972294a55e1f698882b2c73cae",
       "schemas/catalog.ts": "d638a826edd864255a1e98c3a8814f2b558ffa02389605daf661076e98e6f87b",
       "schemas/catalogAdmin.ts": "ded23f565b4e9513d081215f5e41bcc53248f214a64be9cdc90bc10ce3941cbc",
-      "schemas/cms.ts": "54b61814cbcc928a6491d15dd125a557e9788c7542725a8e9eadddeb69af5a44",
+      "schemas/cms.ts": "2f67cc7ad2800209fa3bdb7dfcd0c45c7b8ee7ea1671c628eb7d38e3960ec215",
       "schemas/common.ts": "8c5d4529dbe03bdad725cf82eb45e7cfd59029bf2fcc95c64206e01361e28333",
       "schemas/enquiry.ts": "d8fe6b1165c2004d1bd923319150cf71dc37abc4eeacb218c8358a068977ab9a",
-      "schemas/fulfilment.ts": "1ea4fa11d6ef6f3781b6712fb69fdd72e7c41ed3a916edb976854ca5091eb5e9",
+      "schemas/fulfilment.ts": "c46c2d37ea108e82534c465fa9556438ad24670505bea038efeb65ca24495114",
       "schemas/media.ts": "af95e87a0d9b04396e3c71f832a9edb4ad94c6bb58944bc9f9083591e2681ec3",
       "schemas/order.ts": "9ba661f3955eb8fcbf80390624800c187125162442d783ff0ccc8b1db50f47bf",
       "schemas/pricing.ts": "95946f1d2d0506a9d6165205778a5636b47b7d34f3aeedb202aafbdac79b2f39",
@@ -43,7 +43,7 @@
   },
   "inventory": {
     "file": "contracts/route-inventory.json",
-    "sha256": "8a3bea1ff953a2030c2656314fdf2f7077c6487415e4dee55077d8fb3c25de89",
+    "sha256": "438d99cc472abf2e78df510f507a782f9bff96fe638910b5f44053b525d86e9f",
     "routes": 119,
     "excludedAdminRoutes": 319
   }
