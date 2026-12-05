@@ -41,8 +41,8 @@ as written. Finish with the handoff it specifies.
 | 08 | [08-search.md](08-search.md): search combobox and results | `frontend_clearwood` | **DONE** (2026-12-03): after the Prompt 07 fix-ups (D46); `npm run verify`, `npm run e2e`, `npm run e2e:dev` and `npm run e2e:real` green; B9 proofs restored; see `docs/PROGRESS.md` | lead + reviewer |
 | 09 | [09-cart-wishlist.md](09-cart-wishlist.md): cart and wishlist | `frontend_clearwood` | **DONE** (2026-12-03): after the fix-ups (BC-21 thumbnails, BC-22 re-proved, D49); `npm run verify`, `npm run e2e`, `npm run e2e:dev` and `npm run e2e:real` green; B9 proofs restored; see `docs/PROGRESS.md` | lead |
 | 10 | [10-auth-account.md](10-auth-account.md): sign-in and the account | `frontend_clearwood` | **DONE** (2026-12-04): after the fix-ups (BC-24 `If-Match`, BC-25 `droppedCoupon`, BC-23 re-proved); `npm run verify`, `npm run e2e`, `npm run e2e:dev` and `npm run e2e:real` green; B5 proof restored; gaps BC-26–BC-29 and AG-1 (D54–D57); see `docs/PROGRESS.md` | lead |
-| 11 | [11-checkout-orders.md](11-checkout-orders.md): checkout and orders | `frontend_clearwood` | READY (2026-12-05): finalised from the draft with the lead's 12 decisions; backend facts verified at `41c3394` | lead + reviewer |
-| 12 | hardening-launch | `frontend_clearwood` | PLANNED | lead + reviewer |
+| 11 | [11-checkout-orders.md](11-checkout-orders.md): checkout and orders | `frontend_clearwood` | **DONE** (2026-12-05): after the fix-ups (contracts at backend `41c3394`, the D57 rulings); `npm run verify`, `npm run e2e`, `npm run e2e:dev` and `npm run e2e:real` green; B7 proofs restored (orders listed); gaps BC-30–BC-37 and AG-2 (D58–D63); see `docs/PROGRESS.md` | lead + reviewer |
+| 12 | [12-hardening-launch.md](12-hardening-launch.md): hardening and launch | `frontend_clearwood` | DRAFT (2026-12-05): scope and what Prompt 11 carries in; the lead finalises it | lead + reviewer |
 
 **Order**: 01 ✓ → 02A ✓ → 03 ✓ → 03B ✓ → 05 ✓ → 06 ✓ → 07 ✓ → 08 ✓ → **09** → 10 → 11 → 12, with 02B in
 a backend window any time before 09. Real photos come later from the owner, through the admin; no

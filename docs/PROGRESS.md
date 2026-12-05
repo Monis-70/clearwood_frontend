@@ -6,10 +6,12 @@
 
 ## 2026-12-05 — Prompt 11 fix-ups and Prompt 11 (checkout and orders)
 
-**In progress.** Backend `main` `41c3394` (Phase 0 of the backend's production program, 9 commits
+**Complete.** Backend `main` `41c3394` (Phase 0 of the backend's production program, 9 commits
 on `bf82c0b`; not on origin yet: the backend's `origin/main` is `bf82c0b`). Baseline `14aebe0`
 (= `origin/main`, Prompt 10 done). The local stack was up (`/version`: `payment: mock`,
-`shipping: manual`, `mail` and `otp` `log`; admin on :3000; `npm run dev` on :3001).
+`shipping: manual`, `mail` and `otp` `log`; admin on :3000; `npm run dev` on :3001). Final gates:
+`npm run verify` green (461 tests in 60 files, 8/8 gates, `/` 146.6 KB), `npm run e2e` 243 passed
+on a fresh stack, `npm run e2e:dev` 6 passed, `npm run e2e:real` 41 passed.
 
 **Part 0, fix-ups**:
 * 0.1: contracts re-pinned to backend `41c3394` (`npm run contracts:sync`), **formatting only**:
@@ -32,7 +34,71 @@ gates; `npm run e2e` 200 passed, the one failure the account axe walk running pa
 suite's load (it passes alone; now `test.slow()`)): A1 the personal client reaches checkout and
 tracking (`6117e7c`); A2 the payment choice, the price change, the words and the place lock
 (`34beb50`); A3 the handlers and the invoice (`e67e6d3`); A4 the fake API's checkout, tracking,
-shipments, documents and invoice (`b58f894`). Next: Part B, the pages.
+shipments, documents and invoice (`b58f894`).
+
+**Prompt 11 Part B** (D58–D63):
+* Pages: `5b893f2` the address fields shared with the address book (a name prefix for billing, no
+  `required` on fields CSS may hide; the lookup fills prefixed fields; ActionForm keeps its
+  problem's code as `data-problem`); `1380da2` `/checkout` (a guest's contact and address, a
+  customer's book default first or a new address, billing the same unless unticked, the note) and
+  `/checkout/{id}` (the pieces, the session's money, the estimate, Change address, cash on delivery
+  or the assisted-order panel, Place order with one key per render); `4fb06e5` the confirmation
+  and `/track-order`; `4ab6a08` the account's order: its shipments and "Download invoice";
+  `6c4f329` checkout live (the cart and the mini cart lead with Checkout; "Rather talk to us?"
+  stays on the cart page).
+* Found while building, decided: a page `redirect()` under Cache Components only works with
+  JavaScript (probed: 200, no `Location`, no refresh), so checkout's "go to the cart" is a 0 s
+  refresh with a link (D58); a no-JavaScript server action loses its `useActionState` answer on
+  resume, so tracking without JavaScript answers with a 303 to a two-minute answer id (D61); a
+  customer's new address is checked with the public serviceability first, so one init would refuse
+  is never saved.
+* Tests: `0e97f39` 21 fake e2e tests (every §1 row with JavaScript off and on, axe on every page
+  and state, a keyboard walk, a double click and a double submit → one order each, the trap,
+  budgets); `68a3ef0` six checkout baselines (details, review, confirmation at 1440 and 390) and
+  eight re-recorded on purpose (cart, cart with issues and mini cart lead with Checkout, decision
+  10; the account's order shows its shipment and invoice link, allowed once); `0bc473e` e2e:real
+  (decision 12) and e2e:dev.
+* Fixed after review: `2b185d6` the real-stack captures showed every line as "A piece in your
+  cart": the API numbers a breakdown's lines `L1`, `L2`… and pairs them with the cart's lines by
+  position; checkout now does the same (guarded by product and variant), the fake API numbers its
+  lines like the API, and e2e:real checks the names; `5862d86` a space between a shipment's status
+  and its number (screen readers).
+* B7 (admin UI only, D49; `.artifacts/b11/proofs/proofs.mjs`), every row PASS:
+
+  | Change (admin UI) | Storefront | After | Restored |
+  | --- | --- | --- | --- |
+  | Chai Balcony Table (natural) ₹6,499 → ₹7,499 while a guest was on the review | "The total changed from ₹8,258 to ₹9,438", "Place order at ₹9,438", placed `CW/2026-27/000007` at ₹9,438 | 0.6 s | price emptied back to the base |
+  | "Cancel order" on the guest's `000007` | `/track-order` (the guest's email) "Confirmed" → "Cancelled" | 0.4 s | cancelled |
+  | `000008` (a customer's) → Processing | `/account/orders/{n}` and `/track-order` say "Being prepared" | 0.3 s | cancelled below |
+  | "Ship items" (manual, draft) and "Issue tax invoice" | the shipment listed; "Download invoice" → `INV/2026-27/000001`, 200 `application/pdf`, private no-store | 0.5 s, 0.3 s | the invoice cannot be withdrawn (listed) |
+  | "Cancel order" on `000008` | "Cancelled" | 0.3 s | stock 17 → 19 through "Adjust stock" (cancel returns none: A-039, AG-2) |
+
+* Orders placed on the local stack (all cancelled): `CW/2026-27/000006` and `000009` (e2e:real,
+  each one unit of Arjun Wingback Lounge Chair that cancel does not return, A-039; one order each
+  from a double click and two plain-form submits of the same attempt), `000007` (the proofs' one
+  guest order) and `000008` (the proofs' customer order, with draft shipment `CWS/2026-27/000005`
+  and invoice `INV/2026-27/000001`).
+* B8: 54 captures in `.artifacts/screens/11/` (9 states × 6 widths), contact sheets and
+  `NOTES.md` (design checklist); six of eight image views.
+* B9 (real stack, final build): `/checkout` LCP 1.38 s, CLS 0; the review LCP 1.28 s, CLS 0
+  (390 × 844, 4× CPU, 150 ms RTT); JS: every checkout page loads less than `/` (145.8, 145.2,
+  144.8, 145.4 KB vs 146.6); HTML 31–36 KB gzip; the product page 149.6 KB; every checkout page
+  `private, no-cache, no-store`, noindex, `strict-origin-when-cross-origin`.
+* B11 `e98b6d7`: `verify-production.sh` checks `/checkout` without cookies (307 to `/cart`,
+  `private, no-store`) and `/track-order` (200, noindex, never public); the four lines pass on the
+  local build.
+* Gaps (D63): BC-30 to BC-37 and AG-2; BC-5, BC-9 and BC-29 referenced. Prompt 12 has a DRAFT
+  (`docs/prompts/12-hardening-launch.md`).
+* Left behind (BC-29, no self-delete): customers `e2e-real-af9eafbf-654@example.com` (a first
+  e2e:real attempt that reached another session's server, below; one piece in its cart),
+  `e2e-real-4b5d13c2-56c`, `e2e-real-c58dc010-f81`, `e2e-real-9cc9c456-d6d`,
+  `e2e-real-2468a423-5f1`, `proof11-customer-mxaey4ll`, `e2e-captures-3d84ee06-3`,
+  `e2e-captures-a7f05d48-7`, `e2e-captures-7a6c4e61-e` and `e2e-dev-e9462b07-811` (all
+  `@example.com`); the guest checkout sessions of the measurements and captures stay ACTIVE (no
+  expiry jobs, A-028), their carts emptied.
+* Environment: another session on this machine ran Prompt 10's e2e:real twice from its own copy
+  (`C:\Users\mansuri.268\cw-sf-14aebe0`) and held :3101 meanwhile; this session waited for it
+  rather than stop it.
 
 ---
 
