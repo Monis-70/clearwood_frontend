@@ -4,13 +4,14 @@ import { NextResponse } from 'next/server';
 
 import type { AddressDto } from '@shared/types/cart';
 import type { CheckoutSessionDto, PlaceOrderResultDto } from '@shared/types/order';
-import type { PriceBreakdown } from '@shared/types/pricing';
+import type { PriceBreakdown, ServiceabilityResult } from '@shared/types/pricing';
 
 import { addressBody } from '@/lib/account/forms';
-import { accountRoutes, checkoutRoutes } from '@/lib/api/endpoints';
+import { accountRoutes, checkoutRoutes, pricingRoutes } from '@/lib/api/endpoints';
 import { currentSession, personalRequest, type PersonalSession } from '@/lib/api/personal';
+import { serverGet } from '@/lib/api/server';
 import { isSameOrigin } from '@/lib/cart/forms';
-import { CART_PATH, CHECKOUT_PATH } from '@/lib/urls';
+import { CART_PATH, CHECKOUT_PATH, checkoutPath, placedPath } from '@/lib/urls';
 
 import { changedLines, PLACE_KEY, sessionIdOf, tenDigitMobile } from './model';
 import { oneAtATime } from './place-lock';
@@ -41,9 +42,7 @@ interface Outcome {
   retry?: boolean;
 }
 
-const reviewPath = (id: string) => `${CHECKOUT_PATH}/${encodeURIComponent(id)}`;
-export const placedPath = (id: string, orderNumber: string) =>
-  `${reviewPath(id)}/placed?order=${encodeURIComponent(orderNumber)}`;
+const reviewPath = checkoutPath;
 
 function withQuery(path: string, params: Record<string, string | undefined>): string {
   const url = new URL(path, 'http://storefront.invalid');
@@ -90,6 +89,18 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /* ------------------------------------------------------------------ details (decisions 1, 2) */
 
+/** The public check init itself makes; unknown (the call failed) counts as yes: init decides. */
+async function deliversTo(pincode: string): Promise<boolean> {
+  try {
+    const { data } = await serverGet<ServiceabilityResult>(pricingRoutes.serviceability, {
+      params: { pincode },
+    });
+    return data.isServiceable !== false;
+  } catch {
+    return true;
+  }
+}
+
 async function detailsOutcome(fields: Fields, session: PersonalSession): Promise<Outcome> {
   const fail = (problem: CheckoutProblem, field?: string, extra: Record<string, string> = {}) => ({
     location: withQuery(CHECKOUT_PATH, { problem, ...extra }),
@@ -134,9 +145,13 @@ async function detailsOutcome(fields: Fields, session: PersonalSession): Promise
   let shippingAddressId = chosen === 'new' ? null : chosen;
   try {
     if (customer && shipping && 'body' in shipping) {
-      // "Or adds one to it" (decision 1): a customer's new address joins the book first.
+      // "Or adds one to it" (decision 1): a customer's new address joins the book first, unless
+      // init would refuse its pincode anyway (the same `shippingService.serviceability`, F9).
       const key = PLACE_KEY.test(fields.key ?? '') ? fields.key : undefined;
       if (!key) return fail('failed');
+      if (!(await deliversTo(String(shipping.body.pincode ?? '')))) {
+        return fail('not-serviceable', 'pincode');
+      }
       const created = await personalRequest<AddressDto>(accountRoutes.createAddress, session, {
         body: shipping.body,
         idempotencyKey: key,

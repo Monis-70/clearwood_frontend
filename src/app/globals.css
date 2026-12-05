@@ -680,6 +680,19 @@ html.js .cw-no-js {
 }
 
 /*
+ * Prompt 11 (D58): checkout's disclosures, in CSS so they work without JavaScript. The billing
+ * fields show while "same as delivery" is unticked; a customer's new-address fields while "A new
+ * address" is chosen; the assisted-order help under the pincode while the form's problem
+ * (`data-problem`, ActionForm) is "not-serviceable". Hidden fields never carry `required`: the
+ * handler checks them.
+ */
+.cw-billing:has(input[name='billingSame']:checked) .cw-billing-fields,
+.cw-ship:not(:has(input[name='addressId'][value='new']:checked)) .cw-ship-new,
+form:not([data-problem='not-serviceable']) .cw-pincode-help {
+  display: none;
+}
+
+/*
  * Prompt 09 B4 (D52): the wishlist heart. Server HTML on every card and beside "Add to cart",
  * shown only when JavaScript runs (`html.js`: without it a heart could not work, RULES §3.3) and
  * made to work by the header's lazy wiring. The icon is a mask drawn once here, so no card carries

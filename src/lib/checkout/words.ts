@@ -66,10 +66,16 @@ export function priceChangeWords(fromPaise: number, toPaise: number): string {
     : `The total changed from ${formatPaise(fromPaise)} to ${formatPaise(toPaise)}.`;
 }
 
+/** The API's delivery estimate in days ("3–6 days", "1 day"), when it gave one. */
+export function etaDays(min: number | null, max: number | null): string | null {
+  if (!min && !max) return null;
+  if (min && max && min !== max) return `${min}–${max} days`;
+  const days = max ?? min ?? 0;
+  return `${days} ${days === 1 ? 'day' : 'days'}`;
+}
+
 /** The delivery estimate in days, when the API gave one. */
 export function etaWords(min: number | null, max: number | null): string | null {
-  if (!min && !max) return null;
-  if (min && max && min !== max) return `Delivery in ${min}–${max} days`;
-  const days = max ?? min ?? 0;
-  return `Delivery in ${days} ${days === 1 ? 'day' : 'days'}`;
+  const days = etaDays(min, max);
+  return days ? `Delivery in ${days}` : null;
 }

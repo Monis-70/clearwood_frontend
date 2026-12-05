@@ -83,6 +83,9 @@ describe('details (decisions 1 and 2)', () => {
     const calls: string[] = [];
     let initBody: Record<string, unknown> = {};
     server.use(
+      http.get(`${API}/shipping/serviceability/560001`, () =>
+        ok({ pincode: '560001', isServiceable: true, codAvailable: true }),
+      ),
       http.post(`${API}/me/addresses`, ({ request }) => {
         calls.push(`address ${request.headers.get('idempotency-key')}`);
         return ok({ id: 'addr_9' }, 201);
@@ -117,6 +120,32 @@ describe('details (decisions 1 and 2)', () => {
     expect(response.headers.get('location')).toBe(
       '/checkout?problem=not-serviceable&field=pincode',
     );
+  });
+
+  it('a customer’s new address we cannot deliver to is never added to the book', async () => {
+    jar = CUSTOMER;
+    let created = false;
+    server.use(
+      http.get(`${API}/shipping/serviceability/900001`, () =>
+        ok({ pincode: '900001', isServiceable: false, codAvailable: false }),
+      ),
+      http.post(`${API}/me/addresses`, () => {
+        created = true;
+        return ok({ id: 'addr_9' }, 201);
+      }),
+    );
+    const response = await post('details', {
+      addressId: 'new',
+      ...ADDRESS,
+      pincode: '900001',
+      phone: '9812345678',
+      billingSame: 'on',
+      key: KEY,
+    });
+    expect(response.headers.get('location')).toBe(
+      '/checkout?problem=not-serviceable&field=pincode',
+    );
+    expect(created).toBe(false);
   });
 
   it('a missing contact never reaches the API', async () => {
