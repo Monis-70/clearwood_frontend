@@ -3,6 +3,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { EMPTY_FINISH } from './fake-api/fixtures';
 import { FIXTURE_ORDER, signIn } from './support/account';
 import { LOUNGE, SHELF, SOFA, TABLE, add, save, share, steer } from './support/cart';
+import { PLACED, guestReview, placeButton } from './support/checkout';
 import { expect, test } from './support/guard';
 import { SHOT, SHOT_WITH_HEARTS, settle } from './support/settle';
 
@@ -391,6 +392,68 @@ test.describe('visual baselines, sign-in and the account (390)', () => {
     test(`@mobile account: ${name} (390)`, async ({ page }) => {
       await openAccountPage(page, signedIn, path);
       await expect(page).toHaveScreenshot(`${name}-390.png`, { ...SHOT, fullPage: true });
+    });
+  }
+});
+
+/**
+ * Prompt 11 B10: checkout on the fake API, each test its own guest with two pieces: the details,
+ * the review and the confirmation (its number masked: every run places a new order).
+ */
+const CHECKOUT_STAGES = ['details', 'review', 'placed'] as const;
+
+async function openCheckout(page: Page, stage: (typeof CHECKOUT_STAGES)[number]) {
+  await add(page, LOUNGE);
+  await add(page, SHELF);
+  if (stage === 'details') await page.goto('/checkout');
+  else await guestReview(page);
+  if (stage === 'placed') {
+    await placeButton(page).click();
+    await page.waitForURL(PLACED);
+  }
+  // At 390 the summary's thumbnails sit below the form and load lazily: scroll past them first.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect
+    .poll(() =>
+      page
+        .locator('img')
+        .evaluateAll((images) =>
+          images.every(
+            (img) =>
+              (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0,
+          ),
+        ),
+    )
+    .toBe(true);
+  await page.evaluate(async () => {
+    window.scrollTo(0, 0);
+    await document.fonts.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+}
+
+const checkoutShot = (page: Page) => ({
+  ...SHOT,
+  fullPage: true,
+  mask: [page.locator('[data-order-number]')],
+});
+
+test.describe('visual baselines, checkout (1440)', () => {
+  for (const stage of CHECKOUT_STAGES) {
+    test(`checkout: ${stage} (1440)`, async ({ page }) => {
+      await openCheckout(page, stage);
+      await expect(page).toHaveScreenshot(`checkout-${stage}-1440.png`, checkoutShot(page));
+    });
+  }
+});
+
+test.describe('visual baselines, checkout (390)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  for (const stage of CHECKOUT_STAGES) {
+    test(`@mobile checkout: ${stage} (390)`, async ({ page }) => {
+      await openCheckout(page, stage);
+      await expect(page).toHaveScreenshot(`checkout-${stage}-390.png`, checkoutShot(page));
     });
   }
 });
