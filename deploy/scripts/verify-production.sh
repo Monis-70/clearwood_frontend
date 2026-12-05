@@ -244,6 +244,40 @@ else
   pass "/account redirect Cache-Control: $cache"
 fi
 
+# Checkout and tracking (Prompt 11, B11): /checkout without cookies has nothing to check out and
+# must never answer public (a 307 to /cart decided by the proxy, D58, or a 200 that is noindex and
+# private); /track-order answers 200, noindex, never public (D61). Read-only: nothing is placed.
+echo "== Checkout and tracking"
+answer="$(curl -s --max-time 30 -D - "$SITE/checkout" | tr -d '\r')"
+code="$(head -n 1 <<<"$answer" | grep -oE ' [0-9]{3}' | head -n 1 | tr -d ' ')"
+location="$(grep -i '^location:' <<<"$answer" | head -n 1 | cut -d' ' -f2-)"
+cache="$(grep -i '^cache-control:' <<<"$answer" | head -n 1 | cut -d' ' -f2-)"
+if [[ "$code" =~ ^30[1278]$ ]] && grep -qE '^/cart$|/cart$' <<<"$location"; then
+  pass "/checkout without cookies -> $code $location"
+elif [[ "$code" == "200" ]] && grep -q '<meta name="robots" content="noindex, nofollow"' <<<"$answer"; then
+  pass "/checkout without cookies -> 200, noindex"
+else
+  fail "/checkout without cookies -> ${code:-no answer} ${location:-} (expected a redirect to /cart, or 200 noindex)"
+fi
+if grep -qiE 'public|s-maxage' <<<"$cache" || ! grep -qiE 'private|no-store' <<<"$cache"; then
+  fail "/checkout Cache-Control '${cache:-none}': expected private or no-store, never public"
+else
+  pass "/checkout Cache-Control: $cache"
+fi
+answer="$(curl -s --max-time 30 -D - "$SITE/track-order" | tr -d '\r')"
+code="$(head -n 1 <<<"$answer" | grep -oE ' [0-9]{3}' | head -n 1 | tr -d ' ')"
+cache="$(grep -i '^cache-control:' <<<"$answer" | head -n 1 | cut -d' ' -f2-)"
+if [[ "$code" == "200" ]] && grep -q '<meta name="robots" content="noindex, nofollow"' <<<"$answer"; then
+  pass "/track-order -> 200, noindex"
+else
+  fail "/track-order -> ${code:-no answer}, or without noindex"
+fi
+if grep -qiE 'public|s-maxage' <<<"$cache" || ! grep -qiE 'private|no-store' <<<"$cache"; then
+  fail "/track-order Cache-Control '${cache:-none}': expected private or no-store, never public"
+else
+  pass "/track-order Cache-Control: $cache"
+fi
+
 echo "== Sitemap and robots"
 robots="$(curl -s --max-time 20 "$SITE/robots.txt")"
 sitemap_line="$(grep -i '^sitemap:' <<<"$robots" | head -n 1)"

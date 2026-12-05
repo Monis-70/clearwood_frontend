@@ -204,6 +204,10 @@ Since Prompt 10 it also checks sign-in and the account: `/account/login` answers
 redirect (307, decided by the storefront's proxy) to `/account/login?next=%2Faccount` whose
 `Cache-Control` is `private, no-store` too. Nothing in front of the storefront may cache either:
 the proxy and the pages read the shopper's session cookies.
+Since Prompt 11 it also checks checkout and tracking (read-only, nothing is placed): `/checkout`
+without cookies is a redirect (307, the proxy) to `/cart` with a `private`/`no-store`
+`Cache-Control` (a 200 that is `noindex` and private would also pass), and `/track-order` answers
+200 with `noindex, nofollow` and a `Cache-Control` that is never `public`.
 A 404 for a live
 category, product or CMS page means the proxy cannot reach the API; a 301 to `http://` or
 `localhost` means nginx is not passing `Host` and `X-Forwarded-Proto`. WARN lines for pages that
@@ -262,7 +266,9 @@ Port 7190 needs no rule: the storefront listens on localhost only.
 * **Certificate**: `sudo certbot certificates`; renewals run from `systemctl list-timers | grep certbot`.
 * **One process only**: keep `instances: 1` in `deploy/ecosystem.config.cjs`; the page cache lives
   in memory, so a second process would not see `/_cw/revalidate` (the API's call reaches exactly
-  one process, and that one alone would drop its cache).
+  one process, and that one alone would drop its cache). Two more things rely on it (Prompt 11):
+  checkout's place runs one at a time per checkout inside the process (D60), and tracking without
+  JavaScript keeps an answer's words in memory for two minutes behind a 303 (D61).
 * **Admin edits still take minutes**: on the API, `grep -i 'storefront revalidation'` in its PM2
   log. `refused` with status 401 means the two secrets differ; `failed` means the URL is wrong or
   the storefront is down; nothing at all means `STOREFRONT_REVALIDATE_URL` is not set.
