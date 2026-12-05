@@ -306,6 +306,8 @@ export const RETURN_STATUSES = [
   'IN_TRANSIT',
   'RECEIVED',
   'INSPECTED',
+  /** Being closed out (restock, then the refund): claimed so it can only happen once (A-017). */
+  'COMPLETING',
   'COMPLETED',
   'CANCELLED',
 ] as const;
@@ -1264,6 +1266,8 @@ export const OTP_PURPOSES = [
   'PHONE_VERIFY',
   'PASSWORD_RESET',
   'ORDER_CONFIRM',
+  /** Proves a NEW email or phone number before `PATCH /auth/me` stores it; never signs in. */
+  'CONTACT_CHANGE',
 ] as const;
 export type OtpPurpose = (typeof OTP_PURPOSES)[number];
 export const OtpPurpose = enumFrom(OTP_PURPOSES);

@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "backend": {
-    "commit": "41c3394f70ddda43f026a8e124e95f79f1f04561",
-    "shortCommit": "41c3394",
+    "commit": "dcd74fabd8b944fedb5ac007ac9cd53e43281ba0",
+    "shortCommit": "dcd74fa",
     "branch": "main",
     "merged": true,
     "dirty": false,
@@ -13,10 +13,10 @@
     "files": {
       "cms/blockRegistry.ts": "cb27f301667da75aa3e7e9a791f663c50ccda8e2974753864859d8807fadf208",
       "constants.ts": "a519708ef70688ab4144653efb805eb4a6aa9c30dc370ac4e62515ca3367e368",
-      "enums.ts": "c30a6980ee9c1cc606ee0c653bfeda7d6853028fb0570ef11c9a94e016970d2b",
+      "enums.ts": "a8a4ad409db767140bc6f33a44156a1a5eba20621bfd55c024e8ff811fb6b767",
       "index.ts": "41aceca7a8f30c3ad71488ae4dd037197cf93650cb4e6d7d3300c5f2e0df3bba",
       "money.ts": "7e2cd6eb746b38d1382a07b91fde47e9a888d84ce361e081ae8bd5ae70b3b872",
-      "schemas/auth.ts": "dbe58a3bddef5e34972137da4a6404ba20209c179de5956bcc95735e93fd6f50",
+      "schemas/auth.ts": "0d68083c49125699fbfa6ec47cb8a21dccd0d038f14492adab1a36ec56dddf90",
       "schemas/cart.ts": "a0dd8a05a66987d1bbe414ef766809de8f5e78972294a55e1f698882b2c73cae",
       "schemas/catalog.ts": "d638a826edd864255a1e98c3a8814f2b558ffa02389605daf661076e98e6f87b",
       "schemas/catalogAdmin.ts": "ded23f565b4e9513d081215f5e41bcc53248f214a64be9cdc90bc10ce3941cbc",
@@ -29,7 +29,7 @@
       "schemas/pricing.ts": "95946f1d2d0506a9d6165205778a5636b47b7d34f3aeedb202aafbdac79b2f39",
       "schemas/storefront.ts": "ba5b278e6d87b3fa94e77bdf919cb6aa9f2d007908c05f96652d5ca06b9a6515",
       "types/api.ts": "8a6b9ea5345cb640f3d89a82a82058605819dacf2f3aeb5523242bad119ba851",
-      "types/auth.ts": "b75ccc649a5196007e084cc1bc473d1e26e7fccb580c0f2fc34465a2b45e18f2",
+      "types/auth.ts": "e141fe6c7e597063514843431dfaac90c39f6324854eb31e0374219720147d16",
       "types/cart.ts": "a20ac57deabf0b5f09ae0b4c9e3eda6485eff857eec63ba6bf52906a343d74a7",
       "types/catalog.ts": "e1ac0ea43a13ca5e003667db952ea4e6104409b7b82dda140b2dd2ee05875b41",
       "types/catalogAdmin.ts": "fdcb7d73e0b03dae92eedbe4d570bdf730a6f4700a88faa48bb6ed9c159f77c7",
@@ -43,7 +43,7 @@
   },
   "inventory": {
     "file": "contracts/route-inventory.json",
-    "sha256": "438d99cc472abf2e78df510f507a782f9bff96fe638910b5f44053b525d86e9f",
+    "sha256": "ddb9403d5b47e506895255a7d7e19e231d99460172a55971f5c812e45a0b368f",
     "routes": 119,
     "excludedAdminRoutes": 319
   }

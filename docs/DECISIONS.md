@@ -2020,3 +2020,26 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   `shipping.typical_eta_days: {min, max}`, shown as "Usually delivered in 3–6 days" until a
   pincode gives the exact one. BACKWARD COMPATIBILITY: additive. TESTS: set → the public settings
   carry it; unset → absent and the storefront says nothing.
+
+## D69 — The contracts pinned to the backend's Phase 1 (Prompt 12B-1, item 1, 2026-12-06)
+
+* **Pinned**: backend `main` **`dcd74fa`** (`dcd74fabd8b944fedb5ac007ac9cd53e43281ba0`, "docs(audit):
+  close A-161 with both commits"), the backend's Phase 0 and Phase 1. Checked first:
+  `git -C ..\clearwood-backend-repo status -sb` → `## main...origin/main` with no change listed,
+  `log -1` → `dcd74fa` = `origin/main`. Then `npm run contracts:sync -- --backend
+  ../clearwood-backend-repo`: 28 shared files, 3 changed (`enums.ts`: `OTP_PURPOSES` +
+  `CONTACT_CHANGE`, `RETURN_STATUSES` + `COMPLETING`; `schemas/auth.ts`:
+  `customerProfileUpdateSchema.emailCode` / `phoneCode`; `types/auth.ts`:
+  `CustomerLoginResponse.claimed`); 119 public routes, none added or removed: only the `source`
+  (file:line) of 30 routes moved. `contracts:check` and `contracts:check -- --against-backend`
+  green, `coverage:check` green (113 endpoints). Previous pin: `41c3394` (Prompt 11).
+* **Not pinned**: anything newer. The backend's Phase 2 (and its unpushed branches) are 12B's.
+* **Builds while another agent holds the local stack** (12B-1's hard limits: nothing against
+  :7181): `npm run verify` and `npm run build` run with `CLEARWOOD_API_ORIGIN` and
+  `CLEARWOOD_MEDIA_ORIGINS` set to the fake API (`node --import tsx e2e/fake-api/server.ts` on
+  :7998), as the fake e2e stack already builds `.next-e2e`. `next build` prerenders 49 routes
+  (the home among them) and reads the API to do so; the bundle sizes do not depend on the data.
+  **Correction to the 12A report** (PROGRESS 2026-12-05): its closing `npm run verify` built
+  `.next` from `.env.local`, so that build read public data from :7181 (the prerendered home in
+  `.next` held 56 product cards and 472 references to :7181, built at 22:13). Reads of public
+  routes only, no writes; "never touched" was wrong for the build step.
