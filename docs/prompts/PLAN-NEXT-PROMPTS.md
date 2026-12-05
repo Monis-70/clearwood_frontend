@@ -195,7 +195,7 @@ never collides with it:
 
 | # | Prompt | When | Status |
 | --- | --- | --- | --- |
-| 12A | [12a-robustness-ux.md](12a-robustness-ux.md): backend-independent robustness (the `redirect()` / `notFound()` audit, per-test fake counters, the fake-fidelity tool, e2e under load, unit gaps), the floating WhatsApp button, a full UX and design review | now, fake stack only (hard limits: never :3101, :3301 or :7181) | READY |
+| 12A | [12a-robustness-ux.md](12a-robustness-ux.md): backend-independent robustness (the `redirect()` / `notFound()` audit, per-test fake counters, the fake-fidelity tool, e2e under load, unit gaps), the floating WhatsApp button, a full UX and design review | now, fake stack only (hard limits: never :3101, :3301 or :7181) | DONE (2026-12-05; D64–D68, `docs/UX_AUDIT_12.md`) |
 | 12B | [12b-backend-alignment.md](12b-backend-alignment.md): backend alignment and account completeness (contracts re-pinned, `fake:fidelity` against the real API, `e2e:real` and `e2e:dev`, the three-pass e2e rule, the gaps the backend closed, cancel and self-delete if they landed) | after the backend's Phase 2 | DRAFT |
 | 13 | [13-payments-returns.md](13-payments-returns.md): online payment (Razorpay), guest COD verification, returns, public shipment tracking | after the backend's Phases 3 and 4 | DRAFT |
 | 14 | [14-hardening-launch.md](14-hardening-launch.md) (was 12): hardening and launch | last | DRAFT |

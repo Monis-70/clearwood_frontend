@@ -49,6 +49,12 @@ checklist; a final visual review.
    (shoppers' cancel), AUDIT A-003 (a double place across processes), A-028 (no expiry jobs:
    checkout sessions stay ACTIVE), A-039 (cancel returns no stock), A-080 (a place replay says
    RAZORPAY).
+9. **12A's P2 rows** (`docs/UX_AUDIT_12.md` findings 17–24 and 27): the footer's desktop links
+   (36 px, 40 apart), the wordmark's 9 px line (with the owner's logo), the cart badge's 11 px digit
+   and a 17 px home label off the type scale, one glossary for the copy pass, blur checks on the
+   plain forms with JavaScript, the floating button over the cart summary's amounts while
+   scrolling, the 404's 0.004 CLS, the product page's stock line just below the first screen at
+   390.
 
 ## Open questions for the lead
 

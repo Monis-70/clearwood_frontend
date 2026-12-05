@@ -4,6 +4,64 @@
 
 ---
 
+## 2026-12-05 — Prompt 12A (robustness and UX, backend-independent)
+
+**Complete.** Run while the backend agent ran its Phases 1 and 2 on this machine, under the
+prompt's hard limits: the fake stack only (:3201, :7998, checked free before each start), at most
+2 Playwright workers, no `e2e:real`, no `e2e:dev`, no `contracts:sync`, no SQL. **:3101, :3301 and
+:7181 were never touched** (the API's process changed during the session: the backend agent
+restarted it). Baseline `20ede3a` (= `origin/main`): `npm run verify` green (461 tests in 60
+files, 8/8 gates, `/` 146.6 KB). Final: `npm run verify` green (506 tests in 64 files, 8/8 gates,
+`/` 146.6 KB JS, CSS 16.4 KB); `npm run e2e -- --workers=2` twice in a row, no retries: 260
+passed in 5.0 min, then 260 passed in 5.0 min; the product page 149.6 KB (unchanged).
+
+**Part 0**: `f593132` the lead's rulings on Prompt 11 (D64); `6dbf60a` the re-plan: 12A (this
+prompt, READY), 12B (backend alignment, DRAFT), 13 (payments and returns, DRAFT), 14 (hardening
+and launch, the old 12, DRAFT); `docs/prompts/12a-robustness-ux.md` written in the 05–11 form.
+
+**Part A**:
+* A1 `e70434c` (D65): every `redirect()` and `notFound()` audited (22 rows, with file:line).
+  Probed: without JavaScript both send Next's error document, which is blank, for `notFound()` as
+  well as `redirect()`. Malformed account ids and order numbers are real 404s in the proxy; a
+  session that ended or a blocked account (account ×8, cart, wishlist) gets `SignInFirst`, a
+  0-second refresh with a link (checkout's pattern, now the shared `PageMessage`); an order or
+  address that is not the customer's is said on the page; public pages render the branded
+  not-found if a record vanishes after the proxy's check. `e2e/no-js-routing.spec.ts` proves every
+  row with JavaScript off.
+* A2 `a5bb0b8`: the fake API counts calls per test; the debounce test passes 5 of 5 on a reused
+  stack.
+* A3 `73e5da6`, `8421540`: `npm run fake:fidelity` (43 steps, shapes only; its comparator's unit
+  tests); fake against fake: no difference. Its first run caught the fake answering 200 to a body
+  the API's strict schemas refuse; the fake validates with the vendored schemas now.
+* A4 `6d60a36`: the slowest walk traced and split (API setup), `test.slow()` kept on one walk
+  only; unloaded `workers: 4`, recorded (D66).
+* A5 `366c680`: direct tests for Prompt 11's helpers and handlers; `src/lib/checkout` 100 % lines
+  but `model.ts` (98 %).
+
+**Part B** `0a07633` (D67): the floating WhatsApp button's one route list
+(`src/lib/shell/whatsapp.ts`: `/checkout`, `/account`, `/track-order`), hidden by CSS from the
+routes' layouts (no JavaScript; Next 16's hidden `<Activity>` handled); 1 rem above the safe area,
+above the product page's sticky bar, out of the way while a text field has focus; an e2e checks it
+covers no control on five pages at 320, 390 and 768 (a probe at 1024–1920 too).
+
+**Part C** (D68, `docs/UX_AUDIT_12.md`): 33 pages and states × 6 widths, 198 captures in
+`.artifacts/screens/12a/` with contact sheets, measured in the page, plus focus and reduced-motion
+probes; three image views. 16 P1 found and fixed (`0a07633`, `59098aa` touch targets, `a526941`
+the toolbar count, `d788410` one primary action, `ac37151` the lead form's height, blur checks and
+pincode); 9 P2 for Prompt 14; 2 for 12B (BC-38: a delivery estimate before a pincode). 24 phone
+baselines re-recorded in `506d401`, each compared row by row first (the footer's 44 px contact
+rows on all; the toolbar count, the zero-results button, the hidden button; `home-cms-390` also
+predated Prompt 07's fix-up `e9cf094`).
+
+**Deviations**: RULES §11's closing `npm run e2e:dev` was not run (the hard limits forbid :3301 and
+the local API): 12B runs it, with `e2e:real` and the fidelity run against the real API. The OTP
+row of the redirect audit is proven by the proxy's unit test only (the fake's OTP driver is live
+for Prompt 10's tests).
+
+**Next**: 12B after the backend's Phase 2 (`docs/prompts/12b-backend-alignment.md`).
+
+---
+
 ## 2026-12-05 — Prompt 11 fix-ups and Prompt 11 (checkout and orders)
 
 **Complete.** Backend `main` `41c3394` (Phase 0 of the backend's production program, 9 commits

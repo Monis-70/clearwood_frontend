@@ -15,17 +15,25 @@ account where the backend now allows it.
 1. **Re-pin the contracts** (`npm run contracts:sync`; 12A never ran it) and pass
    `contracts:check -- --against-backend`.
 2. **`npm run fake:fidelity` against the real API** (12A built it and ran it fake-against-fake
-   only): run it against the local stack, fix every shape the fake gets wrong, and wire it into
-   `e2e:real`.
+   only, 43 steps, no difference; D66): `FIDELITY_REAL=http://127.0.0.1:7181`, and
+   `FIDELITY_REAL_FIXTURE=email|password|orderNumber` for a customer's order with a shipment and a
+   tax invoice (else those steps are skipped). It writes a customer, a cart and an order on the
+   local stack (D49 allows the API; list them, BC-29). Fix every shape the fake gets wrong (its
+   first run already found one in the fake: bodies are now validated with the vendored schemas,
+   `8421540`), then wire it into `e2e:real`.
 3. **The checks 12A could not run** (its hard limits): `npm run e2e:real`, `npm run e2e:dev` (the
-   dev-mode console check RULES §11 requires after a UI prompt: 12A changed the WhatsApp button,
-   the refresh states and its P1 fixes), and the full `npm run e2e` **three passes in a row on a
-   free machine** with the worker count and budgets 12A recorded (D66).
-4. **The audit's backend rows**: every `docs/UX_AUDIT_12.md` row marked 12B, and the gaps from
-   BC-38 onwards (DECISIONS).
+   dev-mode console check RULES §11 requires after a UI prompt: 12A changed the shared
+   `PageMessage` and `SignInFirst`, the WhatsApp button's layouts and CSS, `cw-hit`, the footer's
+   contact rows, the lead form), and the full `npm run e2e` **three passes in a row on a free
+   machine** with the worker count and budgets 12A recorded (D66: `workers: 4`, 30 s per test).
+4. **The audit's backend rows**: `docs/UX_AUDIT_12.md` findings 25 (**BC-38**, a delivery
+   estimate before a pincode) and 26 (re-run the audit's image checks, sharpness and aspect
+   ratios, on the real renditions: `.artifacts/b12a/ux/audit.mjs` against the local build).
 5. **The gaps Prompt 11 left** (D63): BC-30 to BC-37, AG-2; and BC-9 (shoppers' cancel), BC-28
    (the dev outbox), BC-29 (self-delete), AG-1 (block and unblock in the admin): re-check each
    against the backend's Phase 2 and build what landed.
+6. **The OTP row of D65**: `/account/otp` is a real 404 when `/version` reports the `log` driver;
+   proven on the proxy's unit test only (the fake's driver is live): add it to `e2e:real`.
 
 ## Account completeness (if the backend's Phase 2 delivers it)
 

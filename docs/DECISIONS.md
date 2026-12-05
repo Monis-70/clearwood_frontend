@@ -1909,6 +1909,54 @@ when reached; only the proxy's decisions are real 404s. A new page-level decisio
 rule: path or cookies → the proxy; anything else → `PageMessage` (refresh when it moves the
 shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
 
+## D66 — The fake API and the full e2e (Prompt 12A, A2–A5)
+
+* **Calls counted per test** (A2): the fake API tags every call with the `x-cw-test` header the
+  test's page sends (the `calls` fixture in `e2e/support/guard.ts`; the storefront's `/api`
+  rewrite passes it on, probed) and answers `GET /__calls?scope=` with that test's calls only;
+  the fixture forgets them afterwards. Server-side reads carry no scope (the storefront never
+  forwards a browser's headers to the API): those are still counted before and after. The search
+  debounce test passed 5 of 5 with `--repeat-each=5` on a stack that had already run it, two
+  repeats at once.
+* **`npm run fake:fidelity`** (A3, `scripts/fake-fidelity/`): one new shopper's requests to two
+  loopback APIs (paths from the endpoint registry): the cart as a guest; register, me, a wrong
+  password, login, refresh, me without a session; the address book (list, add, read, change, an
+  unknown id); checkout (init, get, patch, a refused patch, an unknown session, place, the same
+  key again, get after place, init on an empty cart); the order (list with meta, one, timeline,
+  shipments, documents, an unknown number); tracking (found, another contact); a fixture order
+  with a shipment and an invoice; logout and me after it: 43 steps. Answers are compared by
+  shape only (keys, types, UPPER_SNAKE enum members, the envelope and its pagination meta, the
+  status and the error code); a null or an empty list says nothing about shape; the catalog and
+  fixture steps skip enum members (their values belong to the data). The comparator's unit tests
+  catch a renamed key, a missing key, a type change, a new error code, an extra enum member and a
+  missing `hasNext`. Run fake against fake: 43 steps, no difference. Its first run found the
+  fake's own gap: it only refused unknown keys, so a wrong type was a 200 where the API's strict
+  zod schemas answer 422; the fake now validates init, patch, place and tracking with the
+  vendored schemas first (`8421540`). 12B sets `FIDELITY_REAL` (and `FIDELITY_REAL_FIXTURE`, an
+  order with a shipment and an invoice) to the local stack and wires it into `e2e:real`.
+* **Where the time went** (A4, a trace of the slowest walk, the account's axe walk at 16.1 s with
+  2 workers): about 7.6 s in axe evaluations, 2.8 s in page loads, 3.4 s in browser and fixture
+  setup, the rest two UI sign-ins and a UI address form used only as setup, all in one serial
+  test. Under 5 workers and the backend's suite it had gone past 30 s: five browsers queue on one
+  production server, each personal page rendered per request. It is now three tests that run side
+  by side (3–10 s each), signed in and given an address through the API. `test.slow()` stays on
+  one walk (checkout's five axe runs along one guest, 8.2 s), with its cause beside it; six
+  checkout tests (1.8–5 s) and the no-JavaScript blocked-account test (3 s) lost theirs.
+* **Budgets for an unloaded machine**: `workers: 4` (16 cores here; one production server answers
+  every worker: beyond five they only queue); 30 s per test (Playwright's default), 5 s per
+  assertion; a long walk is split rather than given more time. On a busy machine:
+  `npm run e2e -- --workers=2`. 12B repeats the three-pass rule when the machine is free.
+* **Under today's load** (the backend agent's suite beside it), `npm run e2e -- --workers=2`, no
+  retries, each run on its own fresh stack: run 1 260 passed in 5.0 min (301 s with its build),
+  run 2 260 passed in 5.0 min (303 s).
+* **Unit gaps** (A5): direct tests for Prompt 11's tracking view and words, the 303 field flag,
+  the answer store's cap, the panel's words, the browser tracking client, the no-JavaScript
+  tracking action and every answer the details, place and accept handlers map. Lines:
+  `checkout/forms.ts` 75 → 100 %, `track-view`, `track`, `track-api` 0 → 100 %, `page`,
+  `track-results`, `track-words`, `words` 82–85 → 100 %; every module in `src/lib/checkout` and
+  `src/lib/cart` at 87–100 %, except `cart/runtime.ts` (Prompt 09's browser runtime, 0 %, covered
+  by the cart e2e; not Prompt 11's).
+
 ## D67 — The floating WhatsApp button (Prompt 12A, B)
 
 * **Where it never shows**: one list, `NO_WHATSAPP_ROUTES` in `src/lib/shell/whatsapp.ts`:
