@@ -310,6 +310,22 @@ describe('proxy', () => {
     }
   });
 
+  it('checkout without a cart or customer cookie is a 307 to the cart; with one it renders', async () => {
+    const visitor = await run('/checkout/sess_1/placed?order=CW%2F2026-27%2F000001');
+    expect(visitor.status).toBe(307);
+    expect(visitor.headers.get('cache-control')).toBe('private, no-store');
+    expect(new URL(visitor.headers.get('location') ?? '').pathname).toBe('/cart');
+    for (const name of ['cw_cart', 'cw_cus_at', 'cw_cus_rt']) {
+      const shopper = await proxy(
+        new NextRequest('http://localhost:3001/checkout', {
+          headers: { 'user-agent': DESKTOP_UA, cookie: `${name}=value` },
+        }),
+      );
+      expect(rewrittenTo(shopper)).toBe('/desktop/checkout');
+    }
+    expect(rewrittenTo(await run('/track-order'))).toBe('/desktop/track-order');
+  });
+
   it('renders a live CMS page from the internal route; categories win; others stay 404s', async () => {
     expect(rewrittenTo(await run('/about-us', MOBILE_UA))).toBe('/mobile/pages/about-us');
     expect(rewrittenTo(await run('/no-such-page'))).toBe('/desktop/no-such-page');

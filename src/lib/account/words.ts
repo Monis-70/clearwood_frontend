@@ -40,6 +40,7 @@ export const ACCOUNT_PROBLEM = {
   'otp-code': 'That code isn’t right or has expired. Please try again, or ask for a new code.',
   'address-limit': 'You have the most addresses an account can keep. Remove one to add another.',
   'address-conflict': 'This address changed in another tab. Here it is as it is now.',
+  invoice: 'We couldn’t open your invoice just now. Please try again in a moment.',
   'not-found': 'We couldn’t find that. It may have been removed.',
   'session-ended': 'Your session has ended. Please sign in again.',
   'signed-out-safety': 'For your safety we signed you out on this device. Please sign in again.',

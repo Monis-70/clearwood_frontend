@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { mayBeSignedIn, SIGN_IN_SEGMENTS } from '@/lib/account/cookies';
+import { GUEST_CART_COOKIE, mayBeSignedIn, SIGN_IN_SEGMENTS } from '@/lib/account/cookies';
 import { loginPath } from '@/lib/account/next';
 import { wishlistRoutes } from '@/lib/api/endpoints';
 import { proxyGet } from '@/lib/api/proxy-client';
@@ -16,7 +16,7 @@ import {
 import { decideProduct, decideRoot, RESERVED_SEGMENTS } from '@/lib/catalog/resolve-root';
 import { previewToolsEnabled } from '@/lib/config/env';
 import { deviceFromUserAgent, type Device } from '@/lib/device';
-import { categoryPath, lastSegment, pagePath } from '@/lib/urls';
+import { CART_PATH, categoryPath, lastSegment, pagePath } from '@/lib/urls';
 
 /**
  * Spike A10(b), kept, plus catalog routing (Prompt 05, DECISIONS D27). Cookie-free:
@@ -30,14 +30,15 @@ import { categoryPath, lastSegment, pagePath } from '@/lib/urls';
  *    keeps a path no route matches, so `global-not-found` answers 404 on the server.
  * 4. `/products/{slug}` is decided the same way (Prompt 06): live, renamed (301) or 404; so are
  *    help categories and articles and `/enquiry/{formKey}` (Prompt 07).
- * 5. `/account/*` without any customer cookie is a 307 to the login (Prompt 10): the only cookie
- *    question asked here, and only whether one is present (`src/lib/account/cookies.ts`).
+ * 5. `/account/*` without any customer cookie is a 307 to the login (Prompt 10), and `/checkout*`
+ *    without a cart or customer cookie is a 307 to the cart (Prompt 11): the only cookie questions
+ *    asked here, and only whether one is present (`src/lib/account/cookies.ts`).
  */
 const PASS_THROUGH = new Set(['/health', '/ready', '/robots.txt', '/favicon.ico']);
 /** The only `/_cw` route that exists in real production (it carries its own secret check). */
 const ALWAYS_ON = '/_cw/revalidate';
-/** Prompt 09 A3 and Prompt 10 A3: the no-JavaScript forms post here, in every mode. */
-const FORM_HANDLERS = /^\/_cw\/(?:cart|wishlist|auth|account)\/[a-z-]+$/;
+/** Prompts 09–11: the no-JavaScript forms post here (and the invoice streams), in every mode. */
+const FORM_HANDLERS = /^\/_cw\/(?:cart|wishlist|auth|account|checkout)\/[a-z-]+$/;
 
 function passesThrough(pathname: string): boolean {
   return (
@@ -222,6 +223,18 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     const target = new URL(loginPath(`${pathname}${request.nextUrl.search}`), request.url);
     const response = NextResponse.redirect(target, 307);
     // A personal address: no shared cache may keep even its redirect.
+    response.headers.set('cache-control', 'private, no-store');
+    return response;
+  }
+
+  // Prompt 11 (D58): checkout with neither a cart cookie nor a customer session has nothing to
+  // check out (the API owns a guest's sessions by `cw_cart`, F2): a real 307 to the cart.
+  if (
+    root === 'checkout' &&
+    !request.cookies.has(GUEST_CART_COOKIE) &&
+    !mayBeSignedIn((name) => request.cookies.has(name))
+  ) {
+    const response = NextResponse.redirect(new URL(CART_PATH, request.url), 307);
     response.headers.set('cache-control', 'private, no-store');
     return response;
   }

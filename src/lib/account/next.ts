@@ -52,6 +52,7 @@ export function loginPath(next: string, problem?: string): string {
 /** Is this a page rendered per request for one shopper (where a sign-in notice can show)? */
 export function isPersonalPath(path: string): boolean {
   return (
-    /^\/(?:account|cart|wishlist)(?:[/?#]|$)/.test(path) && !path.startsWith('/wishlist/shared')
+    /^\/(?:account|cart|wishlist|checkout)(?:[/?#]|$)/.test(path) &&
+    !path.startsWith('/wishlist/shared')
   );
 }
