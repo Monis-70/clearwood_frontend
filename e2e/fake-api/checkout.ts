@@ -60,6 +60,8 @@ interface Checkout {
   failNext: string | null;
   slowPlaceMs: number;
   codOff: boolean;
+  /** How many orders this session made: the double-place tests expect exactly one (A-003). */
+  orders: number;
 }
 const checkouts = new Map<string, Checkout>();
 const keys = new Map<
@@ -349,6 +351,7 @@ function init(request: IncomingMessage, body: Record<string, unknown>): Reply {
     failNext: existing?.failNext ?? null,
     slowPlaceMs: existing?.slowPlaceMs ?? 0,
     codOff: existing?.codOff ?? false,
+    orders: existing?.orders ?? 0,
   };
   checkouts.set(checkout.id, checkout);
   return ok(toDto(checkout), 201);
@@ -456,6 +459,7 @@ async function place(checkout: Checkout, body: Record<string, unknown>): Promise
   });
   checkout.orderId = order.id;
   checkout.orderNumber = order.orderNumber;
+  checkout.orders += 1;
   checkout.placed = money;
   checkout.status = 'COMPLETED';
   convertCart(checkout.cart);
@@ -551,7 +555,7 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
     if (typeof body.failPlace === 'string') checkout.failNext = body.failPlace;
     if (typeof body.slowPlaceMs === 'number') checkout.slowPlaceMs = body.slowPlaceMs;
     if (typeof body.codOff === 'boolean') checkout.codOff = body.codOff;
-    return ok({ steered: checkout.id, orderNumber: checkout.orderNumber });
+    return ok({ steered: checkout.id, orderNumber: checkout.orderNumber, orders: checkout.orders });
   }
 
   if (pathname === `${API}/orders/track` && method === 'POST') {
