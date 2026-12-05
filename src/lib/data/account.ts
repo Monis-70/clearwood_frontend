@@ -87,3 +87,87 @@ export const readAddresses = (session: PersonalSession) =>
 
 export const readAddress = (session: PersonalSession, id: string) =>
   read(() => personalRequest(accountRoutes.address, session, { params: { id } }), isAddress);
+
+/**
+ * Prompt 11 decision 8: an order's shipments as the API sends them (backend
+ * `shipment.service.ts:159-182`). The shared `ShipmentTrackingDto` declares `events`; the
+ * response says `timeline` (BC-34), so this is the boundary.
+ */
+export interface OrderShipment {
+  shipmentNumber: string;
+  status: string;
+  courierName: string | null;
+  awbNumber: string | null;
+  estimatedDeliveryAt: string | null;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+  items: Array<{ qty: number; productName: string; variantName: string | null }>;
+  timeline: Array<{
+    status: string | null;
+    description: string;
+    location: string | null;
+    occurredAt: string;
+  }>;
+}
+
+const text = (value: unknown) => (typeof value === 'string' ? value : null);
+
+function shipmentOf(value: unknown): OrderShipment | null {
+  if (!isRecord(value) || typeof value.shipmentNumber !== 'string') return null;
+  const items = Array.isArray(value.items) ? value.items : [];
+  const timeline = Array.isArray(value.timeline) ? value.timeline : [];
+  return {
+    shipmentNumber: value.shipmentNumber,
+    status: text(value.status) ?? 'PENDING',
+    courierName: text(value.courierName),
+    awbNumber: text(value.awbNumber),
+    estimatedDeliveryAt: text(value.estimatedDeliveryAt),
+    shippedAt: text(value.shippedAt),
+    deliveredAt: text(value.deliveredAt),
+    items: items.filter(isRecord).map((item) => ({
+      qty: typeof item.qty === 'number' ? item.qty : 0,
+      productName: text(item.productName) ?? '',
+      variantName: text(item.variantName),
+    })),
+    timeline: timeline
+      .filter(isRecord)
+      .filter((event) => typeof event.description === 'string' && text(event.occurredAt))
+      .map((event) => ({
+        status: text(event.status),
+        description: event.description as string,
+        location: text(event.location),
+        occurredAt: event.occurredAt as string,
+      })),
+  };
+}
+
+export async function readShipments(
+  session: PersonalSession,
+  orderNumber: string,
+): Promise<AccountRead<OrderShipment[]>> {
+  const listed = await read(
+    () => personalRequest(accountRoutes.shipments, session, { params: { orderNumber } }),
+    (value: unknown): value is unknown[] => Array.isArray(value),
+  );
+  if (listed.status !== 'ok') return listed;
+  return {
+    status: 'ok',
+    data: listed.data.map(shipmentOf).filter((item): item is OrderShipment => item !== null),
+  };
+}
+
+/**
+ * Whether the order has a tax invoice to download (backend `document.controller.ts:13-33, 122-134`:
+ * `{id, type, documentNumber, issuedAt, …}`, no URL; never `/media/documents/*`, A-009).
+ */
+export async function hasTaxInvoice(session: PersonalSession, orderNumber: string) {
+  const listed = await read(
+    () => personalRequest(accountRoutes.documents, session, { params: { orderNumber } }),
+    (value: unknown): value is unknown[] => Array.isArray(value),
+  );
+  if (listed.status !== 'ok') return false;
+  return listed.data.some(
+    (document) =>
+      isRecord(document) && document.type === 'TAX_INVOICE' && text(document.documentNumber),
+  );
+}

@@ -1,0 +1,81 @@
+import 'server-only';
+
+import type { CheckoutSessionDto, OrderTrackingDto } from '@shared/types/order';
+
+import { checkoutRoutes } from '@/lib/api/endpoints';
+import { anonymousSession, personalRequest, type PersonalSession } from '@/lib/api/personal';
+
+/**
+ * Prompt 11 A1 (D58, D61): checkout's reads, per request with the shopper's own session and never
+ * cached (gate G-D). Each answers its data, "missing" (the API's 404: not this shopper's, or
+ * gone), "limited" (429) or "failed".
+ */
+export type CheckoutRead<T> =
+  { status: 'ok'; data: T } | { status: 'missing' } | { status: 'limited' } | { status: 'failed' };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function failure(error: unknown): CheckoutRead<never> {
+  const status = (error as { status?: number })?.status;
+  if (status === 404) return { status: 'missing' };
+  if (status === 429) return { status: 'limited' };
+  return { status: 'failed' };
+}
+
+/** The boundary check (D13): what the review reads, or nothing is trusted. */
+export function isCheckoutSession(value: unknown): value is CheckoutSessionDto {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.status !== 'string') {
+    return false;
+  }
+  const money = value.breakdown;
+  return (
+    Array.isArray(value.methods) &&
+    isRecord(money) &&
+    Array.isArray(money.lines) &&
+    typeof money.grandTotalPaise === 'number' &&
+    typeof value.quotedTotalPaise === 'number'
+  );
+}
+
+export async function readCheckout(
+  session: PersonalSession,
+  sessionId: string,
+): Promise<CheckoutRead<CheckoutSessionDto>> {
+  try {
+    const { data } = await personalRequest<unknown>(checkoutRoutes.get, session, {
+      params: { sessionId },
+    });
+    return isCheckoutSession(data) ? { status: 'ok', data } : { status: 'failed' };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+const isTracking = (value: unknown): value is OrderTrackingDto =>
+  isRecord(value) &&
+  typeof value.orderNumber === 'string' &&
+  typeof value.status === 'string' &&
+  typeof value.grandTotalPaise === 'number' &&
+  Array.isArray(value.timeline);
+
+/**
+ * `POST /orders/track` from the server (the confirmation, and tracking without JavaScript): no
+ * cookie travels, the shopper's address chain does (`X-Forwarded-For`, limited per IP, BC-5).
+ * The contact is only ever in this request's body.
+ */
+export async function trackOrder(
+  session: PersonalSession,
+  input: { orderNumber: string; email?: string; phone?: string },
+): Promise<CheckoutRead<OrderTrackingDto>> {
+  try {
+    const { data } = await personalRequest<unknown>(
+      checkoutRoutes.track,
+      anonymousSession(session),
+      { body: input },
+    );
+    return isTracking(data) ? { status: 'ok', data } : { status: 'failed' };
+  } catch (error) {
+    return failure(error);
+  }
+}

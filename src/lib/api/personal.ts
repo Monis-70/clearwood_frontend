@@ -32,12 +32,13 @@ export const PERSONAL_TIMEOUT_MS = 8_000;
 
 /**
  * The endpoints a shopper's session may reach from the server: the cart and wishlists, the
- * sign-in routes, the customer's own `/auth/me` and `/me/*`, the explicit merge. Never
- * `/auth/refresh` (D6).
+ * sign-in routes, the customer's own `/auth/me` and `/me/*`, the explicit merge, checkout and
+ * order tracking (Prompt 11; tracking goes with `anonymousSession`). Never `/auth/refresh` (D6).
  */
 export function isPersonalEndpoint(def: EndpointDef): boolean {
   if (def.path === '/auth/refresh') return false;
   if (/^\/(cart|wishlists)(\/|$)/.test(def.path)) return def.auth !== 'pub';
+  if (def.path === '/orders/track' || /^\/checkout\//.test(def.path)) return true;
   return /^\/(auth|me)\//.test(def.path);
 }
 
@@ -141,6 +142,8 @@ export interface PersonalCallOptions {
   ifMatch?: number;
   /** Required by endpoints marked `idempotent` (one key per submitted form). */
   idempotencyKey?: string;
+  /** Overrides `PERSONAL_TIMEOUT_MS` (placing an order waits longer). */
+  timeoutMs?: number;
 }
 
 export interface PersonalResult<T> extends ApiResult<T, unknown> {
@@ -158,6 +161,52 @@ export async function personalRequest<T>(
   session: PersonalSession,
   options: PersonalCallOptions = {},
 ): Promise<PersonalResult<T>> {
+  const { url, init, context } = await prepare(def, session, options);
+  const started = performance.now();
+  let status = 0;
+  try {
+    const response = await send(url, init, context);
+    status = response.status;
+    const setCookies = response.headers.getSetCookie();
+    const result = await readEnvelope<T, unknown>(response, context);
+    return { ...result, setCookies };
+  } finally {
+    record(def, status, started);
+  }
+}
+
+/**
+ * The API's own answer, unread (Prompt 11: the invoice PDF streams through a handler, decision 8).
+ * Same rules as `personalRequest`; the caller reads the status, the headers and the body.
+ */
+export async function personalResponse(
+  def: EndpointDef,
+  session: PersonalSession,
+  options: PersonalCallOptions = {},
+): Promise<Response> {
+  const { url, init, context } = await prepare(def, session, options);
+  const started = performance.now();
+  let status = 0;
+  try {
+    const response = await send(url, init, context);
+    status = response.status;
+    return response;
+  } finally {
+    record(def, status, started);
+  }
+}
+
+interface Prepared {
+  url: string;
+  init: RequestInit;
+  context: { requestId: string; method: string; path: string };
+}
+
+async function prepare(
+  def: EndpointDef,
+  session: PersonalSession,
+  options: PersonalCallOptions,
+): Promise<Prepared> {
   if (!isPersonalEndpoint(def)) {
     throw new Error(`Not a shopper endpoint: ${def.method} ${def.path}`);
   }
@@ -187,43 +236,42 @@ export async function personalRequest<T>(
   if (def.idempotent && options.idempotencyKey) {
     requestHeaders['idempotency-key'] = options.idempotencyKey;
   }
-  const url = `${config.apiBaseUrl}${fillPath(def.path, options.params)}${toQueryString(options.query)}`;
-  const started = performance.now();
-  let status = 0;
+  return {
+    url: `${config.apiBaseUrl}${fillPath(def.path, options.params)}${toQueryString(options.query)}`,
+    init: {
+      method: def.method,
+      headers: requestHeaders,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      cache: 'no-store',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(options.timeoutMs ?? PERSONAL_TIMEOUT_MS),
+    },
+    context,
+  };
+}
+
+async function send(url: string, init: RequestInit, context: Prepared['context']) {
   try {
-    let response: Response;
-    try {
-      response = await fetch(url, {
-        method: def.method,
-        headers: requestHeaders,
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
-        cache: 'no-store',
-        redirect: 'manual',
-        signal: AbortSignal.timeout(PERSONAL_TIMEOUT_MS),
-      });
-    } catch (error) {
-      const timedOut = (error as { name?: string })?.name === 'TimeoutError';
-      throw new ApiError({
-        status: 0,
-        code: timedOut ? 'TIMEOUT' : 'NETWORK_ERROR',
-        message: timedOut ? 'The API took too long to answer.' : 'The API could not be reached.',
-        ...context,
-      });
-    }
-    status = response.status;
-    const setCookies = response.headers.getSetCookie();
-    const result = await readEnvelope<T, unknown>(response, context);
-    return { ...result, setCookies };
-  } finally {
-    if (config.previewTools) {
-      recordApiCall({
-        at: stamp(),
-        method: def.method,
-        path: def.path,
-        status,
-        ms: Math.round(performance.now() - started),
-        attempt: 1,
-      });
-    }
+    return await fetch(url, init);
+  } catch (error) {
+    const timedOut = (error as { name?: string })?.name === 'TimeoutError';
+    throw new ApiError({
+      status: 0,
+      code: timedOut ? 'TIMEOUT' : 'NETWORK_ERROR',
+      message: timedOut ? 'The API took too long to answer.' : 'The API could not be reached.',
+      ...context,
+    });
   }
+}
+
+function record(def: EndpointDef, status: number, started: number) {
+  if (!config.previewTools) return;
+  recordApiCall({
+    at: stamp(),
+    method: def.method,
+    path: def.path,
+    status,
+    ms: Math.round(performance.now() - started),
+    attempt: 1,
+  });
 }

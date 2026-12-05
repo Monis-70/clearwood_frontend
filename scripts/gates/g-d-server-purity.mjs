@@ -7,7 +7,7 @@ import { isTestFile, read, scan, VENDORED } from './lib.mjs';
 const PERSONAL_CLIENT = 'src/lib/api/personal.ts';
 /** Modules that call the personal client (and so render one shopper's data). */
 const PERSONAL_USER =
-  /from\s+['"]@\/lib\/(?:api\/personal|data\/(?:cart|wishlist|account)|account\/(?:session|page|forms))['"]/;
+  /from\s+['"]@\/lib\/(?:api\/personal|data\/(?:cart|wishlist|account|checkout)|account\/(?:session|page|forms|invoice)|checkout\/(?:forms|track))['"]/;
 
 const BROWSER_IMPORT = {
   pattern: /from\s+['"](?:@\/lib\/api\/browser|\.\/browser|\.\.\/api\/browser)['"]/,
