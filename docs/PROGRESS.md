@@ -21,6 +21,12 @@ on `bf82c0b`; not on origin yet: the backend's `origin/main` is `bf82c0b`). Base
   answer an unknown order with the branded not-found and 200 (noindex, private no-store; public
   pages keep real 404s); the two re-recorded mini-cart baselines are accepted.
 
+**Prompt 11 READY**: finalised from the draft; 14 backend facts re-verified at `41c3394` (corrected:
+init resolves addresses before serviceability and PATCH never checks it; the idempotency hash
+excludes the path; the shipments and documents responses differ from their shared types; the
+public AWB lookup has no item names; place ignores its `customerNote`); RULES §4's checkout bullet
+corrected (F6, F7, F10).
+
 ---
 
 ## 2026-12-04 — Prompt 10 fix-ups and Prompt 10 (sign-in and the account)

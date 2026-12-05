@@ -113,10 +113,20 @@ From Prompt 03 onwards the storefront's own vendored copies are in `src/contract
 * **CMS device**: `?device=DESKTOP|MOBILE`, otherwise taken from the user-agent. The announcement
   endpoint takes the user-agent only.
 * **Order numbers** look like `CW/2026-27/000001`; encode them as `%2F` in API paths.
-* **Checkout**:
-  * Only `session.methods[]` decides payment options (`isAvailable`, `unavailableReason`). Today
-    that means COD only, capped by env (default ₹50,000); above the cap, no method is available.
-  * `place` needs an Idempotency-Key, and its body must never carry an amount.
+* **Checkout** (corrected in Prompt 11 with its facts F6, F7 and F10):
+  * Only `session.methods[]` decides payment options (`isAvailable`, `unavailableReason`). It
+    always lists RAZORPAY and COD. RAZORPAY is available whenever the mock driver runs outside
+    production (the local stack) and in production only once Razorpay is deliberately enabled;
+    the storefront renders only the methods it supports (COD until online payment has its own
+    prompt).
+  * The COD cap and switch are environment values only (`COD_MAX_ORDER_PAISE`, default ₹50,000;
+    `COD_ENABLED`). The admin's `payment.cod.*` settings are never read by checkout (A-037): never
+    read them either. Above the cap no supported method is available.
+  * `place` takes an optional Idempotency-Key (no key, no protection): always send one, reuse it
+    verbatim for every retry of one attempt (a replay answers `Idempotent-Replay: true`), never
+    reuse it across sessions (its hash excludes the path); two simultaneous requests can both run
+    (A-003). Its body names `paymentProvider` (the default is RAZORPAY) and never carries an
+    amount.
 * **Capabilities**: `GET /api/v1/version` → `drivers {db, cache, storage, mail, payment, otp}`.
 * **Production content**: no products, a published home page with zero blocks, 9 system pages,
   FAQs, help centre, 8 seeded testimonials and 2 stores (the owner must confirm both are real).
