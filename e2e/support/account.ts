@@ -51,6 +51,36 @@ export async function signIn(page: Page, who: Credentials = ASHA, next?: string)
   await page.waitForURL((url) => url.pathname !== '/account/login');
 }
 
+/**
+ * 12A A4: signs the page's browser in through the API, for tests whose subject is not the sign-in
+ * form (it has its own tests): the cookies land on the storefront's origin.
+ */
+export async function signInByApi(page: Page, who: Credentials = ASHA) {
+  const response = await page.request.post('/api/v1/auth/login', {
+    data: { identifier: who.email, password: who.password },
+  });
+  expect(response.ok(), `sign in ${who.email}`).toBe(true);
+}
+
+/** 12A A4: an address in the signed-in customer's book, through the API; its id. */
+export async function addAddressByApi(page: Page): Promise<string> {
+  const csrf = await cookie(page.context(), 'cw_cus_csrf');
+  const response = await page.request.post('/api/v1/me/addresses', {
+    headers: { 'idempotency-key': randomUUID(), ...(csrf ? { 'x-csrf-token': csrf } : {}) },
+    data: {
+      fullName: 'Meera Iyer',
+      phone: '9812345678',
+      line1: '7 Lavelle Road',
+      city: 'Bengaluru',
+      state: 'Karnataka',
+      stateCode: 'KA',
+      pincode: '560001',
+    },
+  });
+  expect(response.status(), 'add an address').toBe(201);
+  return ((await response.json()) as { data: { id: string } }).data.id;
+}
+
 export async function cookie(context: BrowserContext, name: string): Promise<string | null> {
   return (await context.cookies()).find((entry) => entry.name === name)?.value ?? null;
 }

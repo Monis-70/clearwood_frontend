@@ -18,9 +18,13 @@ const REVALIDATE_SECRET = (process.env.E2E_REVALIDATE_SECRET ??= randomBytes(24)
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
-  // One production server answers every worker: beyond five they only queue behind it, and the
-  // slower hydration that follows races tests that act right after a page load.
-  workers: 5,
+  // 12A A4 (D66): one production server answers every worker, so on an unloaded machine (16 cores
+  // here) 4 keep its render queue short enough for the default 30 s per test; beyond five they
+  // only queue behind it, and the slower hydration that follows races tests that act right after
+  // a page load. On a busy, shared machine run `npm run e2e -- --workers=2` (12A ran so, beside
+  // the backend's suite). A long walk is split into tests that run side by side rather than given
+  // more time: one keeps `test.slow()`, with its cause written beside it.
+  workers: 4,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
   reporter: [['list']],

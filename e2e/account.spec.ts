@@ -6,10 +6,12 @@ import {
   ASHA,
   FIXTURE_ORDER,
   NEW_PASSWORD,
+  addAddressByApi,
   cookie,
   createCustomer,
   outbox,
   signIn,
+  signInByApi,
   steerAccount,
 } from './support/account';
 import { LOUNGE, SOFA, add, save } from './support/cart';
@@ -510,13 +512,7 @@ test.describe('sign-in and the account with JavaScript', () => {
     await expect(page.getByRole('link', { name: 'See your orders', exact: true })).toBeVisible();
   });
 
-  test('axe is clean on every sign-in and account page; nothing overflows', async ({
-    page,
-    request,
-    guard,
-  }) => {
-    // Fourteen pages under axe, a sign-in and an address: past 30 s under the full suite's load.
-    test.slow();
+  test('axe is clean on every sign-in page; nothing overflows', async ({ page, guard }) => {
     guard.allow(/status of 404/);
     guard.allow(/ERR_FAILED/);
     for (const path of [
@@ -531,26 +527,19 @@ test.describe('sign-in and the account with JavaScript', () => {
       expect(await axe(page), path).toEqual([]);
     }
     await expectNoHorizontalOverflow(page);
-    const shopper = await createCustomer(request);
-    await signIn(page, shopper);
-    await page.goto('/account/addresses/new');
-    await page.getByLabel('Full name', { exact: true }).fill('Meera Iyer');
-    await page.getByLabel('Mobile number', { exact: true }).fill('9812345678');
-    await page.getByLabel('Pincode', { exact: true }).fill('560001');
-    // City and state are required and come from the lookup: wait for them before submitting.
-    await expect(page.getByLabel('City', { exact: true })).toHaveValue('Bengaluru');
-    await page
-      .getByLabel('House, flat, building and street', { exact: true })
-      .fill('7 Lavelle Road');
-    await page.getByRole('button', { name: 'Add this address' }).click();
-    await expect(notice(page)).toHaveText('Address added.');
-    const edit = await page.locator('[data-address] a').first().getAttribute('href');
+  });
+
+  // 12A A4: one walk of fourteen pages, two UI sign-ins and a UI address form used only as setup
+  // ran past 30 s under load; now three tests that run side by side, set up through the API.
+  test('axe is clean on every account page; nothing overflows', async ({ page, request }) => {
+    await signInByApi(page, await createCustomer(request));
+    const address = await addAddressByApi(page);
     for (const path of [
       '/account',
       '/account/profile',
       '/account/addresses',
       '/account/addresses/new',
-      edit ?? '/account/addresses',
+      `/account/addresses/${address}`,
       '/account/security',
       '/account/orders',
     ]) {
@@ -558,8 +547,12 @@ test.describe('sign-in and the account with JavaScript', () => {
       expect(await axe(page), path).toEqual([]);
     }
     await expectNoHorizontalOverflow(page);
-    await page.context().clearCookies();
-    await signIn(page, ASHA, `/account/orders/${encodeURIComponent(FIXTURE_ORDER)}`);
+  });
+
+  test('axe is clean on an order and on “Please sign in again”', async ({ page, guard }) => {
+    guard.allow(/ERR_FAILED/);
+    await signInByApi(page, ASHA);
+    await page.goto(`/account/orders/${encodeURIComponent(FIXTURE_ORDER)}`);
     expect(await axe(page), 'order detail').toEqual([]);
     await page.context().clearCookies({ name: 'cw_cus_at' });
     await page.route('**/api/v1/auth/refresh', (route) => route.abort());

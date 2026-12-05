@@ -1,6 +1,6 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 
-import { FIXTURE_ORDER, createCustomer, steerAccount, type Credentials } from './support/account';
+import { FIXTURE_ORDER, createCustomer, signInByApi, steerAccount } from './support/account';
 import { expect, test } from './support/guard';
 
 /**
@@ -13,14 +13,6 @@ test.use({ javaScriptEnabled: false });
 
 const escapeHtml = (value: string) => value.replaceAll('&', '&amp;');
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** Signs this page's browser in through the API (the cookies land on the storefront's origin). */
-async function signInByApi(page: Page, who: Credentials) {
-  const response = await page.request.post('/api/v1/auth/login', {
-    data: { identifier: who.email, password: who.password },
-  });
-  expect(response.ok(), 'sign in').toBe(true);
-}
 
 async function blockedShopper(page: Page, request: APIRequestContext) {
   const who = await createCustomer(request);
@@ -139,7 +131,6 @@ test.describe('the API decides: the page says so and refreshes', () => {
     page,
     request,
   }) => {
-    test.slow(); // four pages, each fetched, shown without the refresh, then followed
     await blockedShopper(page, request);
     for (const path of ['/account', '/cart', '/wishlist', '/checkout']) {
       await expectRefresh(
