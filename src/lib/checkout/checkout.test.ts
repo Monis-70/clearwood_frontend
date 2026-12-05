@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CheckoutPaymentMethodDto } from '@shared/types/order';
+import type { CheckoutPaymentMethodDto, OrderTrackingDto } from '@shared/types/order';
 import type { PriceBreakdown } from '@shared/types/pricing';
 
 import type { LineView } from '@/lib/cart/model';
@@ -16,10 +16,11 @@ import {
   priceChange,
   tenDigitMobile,
 } from './model';
-import { checkoutResultOf } from './page';
+import { checkoutFlag, checkoutResultOf } from './page';
 import { oneAtATime } from './place-lock';
 import { RESULT_ID, keepResult, resultFor } from './track-results';
-import { trackInput, trackStateOf } from './track-words';
+import { dateWords, estimateWords, isTracking, toTrackView } from './track-view';
+import { TRACK_WORDS, trackInput, trackMessage, trackStateOf } from './track-words';
 import { checkoutProblemText, etaWords, panelWords, priceChangeWords } from './words';
 
 const method = (provider: 'RAZORPAY' | 'COD', isAvailable: boolean): CheckoutPaymentMethodDto => ({
@@ -271,5 +272,110 @@ describe('tracking (decision 7, D61)', () => {
     expect(trackStateOf('contact', null, false)).toEqual({ kind: 'invalid', field: 'contact' });
     expect(trackStateOf(undefined, null, true)).toEqual({ kind: 'expired' });
     expect(trackStateOf('<b>hi</b>', null, false)).toEqual({ kind: 'idle' });
+  });
+
+  // 12A A5: the pure helpers Prompt 11 added without a direct test.
+  it('says each state in one sentence, and nothing for the form or an answer', () => {
+    expect(trackMessage({ kind: 'idle' })).toBeNull();
+    expect(trackMessage({ kind: 'found', view: TRACKED_VIEW })).toBeNull();
+    expect(trackMessage({ kind: 'invalid', field: 'orderNumber' })).toBe(TRACK_WORDS.orderNumber);
+    expect(trackMessage({ kind: 'limited' })).toBe(TRACK_WORDS.limited);
+    expect(trackMessage({ kind: 'expired' })).toBe(TRACK_WORDS.expired);
+  });
+
+  it('keeps at most 500 answers: the oldest goes first', () => {
+    const first = keepResult(TRACKED_VIEW, 5_000);
+    const ids = Array.from({ length: 500 }, () => keepResult(TRACKED_VIEW, 5_000));
+    expect(resultFor(first, 5_000)).toBeNull();
+    expect(resultFor(ids.at(-1), 5_000)).toEqual(TRACKED_VIEW);
+    // An answer kept later clears the expired ones ahead of it.
+    const late = keepResult(TRACKED_VIEW, 5_000 + 121_000);
+    expect(resultFor(ids.at(-1), 5_000 + 121_000)).toBeNull();
+    expect(resultFor(late, 5_000 + 121_000)).toEqual(TRACKED_VIEW);
+  });
+
+  it('reads the tracking answer in words: status, dates, an estimate only while on its way', () => {
+    const order: OrderTrackingDto = {
+      orderNumber: 'CW/2026-27/000123',
+      status: 'SHIPPED',
+      placedAt: '2026-12-01T06:30:00.000Z',
+      estimatedDeliveryMinDays: 3,
+      estimatedDeliveryMaxDays: 6,
+      itemCount: 1,
+      grandTotalPaise: 4_657_500,
+      shippingCity: 'Bengaluru',
+      timeline: [
+        timelineEntry('t1', 'CONFIRMED', true),
+        timelineEntry('t2', 'PROCESSING', false),
+        timelineEntry('t3', 'SHIPPED', null),
+      ],
+    } as unknown as OrderTrackingDto;
+    expect(isTracking(order)).toBe(true);
+    expect(toTrackView(order)).toEqual({
+      orderNumber: 'CW/2026-27/000123',
+      status: 'Shipped',
+      placed: '1 Dec 2026',
+      eta: '3–6 days after the order',
+      pieces: '1 piece',
+      total: '₹46,575',
+      city: 'Bengaluru',
+      steps: [
+        { key: 't1', status: 'Confirmed', at: '1 Dec 2026' },
+        { key: 't3', status: 'Shipped', at: '1 Dec 2026' },
+      ],
+    });
+    expect(toTrackView({ ...order, status: 'DELIVERED' } as OrderTrackingDto).eta).toBeNull();
+    expect(dateWords('not a date')).toBeNull();
+    expect(dateWords(null)).toBeNull();
+    expect(estimateWords(null, null)).toBeNull();
+    expect(isTracking({ ...order, timeline: null })).toBe(false);
+    expect(isTracking('CW/2026-27/000123')).toBe(false);
+  });
+});
+
+const TRACKED_VIEW = {
+  orderNumber: 'CW/2026-27/000123',
+  status: 'Delivered',
+  placed: null,
+  eta: null,
+  pieces: '2 pieces',
+  total: '₹46,575',
+  city: 'Bengaluru',
+  steps: [],
+};
+
+function timelineEntry(id: string, toStatus: string, isCustomerVisible: boolean | null) {
+  return { id, toStatus, isCustomerVisible, createdAt: '2026-12-01T09:00:00.000Z' };
+}
+
+describe('a field a 303 named (no JavaScript)', () => {
+  it('is marked, pointed at the form’s message and focused; others are left alone', () => {
+    const flag = checkoutFlag(
+      checkoutResultOf({ problem: 'invalid', field: 'pincode' }),
+      'details',
+    );
+    expect(flag('pincode')).toEqual({
+      'aria-invalid': true,
+      'aria-describedby': 'details-problem',
+      autoFocus: true,
+    });
+    expect(flag('city')).toEqual({});
+  });
+});
+
+describe('the assisted-order panel says what stands in the way', () => {
+  it('a pincode we don’t serve, the limit without its number, and anything else', () => {
+    expect(panelWords('not-serviceable', null).heading).toBe(
+      'We don’t deliver to this pincode yet',
+    );
+    expect(panelWords('limit', 5_000_000).heading).toBe(
+      'This order is above the cash-on-delivery limit of ₹50,000',
+    );
+    expect(panelWords('unavailable' as never, null).heading).toBe(
+      'We can’t take this order by cash on delivery right now',
+    );
+    expect(panelWords('address', null).body).toBe(
+      'Talk to us and we’ll complete your order with you.',
+    );
   });
 });

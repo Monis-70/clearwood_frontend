@@ -313,3 +313,196 @@ describe('place (decisions 3, 4 and 9)', () => {
     expect((await post('verify', {})).status).toBe(404);
   });
 });
+
+/* 12A A5: the branches Prompt 11's handlers had no direct test for. */
+
+const GUEST_DETAILS = {
+  contactEmail: 'meera@example.com',
+  contactPhone: '9812345678',
+  ...ADDRESS,
+  billingSame: 'on',
+};
+
+describe('details: billing, the note and what init answers', () => {
+  it('a guest’s own billing address travels as billingAddress; a broken one names its field', async () => {
+    let body: Record<string, unknown> = {};
+    server.use(
+      http.post(`${API}/checkout/init`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return ok({ id: 'sess_3' }, 201);
+      }),
+    );
+    const billing = {
+      'billing-fullName': 'Arjun Rao',
+      'billing-phone': '',
+      'billing-line1': '12 MG Road',
+      'billing-city': 'Bengaluru',
+      'billing-stateCode': 'KA',
+      'billing-pincode': '560001',
+    };
+    const response = await post('details', { ...GUEST_DETAILS, billingSame: '', ...billing });
+    expect(response.headers.get('location')).toBe('/checkout/sess_3');
+    expect(body).toMatchObject({
+      sameAsShipping: false,
+      billingAddress: { fullName: 'Arjun Rao', line1: '12 MG Road', phone: '9812345678' },
+    });
+    const broken = await post('details', {
+      ...GUEST_DETAILS,
+      billingSame: '',
+      ...billing,
+      'billing-line1': '',
+    });
+    expect(broken.headers.get('location')).toBe('/checkout?problem=invalid&field=billing-line1');
+  });
+
+  it('a customer’s billing is an id from the book; a malformed id or a long note never reach the API', async () => {
+    jar = CUSTOMER;
+    let body: Record<string, unknown> = {};
+    server.use(
+      http.post(`${API}/checkout/init`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return ok({ id: 'sess_4' }, 201);
+      }),
+    );
+    const chosen = { addressId: 'addr_1', billingSame: '', billingAddressId: 'addr_2' };
+    expect((await post('details', chosen)).headers.get('location')).toBe('/checkout/sess_4');
+    expect(body).toEqual({
+      shippingAddressId: 'addr_1',
+      sameAsShipping: false,
+      billingAddressId: 'addr_2',
+    });
+    const bad = await post('details', { ...chosen, billingAddressId: 'not an id' });
+    expect(bad.headers.get('location')).toBe('/checkout?problem=invalid&field=billingAddressId');
+    const shipping = await post('details', { ...chosen, addressId: '../x' });
+    expect(shipping.headers.get('location')).toBe('/checkout?problem=invalid&field=addressId');
+    const note = await post('details', { ...chosen, note: 'x'.repeat(1001) });
+    expect(note.headers.get('location')).toBe('/checkout?problem=invalid&field=note');
+  });
+
+  it('a serviceability check that fails lets init decide', async () => {
+    jar = CUSTOMER;
+    server.use(
+      http.get(`${API}/shipping/serviceability/560001`, () => HttpResponse.error()),
+      http.post(`${API}/me/addresses`, () => ok({ id: 'addr_9' }, 201)),
+      http.post(`${API}/checkout/init`, () => ok({ id: 'sess_6' }, 201)),
+    );
+    const response = await post('details', {
+      addressId: 'new',
+      ...ADDRESS,
+      phone: '9812345678',
+      billingSame: 'on',
+      key: KEY,
+    });
+    expect(response.headers.get('location')).toBe('/checkout/sess_6');
+    // Without an attempt key a customer's new address is never saved.
+    const keyless = await post('details', {
+      addressId: 'new',
+      ...ADDRESS,
+      phone: '9812345678',
+      billingSame: 'on',
+    });
+    expect(keyless.headers.get('location')).toBe('/checkout?problem=failed');
+  });
+
+  it.each([
+    [fail(422, 'CART_EMPTY'), '/cart'],
+    [fail(422, 'CART_NOT_CHECKOUT_READY'), '/cart?problem=checkout-issues'],
+    [fail(401, 'NOT_AUTHENTICATED'), '/checkout'],
+    [fail(422, 'ADDRESS_LIMIT_REACHED'), '/checkout?problem=address-limit&field=addressId'],
+    [fail(404, 'NOT_FOUND'), '/checkout?problem=address-missing&field=addressId'],
+    [fail(429, 'RATE_LIMITED'), '/checkout?problem=rate-limited'],
+    [
+      fail(422, 'VALIDATION_ERROR', [{ path: 'shippingAddress.pincode' }]),
+      '/checkout?problem=invalid&field=pincode',
+    ],
+    [fail(400, 'VALIDATION_ERROR', [{ path: '<script>' }]), '/checkout?problem=invalid'],
+    [fail(500, 'INTERNAL_ERROR'), '/checkout?problem=failed'],
+  ])('init answering %# goes to %s', async (reply, location) => {
+    server.use(http.post(`${API}/checkout/init`, () => reply));
+    expect((await post('details', GUEST_DETAILS)).headers.get('location')).toBe(location);
+  });
+});
+
+describe('place: every answer has its way on', () => {
+  it.each([
+    [fail(422, 'COD_UNAVAILABLE'), '/checkout/sess_1?problem=cod-unavailable'],
+    [fail(409, 'COUPON_EXHAUSTED'), '/cart?problem=checkout-coupon'],
+    [fail(422, 'CART_NOT_CHECKOUT_READY'), '/cart?problem=checkout-issues'],
+    [fail(422, 'ADDRESS_REQUIRED'), '/checkout?problem=invalid'],
+    [fail(404, 'NOT_FOUND'), '/checkout?problem=session-ended'],
+    [fail(401, 'NOT_AUTHENTICATED'), '/checkout/sess_1'],
+    [fail(429, 'RATE_LIMITED'), '/checkout/sess_1?problem=rate-limited'],
+    [fail(500, 'INTERNAL_ERROR'), '/checkout/sess_1?problem=failed'],
+  ])('place answering %# goes to %s', async (reply, location) => {
+    server.use(http.post(`${API}/checkout/sess_1/place`, () => reply));
+    expect((await post('place', { sessionId: 'sess_1', key: KEY })).headers.get('location')).toBe(
+      location,
+    );
+  });
+
+  it('no answer at all: tried once more with the same key, then "still placing" keeps it', async () => {
+    const keys: Array<string | null> = [];
+    server.use(
+      http.post(`${API}/checkout/sess_1/place`, ({ request }) => {
+        keys.push(request.headers.get('idempotency-key'));
+        return HttpResponse.error();
+      }),
+    );
+    const response = await post('place', { sessionId: 'sess_1', key: KEY }, true);
+    expect(keys).toEqual([KEY, KEY]);
+    expect(await response.json()).toMatchObject({
+      problem: 'placing',
+      retry: true,
+      location: `/checkout/sess_1?problem=placing&key=${KEY}`,
+    });
+  });
+
+  it('a form without a session, without a key, or behind the trap never calls the API', async () => {
+    let called = false;
+    server.use(
+      http.post(`${API}/checkout/:id/place`, () => {
+        called = true;
+        return ok({ orderNumber: 'CW/2026-27/000780' }, 201);
+      }),
+    );
+    expect((await post('place', { key: KEY })).headers.get('location')).toBe(
+      '/checkout?problem=failed',
+    );
+    expect((await post('place', { sessionId: 'sess_1' })).headers.get('location')).toBe(
+      '/checkout/sess_1?problem=failed',
+    );
+    jar = [{ name: 'cw_cus_rt', value: 'refresh-token' }];
+    expect((await post('place', { sessionId: 'sess_1', key: KEY })).headers.get('location')).toBe(
+      '/checkout/sess_1',
+    );
+    expect(called).toBe(false);
+  });
+
+  it('accept: a session placed already still places (its order); any other refusal is said', async () => {
+    server.use(
+      http.patch(`${API}/checkout/sess_1`, () => fail(409, 'CHECKOUT_ALREADY_PLACED')),
+      http.post(`${API}/checkout/sess_1/place`, () =>
+        ok({ orderNumber: 'CW/2026-27/000781' }, 201),
+      ),
+    );
+    expect(
+      (await post('accept', { sessionId: 'sess_1', key: KEY })).headers.get('location'),
+    ).toContain('000781');
+    server.use(http.patch(`${API}/checkout/sess_1`, () => fail(429, 'RATE_LIMITED')));
+    expect((await post('accept', { sessionId: 'sess_1', key: KEY })).headers.get('location')).toBe(
+      '/checkout/sess_1?problem=rate-limited',
+    );
+  });
+
+  it('a body that is not a form is "invalid" before anything else', async () => {
+    const response = await handleCheckoutForm(
+      new Request('http://localhost:3001/_cw/checkout/place', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' },
+        body: '{}',
+      }),
+      'place',
+    );
+    expect(response.headers.get('location')).toBe('/checkout?problem=invalid');
+  });
+});
