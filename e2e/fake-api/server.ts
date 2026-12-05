@@ -36,6 +36,7 @@ import {
 } from './pdp';
 import { handleAccount, isAccountPath } from './account';
 import { CART_PROMO, handleCart, isCartPath } from './cart';
+import { handleCheckout, isCheckoutPath } from './checkout';
 import {
   FAILING_SUGGEST,
   SLOW_SUGGEST,
@@ -246,6 +247,11 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
   const url = new URL(request.url ?? '/', `http://127.0.0.1:${PORT}`);
   calls.push(`${request.method} ${url.pathname}${url.search}`);
   if (url.pathname === '/__calls') return send(response, 200, { calls });
+  // Prompt 11: checkout sessions, place, tracking and the checkout test control.
+  if (isCheckoutPath(url.pathname)) {
+    void handleCheckout(request, response, url);
+    return;
+  }
   // Prompt 10: sign-in, the customer's own routes, the merge and the account test control.
   if (isAccountPath(url.pathname)) {
     void handleAccount(request, response, url);

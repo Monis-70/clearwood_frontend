@@ -1,0 +1,608 @@
+import { createHash, randomBytes } from 'node:crypto';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+
+import type { AddressDto } from '../../src/contracts/shared/types/cart';
+import type {
+  CheckoutPaymentMethodDto,
+  CheckoutSessionDto,
+  OrderAddressDto,
+  PlaceOrderResultDto,
+} from '../../src/contracts/shared/types/order';
+import type { PriceBreakdown } from '../../src/contracts/shared/types/pricing';
+
+import { findAddress, placeFakeOrder, trackOrder } from './account';
+import {
+  activeLines,
+  breakdownOf,
+  convertCart,
+  issuesOf,
+  orderLinesOf,
+  ownedCart,
+  setCartPincode,
+  type FakeCart,
+} from './cart';
+import { cookieOf } from './identity';
+import { serviceability } from './pdp';
+
+/**
+ * Prompt 11 A4: checkout and tracking as backend `41c3394` answers them (docs/prompts/
+ * 11-checkout-orders.md §4): sessions owned by the customer or the `cw_cart` cookie (F2, 404 for
+ * anyone else); init's checks in the API's order (F3); a live breakdown on every read and
+ * `priceChanged` against the agreed hash (F5); RAZORPAY advertised as on the local stack and COD
+ * with its three reasons (F6); the env cap (F7); place with F8's answers and a session's own order
+ * replayed as RAZORPAY and "requires payment" (A-080); PATCH re-quotes (F9); F10's idempotency;
+ * tracking (F11). Online payment is refused at place (production's answer): a storefront that
+ * sent it would fail its tests. Tests steer one session through `POST /__checkout`.
+ */
+const API = '/api/v1';
+const COD_MAX_PAISE = 5_000_000;
+const HOLD_MINUTES = 20;
+
+interface Checkout {
+  id: string;
+  cart: FakeCart;
+  customerId: string | null;
+  guestId: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  shipping: OrderAddressDto;
+  billing: OrderAddressDto;
+  sameAsShipping: boolean;
+  note: string | null;
+  quoteHash: string;
+  quotedTotalPaise: number;
+  orderId: string | null;
+  orderNumber: string | null;
+  placed: PriceBreakdown | null;
+  status: 'ACTIVE' | 'COMPLETED';
+  version: number;
+  expiresAt: string;
+  failNext: string | null;
+  slowPlaceMs: number;
+  codOff: boolean;
+}
+const checkouts = new Map<string, Checkout>();
+const keys = new Map<
+  string,
+  { principal: string | null; hash: string; running: boolean; status?: number; body?: unknown }
+>();
+
+type Reply = { status: number; body: unknown; headers?: Record<string, string> };
+const ok = (data: unknown, status = 200): Reply => ({
+  status,
+  body: { success: true, data, meta: null },
+});
+const fail = (status: number, code: string, message: string, details: unknown = null): Reply => ({
+  status,
+  body: { success: false, error: { code, message, details, traceId: 'fake' } },
+});
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) chunks.push(chunk as Buffer);
+  try {
+    const value: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+    return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+const strict = (body: Record<string, unknown>, allowed: readonly string[]) =>
+  Object.keys(body).every((key) => allowed.includes(key));
+
+/** CSRF on a write that relies on customer cookies (backend `csrf.service.ts:36-61`). */
+function csrfOk(request: IncomingMessage): boolean {
+  if (!cookieOf(request, 'cw_cus_at') && !cookieOf(request, 'cw_cus_rt')) return true;
+  const header = request.headers['x-csrf-token'];
+  return typeof header === 'string' && header === cookieOf(request, 'cw_cus_csrf');
+}
+
+const hashQuote = (money: PriceBreakdown) =>
+  createHash('sha256')
+    .update(
+      JSON.stringify([
+        money.grandTotalPaise,
+        money.shippingPaise,
+        money.discountPaise,
+        money.lines.map((line) => [line.lineId, line.qty, line.totalPaise]),
+      ]),
+    )
+    .digest('hex');
+
+/* ---------------------------------------------------------------- addresses (F3, F4) */
+
+const PHONE = /^(?:\+?91[-\s]?|0)?[6-9]\d{9}$/;
+const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+
+function inlineAddress(value: unknown, type: 'SHIPPING' | 'BILLING'): OrderAddressDto | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const address = value as Record<string, unknown>;
+  const fullName = text(address.fullName);
+  const pincode = text(address.pincode);
+  if (
+    fullName.length < 2 ||
+    !PHONE.test(text(address.phone)) ||
+    text(address.line1).length < 3 ||
+    !text(address.city) ||
+    !text(address.state) ||
+    !/^[A-Z]{2}$/.test(text(address.stateCode)) ||
+    !/^[1-9][0-9]{5}$/.test(pincode)
+  ) {
+    return null;
+  }
+  return {
+    type,
+    fullName,
+    phone: text(address.phone),
+    altPhone: text(address.altPhone) || null,
+    line1: text(address.line1),
+    line2: text(address.line2) || null,
+    landmark: text(address.landmark) || null,
+    city: text(address.city),
+    state: text(address.state),
+    stateCode: text(address.stateCode),
+    pincode,
+    country: 'IN',
+    deliveryInstructions: text(address.deliveryInstructions) || null,
+  };
+}
+
+const fromBook = (address: AddressDto, type: 'SHIPPING' | 'BILLING'): OrderAddressDto => ({
+  type,
+  fullName: address.fullName,
+  phone: address.phone,
+  altPhone: address.altPhone,
+  line1: address.line1,
+  line2: address.line2,
+  landmark: address.landmark,
+  city: address.city,
+  state: address.state,
+  stateCode: address.stateCode,
+  pincode: address.pincode,
+  country: 'IN',
+  deliveryInstructions: address.deliveryInstructions,
+});
+
+type Resolved = { shipping: OrderAddressDto; billing: OrderAddressDto } | { reply: Reply };
+
+/** Backend `checkout.service.ts:778-822`: a saved id needs a customer and must be theirs. */
+function resolveAddresses(body: Record<string, unknown>, customerId: string | null): Resolved {
+  const pick = (idKey: string, inlineKey: string, type: 'SHIPPING' | 'BILLING') => {
+    if (typeof body[idKey] === 'string') {
+      if (!customerId) {
+        return { reply: fail(401, 'AUTH_REQUIRED', 'Sign in to use a saved address') };
+      }
+      const saved = findAddress(customerId, body[idKey] as string);
+      if (!saved) {
+        return { reply: fail(404, 'NOT_FOUND', 'That address is not in your address book') };
+      }
+      return { address: fromBook(saved, type) };
+    }
+    if (body[inlineKey] !== undefined) {
+      const address = inlineAddress(body[inlineKey], type);
+      return address
+        ? { address }
+        : {
+            reply: fail(422, 'VALIDATION_ERROR', 'Request validation failed', [
+              { path: inlineKey },
+            ]),
+          };
+    }
+    return { address: null };
+  };
+  const shipping = pick('shippingAddressId', 'shippingAddress', 'SHIPPING');
+  if ('reply' in shipping) return { reply: shipping.reply as Reply };
+  if (!shipping.address) {
+    return {
+      reply: fail(422, 'VALIDATION_ERROR', 'Request validation failed', [
+        { path: 'shippingAddressId', message: 'Provide a saved address id or a full address' },
+      ]),
+    };
+  }
+  if (body.sameAsShipping === false) {
+    const billing = pick('billingAddressId', 'billingAddress', 'BILLING');
+    if ('reply' in billing) return { reply: billing.reply as Reply };
+    if (!billing.address) {
+      return {
+        reply: fail(422, 'VALIDATION_ERROR', 'Request validation failed', [
+          { path: 'billingAddressId', message: 'Provide a billing address or set sameAsShipping' },
+        ]),
+      };
+    }
+    return { shipping: shipping.address, billing: billing.address };
+  }
+  return { shipping: shipping.address, billing: { ...shipping.address, type: 'BILLING' } };
+}
+
+/* ---------------------------------------------------------------- the session DTO */
+
+function methodsOf(checkout: Checkout, amountPaise: number): CheckoutPaymentMethodDto[] {
+  const place = serviceability(checkout.shipping.pincode);
+  const reason = checkout.codOff
+    ? 'Cash on delivery is switched off'
+    : !place.codAvailable
+      ? 'Not offered at this pincode'
+      : amountPaise > COD_MAX_PAISE
+        ? 'This order is too large for cash on delivery'
+        : null;
+  return [
+    {
+      provider: 'RAZORPAY',
+      label: 'Card, UPI, netbanking or wallet',
+      isAvailable: true,
+      unavailableReason: null,
+    },
+    {
+      provider: 'COD',
+      label: 'Cash on delivery',
+      isAvailable: reason === null,
+      unavailableReason: reason,
+    },
+  ];
+}
+
+function toDto(checkout: Checkout): CheckoutSessionDto {
+  const money = checkout.placed ?? breakdownOf(checkout.cart);
+  const issues = checkout.placed ? [] : issuesOf(checkout.cart);
+  const place = serviceability(checkout.shipping.pincode);
+  return {
+    id: checkout.id,
+    step: checkout.status === 'COMPLETED' ? 'COMPLETE' : 'REVIEW',
+    cartId: checkout.cart.id,
+    orderId: checkout.orderId,
+    contactEmail: checkout.contactEmail,
+    contactPhone: checkout.contactPhone,
+    shippingAddress: checkout.shipping,
+    billingAddress: checkout.billing,
+    sameAsShipping: checkout.sameAsShipping,
+    breakdown: money,
+    quotedTotalPaise: checkout.quotedTotalPaise,
+    quoteHash: checkout.quoteHash,
+    priceChanged: hashQuote(money) !== checkout.quoteHash,
+    methods: methodsOf(checkout, money.grandTotalPaise),
+    issues,
+    isCheckoutReady: issues.every((issue) => issue.severity !== 'BLOCKING'),
+    etaMinDays: place.etaMinDays,
+    etaMaxDays: place.etaMaxDays,
+    codAvailable: place.codAvailable && !checkout.codOff,
+    expiresAt: checkout.expiresAt,
+    status: checkout.status,
+    version: checkout.version,
+  };
+}
+
+/** Backend `checkout.service.ts:743-754`: a miss and a mismatch are the same 404. */
+function owned(request: IncomingMessage, id: string): Checkout | null {
+  const checkout = checkouts.get(id);
+  if (!checkout) return null;
+  const { customerId, guestId } = ownedCart(request);
+  const mine = customerId
+    ? checkout.customerId === customerId
+    : checkout.customerId === null && guestId !== null && checkout.guestId === guestId;
+  return mine ? checkout : null;
+}
+const missing = () => fail(404, 'NOT_FOUND', 'Checkout session not found');
+
+/* ---------------------------------------------------------------- init, patch, place */
+
+function init(request: IncomingMessage, body: Record<string, unknown>): Reply {
+  const { cart, customerId, guestId } = ownedCart(request);
+  if (!cart || activeLines(cart) === 0) {
+    return fail(422, 'CART_EMPTY', 'There is nothing in your cart to check out');
+  }
+  const issues = issuesOf(cart);
+  if (issues.some((issue) => issue.severity === 'BLOCKING')) {
+    return fail(
+      422,
+      'CART_NOT_CHECKOUT_READY',
+      'Some items need attention before you can check out',
+      {
+        issues,
+      },
+    );
+  }
+  const allowed = [
+    'contact',
+    'shippingAddressId',
+    'shippingAddress',
+    'billingAddressId',
+    'billingAddress',
+    'sameAsShipping',
+    'customerNote',
+    'giftMessage',
+  ];
+  if (!strict(body, allowed)) return fail(422, 'VALIDATION_ERROR', 'Request validation failed');
+  const resolved = resolveAddresses(body, customerId);
+  if ('reply' in resolved) return resolved.reply;
+  if (!serviceability(resolved.shipping.pincode).isServiceable) {
+    return fail(422, 'NOT_SERVICEABLE', 'We do not deliver to that pincode yet', {
+      pincode: resolved.shipping.pincode,
+    });
+  }
+  setCartPincode(cart, resolved.shipping.pincode);
+  const money = breakdownOf(cart);
+  const contact = (body.contact ?? {}) as { email?: unknown; phone?: unknown };
+  const existing = [...checkouts.values()].find(
+    (candidate) => candidate.cart === cart && candidate.status === 'ACTIVE',
+  );
+  const checkout: Checkout = {
+    id: existing?.id ?? `chk${randomBytes(8).toString('hex')}`,
+    cart,
+    customerId,
+    guestId,
+    contactEmail: typeof contact.email === 'string' ? contact.email.trim().toLowerCase() : null,
+    contactPhone: typeof contact.phone === 'string' ? contact.phone : null,
+    shipping: resolved.shipping,
+    billing: resolved.billing,
+    sameAsShipping: body.sameAsShipping !== false,
+    note: typeof body.customerNote === 'string' ? body.customerNote : null,
+    quoteHash: hashQuote(money),
+    quotedTotalPaise: money.grandTotalPaise,
+    orderId: null,
+    orderNumber: null,
+    placed: null,
+    status: 'ACTIVE',
+    version: (existing?.version ?? -1) + 1,
+    expiresAt: new Date(Date.now() + HOLD_MINUTES * 60_000).toISOString(),
+    failNext: existing?.failNext ?? null,
+    slowPlaceMs: existing?.slowPlaceMs ?? 0,
+    codOff: existing?.codOff ?? false,
+  };
+  checkouts.set(checkout.id, checkout);
+  return ok(toDto(checkout), 201);
+}
+
+function patch(checkout: Checkout, body: Record<string, unknown>): Reply {
+  if (checkout.orderId) {
+    return fail(409, 'CHECKOUT_ALREADY_PLACED', 'This checkout already created an order');
+  }
+  const allowed = [
+    'contact',
+    'shippingAddressId',
+    'shippingAddress',
+    'billingAddressId',
+    'billingAddress',
+    'sameAsShipping',
+    'paymentProvider',
+    'paymentMethodHint',
+    'customerNote',
+    'giftMessage',
+  ];
+  if (!strict(body, allowed)) return fail(422, 'VALIDATION_ERROR', 'Request validation failed');
+  if (typeof body.customerNote === 'string') checkout.note = body.customerNote;
+  // F9: any valid body re-quotes and stores the new agreed hash.
+  const money = breakdownOf(checkout.cart);
+  checkout.quoteHash = hashQuote(money);
+  checkout.quotedTotalPaise = money.grandTotalPaise;
+  checkout.version += 1;
+  return ok(toDto(checkout));
+}
+
+async function place(checkout: Checkout, body: Record<string, unknown>): Promise<Reply> {
+  if (checkout.orderId && checkout.orderNumber) {
+    // Backend `checkout.service.ts:935-949`: the session's own order, said as RAZORPAY (A-080).
+    const result: PlaceOrderResultDto = {
+      orderId: checkout.orderId,
+      orderNumber: checkout.orderNumber,
+      status: 'CONFIRMED',
+      paymentStatus: 'PENDING',
+      provider: 'RAZORPAY',
+      providerOrderId: null,
+      amountPaise: checkout.placed?.grandTotalPaise ?? checkout.quotedTotalPaise,
+      currency: 'INR',
+      keyId: null,
+      prefill: { name: null, email: null, contact: null },
+      requiresPayment: true,
+    };
+    return ok(result, 201);
+  }
+  if (!strict(body, ['paymentProvider', 'paymentMethodHint', 'customerNote', 'scenario'])) {
+    return fail(422, 'VALIDATION_ERROR', 'Request validation failed');
+  }
+  if (checkout.slowPlaceMs > 0) await sleep(checkout.slowPlaceMs);
+  const issues = issuesOf(checkout.cart);
+  if (issues.some((issue) => issue.severity === 'BLOCKING')) {
+    return fail(422, 'CART_NOT_CHECKOUT_READY', 'Some items need attention', { issues });
+  }
+  const money = breakdownOf(checkout.cart);
+  if (hashQuote(money) !== checkout.quoteHash) {
+    return fail(409, 'PRICE_CHANGED', 'The price changed while you were checking out', {
+      previousTotalPaise: checkout.quotedTotalPaise,
+      currentTotalPaise: money.grandTotalPaise,
+      breakdown: money,
+    });
+  }
+  const provider = typeof body.paymentProvider === 'string' ? body.paymentProvider : 'RAZORPAY';
+  if (provider !== 'COD') {
+    return fail(
+      422,
+      'ONLINE_PAYMENT_UNAVAILABLE',
+      'Online payment is not available yet — please choose cash on delivery',
+    );
+  }
+  if (checkout.codOff) return fail(422, 'COD_UNAVAILABLE', 'Cash on delivery is switched off');
+  if (money.grandTotalPaise > COD_MAX_PAISE) {
+    return fail(422, 'COD_LIMIT_EXCEEDED', 'This order is too large for cash on delivery', {
+      maxPaise: COD_MAX_PAISE,
+      amountPaise: money.grandTotalPaise,
+    });
+  }
+  const place = serviceability(checkout.shipping.pincode);
+  if (!place.codAvailable) {
+    return fail(422, 'COD_UNAVAILABLE', 'Cash on delivery is not offered at that pincode');
+  }
+  if (checkout.failNext) {
+    const code = checkout.failNext;
+    checkout.failNext = null;
+    return fail(
+      409,
+      code,
+      code === 'COUPON_EXHAUSTED' ? 'This coupon has been fully claimed' : 'Not enough stock',
+    );
+  }
+  const order = placeFakeOrder({
+    customerId: checkout.customerId,
+    guestEmail: checkout.contactEmail,
+    guestPhone: checkout.contactPhone,
+    lines: orderLinesOf(checkout.cart),
+    breakdown: money,
+    shipping: checkout.shipping,
+    billing: checkout.billing,
+    etaMinDays: place.etaMinDays,
+    etaMaxDays: place.etaMaxDays,
+    note: checkout.note,
+  });
+  checkout.orderId = order.id;
+  checkout.orderNumber = order.orderNumber;
+  checkout.placed = money;
+  checkout.status = 'COMPLETED';
+  convertCart(checkout.cart);
+  const result: PlaceOrderResultDto = {
+    orderId: order.id,
+    orderNumber: order.orderNumber,
+    status: 'CONFIRMED',
+    paymentStatus: 'PENDING',
+    provider: 'COD',
+    providerOrderId: null,
+    amountPaise: order.grandTotalPaise,
+    currency: 'INR',
+    keyId: null,
+    prefill: { name: null, email: null, contact: null },
+    requiresPayment: false,
+  };
+  return ok(result, 201);
+}
+
+/** F10 (backend `middleware/idempotency.ts`): replay, reused, in progress; failures release. */
+async function idempotent(
+  request: IncomingMessage,
+  url: URL,
+  body: Record<string, unknown>,
+  run: () => Promise<Reply>,
+): Promise<Reply> {
+  const key = request.headers['idempotency-key'];
+  if (typeof key !== 'string') return run();
+  if (key.length < 8 || key.length > 200) {
+    return fail(422, 'VALIDATION_ERROR', 'Idempotency-Key must be between 8 and 200 characters');
+  }
+  const scoped = `checkout-place:${key}`;
+  const principal = ownedCart(request).customerId;
+  // The hash covers the body and the query, not the path (F10).
+  const hash = JSON.stringify([body, url.search]);
+  const row = keys.get(scoped);
+  if (row) {
+    if (row.principal !== principal || row.hash !== hash) {
+      return fail(
+        409,
+        'IDEMPOTENCY_KEY_REUSED',
+        'This Idempotency-Key was already used with a different request',
+      );
+    }
+    for (let waited = 0; row.running && waited < 2_000; waited += 25) await sleep(25);
+    if (row.running) {
+      return fail(409, 'IDEMPOTENCY_IN_PROGRESS', 'An identical request is still being processed');
+    }
+    return {
+      status: row.status ?? 200,
+      body: row.body,
+      headers: { 'idempotent-replay': 'true' },
+    };
+  }
+  const entry: {
+    principal: string | null;
+    hash: string;
+    running: boolean;
+    status?: number;
+    body?: unknown;
+  } = { principal, hash, running: true };
+  keys.set(scoped, entry);
+  const reply = await run();
+  if (reply.status >= 200 && reply.status < 300) {
+    entry.running = false;
+    entry.status = reply.status;
+    entry.body = reply.body;
+  } else {
+    keys.delete(scoped);
+  }
+  return reply;
+}
+
+/* ---------------------------------------------------------------- HTTP */
+
+export function isCheckoutPath(pathname: string): boolean {
+  return (
+    pathname.startsWith(`${API}/checkout/`) ||
+    pathname === `${API}/orders/track` ||
+    pathname === '/__checkout'
+  );
+}
+
+async function route(request: IncomingMessage, url: URL): Promise<Reply> {
+  const method = request.method ?? 'GET';
+  const { pathname } = url;
+  const body = method === 'GET' ? {} : await readJson(request);
+
+  // Test control: steer one session.
+  if (pathname === '/__checkout' && method === 'POST') {
+    const checkout = checkouts.get(String(body.session));
+    if (!checkout) return fail(404, 'NOT_FOUND', 'No such fixture checkout');
+    if (typeof body.failPlace === 'string') checkout.failNext = body.failPlace;
+    if (typeof body.slowPlaceMs === 'number') checkout.slowPlaceMs = body.slowPlaceMs;
+    if (typeof body.codOff === 'boolean') checkout.codOff = body.codOff;
+    return ok({ steered: checkout.id, orderNumber: checkout.orderNumber });
+  }
+
+  if (pathname === `${API}/orders/track` && method === 'POST') {
+    if (!strict(body, ['orderNumber', 'email', 'phone'])) {
+      return fail(422, 'VALIDATION_ERROR', 'Request validation failed');
+    }
+    const orderNumber = text(body.orderNumber).toUpperCase();
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : undefined;
+    const phone =
+      typeof body.phone === 'string'
+        ? body.phone.replace(/[\s()-]/g, '').replace(/^\+/, '')
+        : undefined;
+    if (!/^[A-Z0-9/-]{4,40}$/.test(orderNumber) || (!email && !phone)) {
+      return fail(422, 'VALIDATION_ERROR', 'Provide the email or phone on the order');
+    }
+    if (email === 'ratelimited@example.com') {
+      return fail(429, 'RATE_LIMITED', 'Too many requests, please slow down');
+    }
+    const found = trackOrder({ orderNumber, email, phone });
+    return found
+      ? ok(found)
+      : fail(404, 'NOT_FOUND', 'We could not find an order with those details');
+  }
+
+  if (method !== 'GET' && !csrfOk(request)) {
+    return fail(403, 'CSRF_TOKEN_INVALID', 'Invalid CSRF token');
+  }
+  if (pathname === `${API}/checkout/init` && method === 'POST') return init(request, body);
+
+  const match = /^\/api\/v1\/checkout\/([^/]+)(\/place)?$/.exec(pathname);
+  if (!match) return fail(404, 'NOT_FOUND', 'Route not found');
+  const id = decodeURIComponent(match[1] ?? '');
+  if (match[2] && method === 'POST') {
+    return idempotent(request, url, body, async () => {
+      const checkout = owned(request, id);
+      return checkout ? place(checkout, body) : missing();
+    });
+  }
+  const checkout = owned(request, id);
+  if (!checkout) return missing();
+  if (method === 'GET') return ok(toDto(checkout));
+  if (method === 'PATCH') return patch(checkout, body);
+  return fail(405, 'METHOD_NOT_ALLOWED', 'The fake API does not take this request');
+}
+
+export async function handleCheckout(request: IncomingMessage, response: ServerResponse, url: URL) {
+  const reply = await route(request, url);
+  response.writeHead(reply.status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    ...(reply.headers ?? {}),
+  });
+  response.end(JSON.stringify(reply.body));
+}

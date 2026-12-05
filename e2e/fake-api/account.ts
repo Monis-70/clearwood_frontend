@@ -38,7 +38,12 @@ const NOW = '2026-12-04T00:00:00.000Z';
 /** The refresh answer takes this long, so two tabs that do not wait for each other overlap. */
 const REFRESH_DELAY_MS = 150;
 
-type Reply = { status: number; body: unknown; cookies?: string[] };
+type Reply = {
+  status: number;
+  body: unknown;
+  cookies?: string[];
+  raw?: { type: string; body: Buffer; disposition?: string };
+};
 const ok = (data: unknown, status = 200, cookies: string[] = []): Reply => ({
   status,
   body: { success: true, data, meta: null },
@@ -194,9 +199,16 @@ const item = (position: number, name: string, unit: number, qty: number): OrderI
 });
 
 interface FixtureOrder {
-  customerId: string;
+  /** Null for a guest's order (Prompt 11): tracked by its contact instead (F11). */
+  customerId: string | null;
+  guestEmail: string | null;
+  guestPhone: string | null;
   dto: OrderDto;
   timeline: OrderTimelineEntryDto[];
+  /** As `GET /me/orders/{n}/shipments` answers (backend `shipment.service.ts:159-182`). */
+  shipments: unknown[];
+  /** A TAX_INVOICE was issued (`GET /me/orders/{n}/documents`, `/invoice`). */
+  invoice: string | null;
 }
 const orders = new Map<string, FixtureOrder>();
 
@@ -269,6 +281,10 @@ function addOrder(
   };
   orders.set(number, {
     customerId: owner.dto.id,
+    guestEmail: null,
+    guestPhone: null,
+    shipments: [],
+    invoice: null,
     dto,
     timeline: [
       {
@@ -308,6 +324,202 @@ addOrder('CW/2026-27/000118', 'SHIPPED', '2026-11-12T08:00:00.000Z', [
 addOrder('CW/2026-27/000101', 'CANCELLED', '2026-10-02T14:15:00.000Z', [
   item(4, 'Fixture sofa', 74_500_00, 1),
 ]);
+
+function shipmentFor(order: FixtureOrder, delivered: boolean) {
+  return {
+    shipmentNumber: `SHP-${order.dto.orderNumber.slice(-6)}`,
+    status: delivered ? 'DELIVERED' : 'IN_TRANSIT',
+    courierName: 'Fixture Couriers',
+    awbNumber: `FX${order.dto.orderNumber.slice(-6)}IN`,
+    estimatedDeliveryAt: '2026-11-24T18:00:00.000Z',
+    shippedAt: '2026-11-21T09:00:00.000Z',
+    deliveredAt: delivered ? '2026-11-23T15:20:00.000Z' : null,
+    items: order.dto.items.map((line) => ({
+      qty: line.qty,
+      sku: line.sku,
+      productName: line.productName,
+      variantName: line.variantName,
+    })),
+    timeline: [
+      {
+        status: 'IN_TRANSIT',
+        description: 'Picked up from our workshop',
+        location: 'Jodhpur',
+        occurredAt: '2026-11-21T09:00:00.000Z',
+      },
+      ...(delivered
+        ? [
+            {
+              status: 'DELIVERED',
+              description: 'Delivered',
+              location: 'Bengaluru',
+              occurredAt: '2026-11-23T15:20:00.000Z',
+            },
+          ]
+        : []),
+    ],
+  };
+}
+for (const [number, delivered] of [
+  [FIXTURE_ORDER, true],
+  ['CW/2026-27/000118', false],
+] as const) {
+  const order = orders.get(number) as FixtureOrder;
+  order.shipments = [shipmentFor(order, delivered)];
+}
+(orders.get(FIXTURE_ORDER) as FixtureOrder).invoice = 'INV/2026-27/000045';
+
+/** A minimal, valid one-page PDF: what `GET /me/orders/{n}/invoice` streams in the fake. */
+export const FIXTURE_PDF = Buffer.from(
+  '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n' +
+    '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n',
+);
+
+/* ---------------------------------------------------------------- checkout's orders (Prompt 11) */
+
+/** An address in a customer's book, for checkout's saved-address choice (F3). */
+export const findAddress = (customerId: string, id: string) =>
+  (addresses.get(customerId) ?? []).find((address) => address.id === id) ?? null;
+
+let placedSequence = 500;
+
+/** The order COD makes at place (F8): CONFIRMED, payment PENDING, the session's money. */
+export function placeFakeOrder(input: {
+  customerId: string | null;
+  guestEmail: string | null;
+  guestPhone: string | null;
+  lines: Array<{
+    name: string;
+    variantName: string | null;
+    sku: string;
+    qty: number;
+    unitPaise: number;
+    totalPaise: number;
+  }>;
+  breakdown: {
+    subtotalPaise: number;
+    discountPaise: number;
+    shippingPaise: number;
+    taxPaise: number;
+    roundingPaise: number;
+    grandTotalPaise: number;
+    totalSavingsPaise: number;
+    appliedCouponCode?: string;
+  };
+  shipping: OrderDto['shippingAddress'];
+  billing: OrderDto['billingAddress'];
+  etaMinDays: number | null;
+  etaMaxDays: number | null;
+  note: string | null;
+}): OrderDto {
+  placedSequence += 1;
+  const number = `CW/2026-27/${String(placedSequence).padStart(6, '0')}`;
+  const placedAt = new Date().toISOString();
+  const customer = input.customerId ? customers.get(input.customerId) : undefined;
+  const dto: OrderDto = {
+    id: `ord-${orders.size + 1}`,
+    orderNumber: number,
+    status: 'CONFIRMED',
+    paymentStatus: 'PENDING',
+    fulfillmentStatus: 'UNFULFILLED',
+    channel: 'WEB',
+    currency: 'INR',
+    isGuest: input.customerId === null,
+    customerId: input.customerId,
+    contactEmail: customer?.dto.email ?? input.guestEmail,
+    contactPhone: customer?.dto.phone ?? input.guestPhone,
+    items: input.lines.map((line, index) => ({
+      ...item(index + 1, line.name, line.unitPaise, line.qty),
+      sku: line.sku,
+      variantName: line.variantName,
+      lineTotalPaise: line.totalPaise,
+    })),
+    shippingAddress: input.shipping,
+    billingAddress: input.billing,
+    subtotalPaise: input.breakdown.subtotalPaise,
+    discountPaise: input.breakdown.discountPaise,
+    shippingPaise: input.breakdown.shippingPaise,
+    taxPaise: input.breakdown.taxPaise,
+    cgstPaise: 0,
+    sgstPaise: 0,
+    igstPaise: 0,
+    roundingPaise: input.breakdown.roundingPaise,
+    grandTotalPaise: input.breakdown.grandTotalPaise,
+    totalSavingsPaise: input.breakdown.totalSavingsPaise,
+    paidPaise: 0,
+    refundedPaise: 0,
+    duePaise: input.breakdown.grandTotalPaise,
+    couponCode: input.breakdown.appliedCouponCode ?? null,
+    placeOfSupply: 'KA',
+    breakdown: {} as OrderDto['breakdown'],
+    pricingEngineVersion: 'fixture',
+    customerNote: input.note,
+    giftMessage: null,
+    estimatedDeliveryMinDays: input.etaMinDays,
+    estimatedDeliveryMaxDays: input.etaMaxDays,
+    placedAt,
+    confirmedAt: placedAt,
+    cancelledAt: null,
+    cancelReason: null,
+    expiresAt: null,
+    createdAt: placedAt,
+    version: 0,
+  };
+  orders.set(number, {
+    customerId: input.customerId,
+    guestEmail: input.customerId ? null : input.guestEmail,
+    guestPhone: input.customerId ? null : input.guestPhone,
+    dto,
+    shipments: [],
+    invoice: null,
+    timeline: [
+      {
+        id: `tl-${orders.size}-1`,
+        fromStatus: 'PENDING_PAYMENT',
+        toStatus: 'CONFIRMED',
+        note: null,
+        actorType: 'SYSTEM',
+        actorName: null,
+        isCustomerVisible: true,
+        createdAt: placedAt,
+      },
+    ],
+  });
+  return dto;
+}
+
+/**
+ * `POST /orders/track` (backend `order.service.ts:248-296`): the number plus the guest's contact,
+ * or the customer's account email or phone; any mismatch is the same 404.
+ */
+export function trackOrder(input: { orderNumber: string; email?: string; phone?: string }) {
+  const order = orders.get(input.orderNumber.trim().toUpperCase());
+  if (!order) return null;
+  const customer = order.customerId ? customers.get(order.customerId) : undefined;
+  const contacts = customer
+    ? [customer.dto.email, customer.dto.phone]
+    : [order.guestEmail, order.guestPhone];
+  const matches = contacts.some(
+    (value) =>
+      Boolean(value) &&
+      ((input.email && value?.toLowerCase() === input.email.toLowerCase()) ||
+        (input.phone && value === input.phone)),
+  );
+  if (!matches) return null;
+  const { dto } = order;
+  return {
+    orderNumber: dto.orderNumber,
+    status: dto.status,
+    fulfillmentStatus: dto.fulfillmentStatus,
+    placedAt: dto.placedAt,
+    estimatedDeliveryMinDays: dto.estimatedDeliveryMinDays,
+    estimatedDeliveryMaxDays: dto.estimatedDeliveryMaxDays,
+    itemCount: dto.items.length,
+    grandTotalPaise: dto.grandTotalPaise,
+    timeline: order.timeline.filter((entry) => entry.isCustomerVisible),
+    shippingCity: dto.shippingAddress?.city ?? null,
+  };
+}
 
 const summaryOf = ({ dto }: FixtureOrder): OrderSummaryDto => ({
   id: dto.id,
@@ -431,6 +643,15 @@ async function readJson(request: IncomingMessage): Promise<Record<string, unknow
 }
 
 function send(response: ServerResponse, reply: Reply) {
+  if (reply.raw) {
+    response.writeHead(reply.status, {
+      'content-type': reply.raw.type,
+      'cache-control': 'no-store',
+      ...(reply.raw.disposition ? { 'content-disposition': reply.raw.disposition } : {}),
+    });
+    response.end(reply.raw.body);
+    return;
+  }
   response.writeHead(reply.status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
@@ -446,6 +667,13 @@ function control(body: Record<string, unknown>): Reply {
     return ok({ message: outbox.get(body.outbox.toLowerCase()) ?? null });
   }
   const customer = typeof body.email === 'string' ? byEmail(body.email) : undefined;
+  if (typeof body.order === 'string' && (body.invoice === true || body.shipment === true)) {
+    const order = orders.get(body.order);
+    if (!order) return fail(404, 'NOT_FOUND', 'No such fixture order');
+    if (body.invoice === true) order.invoice ??= `INV/2026-27/${order.dto.orderNumber.slice(-6)}`;
+    if (body.shipment === true) order.shipments = [shipmentFor(order, false)];
+    return ok({ order: body.order });
+  }
   if (typeof body.order === 'string' && typeof body.status === 'string') {
     const order = orders.get(body.order);
     if (!order) return fail(404, 'NOT_FOUND', 'No such fixture order');
@@ -761,14 +989,51 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
     };
   }
   // One path segment: a `/` in the number arrives as %2F (backend `schemas/order.ts:125-134`).
-  const orderMatch = /^\/api\/v1\/me\/orders\/([^/]+)(\/timeline)?$/.exec(pathname);
+  const orderMatch =
+    /^\/api\/v1\/me\/orders\/([^/]+)(?:\/(timeline|shipments|documents|invoice))?$/.exec(pathname);
   if (orderMatch && method === 'GET') {
     const number = decodeURIComponent(orderMatch[1] ?? '').toUpperCase();
     const order = orders.get(number);
     if (!order || order.customerId !== customer.dto.id) {
       return fail(404, 'NOT_FOUND', 'Order not found');
     }
-    return ok(orderMatch[2] ? order.timeline : order.dto);
+    switch (orderMatch[2]) {
+      case 'timeline':
+        return ok(order.timeline);
+      case 'shipments':
+        return ok(order.shipments);
+      case 'documents':
+        // Backend `document.controller.ts:13-33`: no URL, no mime type (BC-34).
+        return ok(
+          order.invoice
+            ? [
+                {
+                  id: `doc-${order.dto.id}`,
+                  type: 'TAX_INVOICE',
+                  documentNumber: order.invoice,
+                  totalPaise: order.dto.grandTotalPaise,
+                  taxPaise: order.dto.taxPaise,
+                  sizeBytes: FIXTURE_PDF.length,
+                  checksum: 'fixture',
+                  issuedAt: '2026-11-24T10:00:00.000Z',
+                },
+              ]
+            : [],
+        );
+      case 'invoice':
+        if (!order.invoice) return fail(404, 'NOT_FOUND', 'No invoice has been issued yet');
+        return {
+          status: 200,
+          body: null,
+          raw: {
+            type: 'application/pdf',
+            body: FIXTURE_PDF,
+            disposition: `inline; filename="${order.invoice.replace(/\//g, '-')}.pdf"`,
+          },
+        };
+      default:
+        return ok(order.dto);
+    }
   }
   return fail(405, 'METHOD_NOT_ALLOWED', 'The fake API does not take this request');
 }

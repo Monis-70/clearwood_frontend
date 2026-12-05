@@ -162,7 +162,7 @@ function judgeCoupon(code: string, subtotal: number, retired: ReadonlySet<string
   };
 }
 
-function breakdownOf(session: Session): PriceBreakdown {
+export function breakdownOf(session: Session): PriceBreakdown {
   const lines = active(session);
   const priced: LineBreakdown[] = lines.map((line) => {
     const unit = unitOf(session, line);
@@ -244,7 +244,7 @@ function breakdownOf(session: Session): PriceBreakdown {
 
 /* ---------------------------------------------------------------- issues and the DTO */
 
-function issuesOf(session: Session): CartIssueDto[] {
+export function issuesOf(session: Session): CartIssueDto[] {
   const issues: CartIssueDto[] = [];
   const delivery = session.pincode ? serviceability(session.pincode) : null;
   for (const line of active(session)) {
@@ -480,6 +480,59 @@ function customerCart(customerId: string): Session {
 export function seedCustomerCart(customerId: string, lines: Array<{ slug: string; qty: number }>) {
   const session = customerCart(customerId);
   for (const line of lines) addLine(session, line);
+}
+
+/* ---------------------------------------------------------------- checkout (Prompt 11) */
+
+export type FakeCart = Session;
+
+/** The cart a request owns, like the API's optional auth: the customer's own, else the cookie's. */
+export function ownedCart(request: IncomingMessage): {
+  cart: FakeCart | null;
+  customerId: string | null;
+  guestId: string | null;
+} {
+  const customerId = customerIdOf(request);
+  const guestId = /(?:^|;\s*)cw_cart=([^;]+)/.exec(request.headers.cookie ?? '')?.[1] ?? null;
+  return {
+    cart: customerId ? customerCart(customerId) : readCookie(request),
+    customerId,
+    guestId: customerId ? null : guestId,
+  };
+}
+
+export const activeLines = (cart: FakeCart) => active(cart).length;
+
+/** What an order keeps of each line: name, options, quantity and the API's money. */
+export function orderLinesOf(cart: FakeCart) {
+  const money = new Map(breakdownOf(cart).lines.map((line) => [line.lineId, line]));
+  return active(cart).map((line, index) => {
+    const dto = lineDto(cart, line, index);
+    return {
+      lineId: line.id,
+      slug: line.slug,
+      name: dto.name,
+      variantName: dto.variantName,
+      sku: dto.sku,
+      qty: line.qty,
+      unitPaise: money.get(line.id)?.unitPricePaise ?? 0,
+      totalPaise: money.get(line.id)?.totalPaise ?? 0,
+    };
+  });
+}
+
+/** init sets the cart's pincode from the delivery address (F3). */
+export function setCartPincode(cart: FakeCart, pincode: string) {
+  if (cart.pincode === pincode) return;
+  cart.pincode = pincode;
+  cart.version += 1;
+}
+
+/** COD converts the cart (F8): the next read is a new, empty cart; saved pieces stay. */
+export function convertCart(cart: FakeCart) {
+  cart.lines = cart.lines.filter((line) => line.saved);
+  cart.coupon = null;
+  cart.version += 1;
 }
 
 /**
