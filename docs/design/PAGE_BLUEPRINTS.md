@@ -473,6 +473,12 @@ a total. Admin: `/pricing/coupons`, `/pricing/delivery`, `/carts`.
 409 `PRICE_CHANGED` returns the shopper to Review with the new breakdown. Admin: `/orders`,
 `/pricing/delivery`. The COD cap is an **environment value** — not editable in the admin.
 
+> **As built (Prompt 11, DECISIONS D58–D61)**: two pages and a confirmation, each with its own
+> address so every step works without JavaScript: `/checkout` (contact, delivery, billing, note),
+> `/checkout/{sessionId}` (review, payment, Place order) and
+> `/checkout/{sessionId}/placed?order=` (BC-30); tracking at `/track-order`. Details always call
+> init (never PATCH, BC-33); RAZORPAY is never rendered; the bulk-order form waits for BC-35.
+
 ---
 
 ## 9. Account — `/account/*` (high level)

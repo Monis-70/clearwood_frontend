@@ -1642,3 +1642,211 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
   `DELETE /auth/me {password}` (customer + CSRF): anonymise or soft-delete the customer, revoke
   every session, clear the cookies. RESPONSE CHANGE: new route. BACKWARD COMPATIBILITY: additive.
   TESTS: delete → sign-in is 401 `INVALID_CREDENTIALS`; orders keep their frozen snapshot.
+
+## D58 — Checkout: the pages, the handlers, the trap (Prompt 11)
+
+* **Pages** (decision 1): `/checkout` (the details), `/checkout/{sessionId}` (review and place),
+  `/checkout/{sessionId}/placed?order={number}` (the confirmation) and `/track-order`. Each is
+  read per request (`instant = false`), `noindex`, `private, no-cache, no-store`, and every link to
+  them is `prefetch={false}`. This supersedes PAGE_BLUEPRINTS §8's single page and
+  `/checkout/confirmation`: each step has its own address so it works without JavaScript, and the
+  session id in the address says which checkout (it and the order number are the only identifiers
+  in any address).
+* **Handlers** `POST /_cw/checkout/{details,place,accept}` (D55's way): same-origin only, closed
+  codes, a 303 or JSON for the island, `Set-Cookie` relayed, `X-Forwarded-For` forwarded by the
+  personal client.
+* **Details always calls init**, never PATCH: init reuses the cart's ACTIVE session and only init
+  checks serviceability (F9, BC-33). A customer's new address joins the book first, but only after
+  the public `GET /shipping/serviceability/{pincode}` (the same `shippingService.serviceability`
+  init calls) says the shop delivers there: an address init would refuse is never saved, and a
+  refusal never strands the form's Idempotency-Key with a body the shopper then changes.
+* **The forms** (decision 2): a guest gives an email and a mobile (both required; the mobile is
+  the address's phone when that is left empty); a customer picks from the book (default first) or
+  adds an address; billing is the delivery address unless unticked (a customer picks it from the
+  book, a guest fills a second address named `billing-…`); the note travels with init (F8, BC-36).
+  The billing fields, a customer's new address and the pincode help are CSS disclosures
+  (`:has()`, and ActionForm's `data-problem`), so they work without JavaScript; hidden fields never
+  carry `required` (the handler checks them).
+* **Nothing to check out**: no cart cookie and no customer cookie is a real 307 to `/cart` (the
+  proxy). An empty cart, or one with blocking issues, is said on the page and the browser goes to
+  `/cart` (`?problem=checkout-issues`, D53's words and Fix my cart) through a 0-second
+  `<meta http-equiv="refresh">` with a link. Why not `redirect()`: under Cache Components these
+  pages resume a prerendered (empty) shell, and a `redirect()` thrown there sends Next's error
+  document with a `NEXT_REDIRECT` digest only JavaScript follows (probed: 200, no `Location`, no
+  refresh; the no-JavaScript e2e saw a blank error page). A blocked account goes to the login the
+  same way.
+* **The trap** (D54, decision 10) covers every checkout page and handler: with a refresh cookie
+  and no access cookie the page renders "Signing you in…" before any API call (it reads the
+  cookies first), and a handler answers `session-ended` without calling the API.
+* **Init's own order** (verified): it validates the cart with the cart's own pincode before it
+  looks at the address, so a pincode the shop does not serve, set earlier through the cart's
+  delivery check, makes the cart "not ready" whatever address is given: checkout sends the shopper
+  to `/cart`, where the delivery check takes another pincode (BC-33).
+
+## D59 — Payment and the assisted-order panel (Prompt 11)
+
+* **Cash on delivery only** (decision 3): a method is offered when the session lists it
+  `isAvailable` and this storefront supports it (`SUPPORTED_PROVIDERS = {COD}`); RAZORPAY is never
+  rendered (F6). The place body is exactly `{ paymentProvider: 'COD' }`.
+* **The panel** (decision 5) replaces Place order, with words from facts: `codAvailable` false →
+  "Cash on delivery isn't offered for this address" with Change address; COD unavailable while
+  `codAvailable` is true → "above the cash-on-delivery limit"; place's `COD_LIMIT_EXCEEDED` and
+  `COD_UNAVAILABLE` are authoritative (the limit's amount only from `details.maxPaise`);
+  `NOT_SERVICEABLE` at init is said at the pincode field with the same help. Its ways on are the
+  admin's own numbers: WhatsApp with the pieces and quantities typed in (never prices or contact
+  details) and the phone; the email only when neither is set. The bulk-order enquiry waits for
+  BC-35.
+* **Limit of the facts**: `codAvailable` is the pincode's flag AND the store-wide switch (F6), so a
+  switched-off COD is said as "not offered for this address" (decision 5's words); the API's own
+  reason text is never shown (BC-37 asks for a reason code).
+* **What is due**: the confirmation's "Pay ₹X in cash on delivery" is a customer's `duePaise`, or a
+  guest's tracked total (every storefront order is COD), and only while the order is on its way.
+
+## D60 — Placing once (Prompt 11)
+
+* **Keys** (decision 9): one per rendered review (`randomUUID()` on the server), sent again with
+  the same body on every retry of that attempt; a new key only after a definite answer. A
+  handler's answer replaces the whole query, so a stale key never outlives a definite failure; only
+  "still placing" carries the key back (`?problem=placing&key=…`) and the review reuses it.
+* **The lock**: the handler runs one place per session at a time in the process (`oneAtATime`;
+  A-003: two different keys race through the backend's P2002 path). It retries the same key on
+  `IDEMPOTENCY_IN_PROGRESS` (3 × 1.5 s) and once on a timeout (15 s), never makes a key, and
+  reads only the order number from the answer: a replay says RAZORPAY and "requires payment"
+  (A-080), and never leads to a payment step.
+* **The island**: the button is disabled while the attempt is in flight; "Still placing your
+  order…" sends the same attempt again (5 × 2 s), then hands over to the page; no answer at all
+  keeps the key for the next press ("your order is placed only once"); a page restored from the
+  back-forward cache reloads, so a placed checkout says so instead of offering Place order.
+* **A new price**: "Place order at ₹Y" PATCHes `{}` (a re-quote, F9; `CHECKOUT_ALREADY_PLACED`
+  is fine) and places, inside the same lock.
+* **Proved**: on the fake API a double click (JavaScript) and a double submit (two plain-form
+  POSTs of one attempt against a 1.5 s place) each made one order; on the local stack a double
+  click and two plain-form posts of the same attempt at once made one order (e2e:real).
+
+## D61 — The confirmation and tracking (Prompt 11)
+
+* **The confirmation** (decision 6, BC-30): a customer's order from `/me/orders/{n}`
+  (owner-checked); a guest's from their session (`GET /checkout/{id}` owned by `cw_cart`, it must
+  be COMPLETED with an order) and then `/orders/track` with the session's own contact. Anything
+  else: "We can't show this order here" with the track form. It clears the `cw:cart` hint and the
+  badge and never promises a guest that a later account will link the order.
+* **Tracking** (decision 7): with JavaScript the browser calls `/api/v1/orders/track` from a lazy
+  chunk (the per-IP limit counts the shopper, not the storefront). Without it a server action
+  answers: Next 16 resumes Cache Components pages without the action's form state
+  (`resumeToFizzStream` takes no `formState`; probed: the answer reached the page's payload, not
+  its HTML), so `useActionState` cannot render a no-JavaScript answer. The action replies with a
+  303 instead: `?result={random id}` for the answer's words, kept two minutes in this one process
+  (DEPLOY.md: `instances: 1`; at most 500), or `?problem={code}`. Only the words are kept, never
+  the email, the phone or anything typed; an expired id says "That answer is no longer here".
+* **Contact**: phones are sent as ten digits (F11 compares exactly); one sentence for any miss, a
+  calm one for a 429.
+* **Estimates**: the review and the confirmation say "Delivery in 3–6 days"; tracking, read later,
+  says "3–6 days after the order".
+
+## D62 — The account's order: shipments and the invoice (Prompt 11)
+
+* **Shipments** (decision 8) are read as the API sends them (F12, BC-34): the status in words, the
+  courier, the tracking number, shipped and delivered (or expected) dates, the pieces, and the
+  customer-visible events. No public AWB page (BC-32).
+* **"Download invoice"** appears when the documents list a `TAX_INVOICE`; the PDF streams through
+  `GET /_cw/account/invoice?order=` (`private, no-store`, `nosniff`, a sanitised inline file name),
+  never `/media/documents/*` (A-009); a 401 meets the trap and a failure comes back as one sentence
+  (`?problem=invoice`). The order-detail baselines were re-recorded once (allowed).
+* Cancel for shoppers waits for BC-9; returns never.
+
+## D63 — Measured, and what the real stack taught (Prompt 11)
+
+* **JS** (gzip -9, the scripts each page's HTML loads; real stack, final build): `/` 146.6 KB,
+  `/checkout` 145.8 KB, `/checkout/{id}` 145.2 KB, the confirmation 144.8 KB, `/track-order`
+  145.4 KB: every checkout page loads less than `/` (caps `/` + 12 KB and `/` + 8 KB). The product
+  page stays at 149.6 KB (cap 150). The islands use `clsx`; the tracking client is a lazy chunk.
+* **HTML** gzip: on the real stack 35.7 (details), 31.8 (review), 30.7 (confirmation) and 30.6
+  (tracking) KB; on the fake API 21.0, 17.0, 15.5 and 15.0 KB (caps 60, 60, 40, 40).
+* **Vitals**, real stack at 390 × 844 (4× CPU, 150 ms RTT, 1.6 Mbps down, median of three cold
+  runs): `/checkout` LCP 1.38 s, CLS 0, TBT 456 ms; the review LCP 1.28 s, CLS 0, TBT 409 ms. At
+  1440 LCP 0.23 s and 0.22 s; CLS 0.0033 is the header's priority+ re-fit (D25).
+* **Headers**: every checkout page and `/track-order` is `private, no-cache, no-store`,
+  `noindex, nofollow`, `Referrer-Policy: strict-origin-when-cross-origin`; `/checkout` without
+  cookies is a 307 to `/cart`, `private, no-store`.
+* **Admin → storefront** (B7, admin UI only): 0.3–0.6 s for each change (personal pages are never
+  cached).
+* **What the real stack taught**, now in the fake API or the code: a breakdown's lines are
+  positional (`L1`, `L2`…), not the cart line's id (fixed in `2b185d6`, found in the captures); a
+  page `redirect()` under Cache Components only works with JavaScript (D58); a no-JavaScript
+  server action loses its `useActionState` answer on resume (D61); `GET /checkout/{id}` after
+  place answers 200 COMPLETED with the order (F8, confirmed live); cancelling returns no stock
+  (A-039, confirmed: 19 → 17, put back through the admin, AG-2).
+
+**The gaps Prompt 11 records** (each with its WHY, ENDPOINT, RESPONSE CHANGE, BACKWARD
+COMPATIBILITY and TESTS):
+
+* **BC-30** (backend gap). WHY: a checkout session that made its order has its `orderId` but not
+  the order's number, so the confirmation's address must carry the number from place's answer
+  (`/checkout/{id}/placed?order=…`) and a guest's confirmation cannot check that the number is this
+  session's own (decision 6). ENDPOINT: `GET /checkout/{sessionId}` (and every
+  `CheckoutSessionDto`). RESPONSE CHANGE: add `orderNumber: string | null` beside `orderId`.
+  BACKWARD COMPATIBILITY: additive. TESTS: after place, GET answers the session COMPLETED with
+  the same `orderNumber` place returned; before place it is null.
+* **BC-31** (backend gap; AUDIT A-026). WHY: init accepts a guest checkout with no email and no
+  phone (F11), so a guest order can exist that nobody can track or reach; the storefront requires
+  both, but the API is the only real gate. ENDPOINT: `POST /checkout/init` for a guest (no customer
+  session). RESPONSE CHANGE: 422 `CONTACT_REQUIRED` (`details.field`) when neither
+  `contact.email` nor `contact.phone` is given (or the phone is not a valid Indian mobile, sent as
+  ten digits). BACKWARD COMPATIBILITY: a guest client that sent no contact now gets a 422 (the
+  storefront always sends both). TESTS: a guest init without a contact is 422; with either one it
+  is 201; a customer's init is unchanged.
+* **BC-32** (backend gap). WHY: the public AWB page (`GET /track/shipments/{awb}`) has no named
+  limiter (`fulfilment.routes.ts:819-823`), so tracking numbers can be enumerated at the global
+  rate; the storefront builds no public AWB page until it has one (decision 7). ENDPOINT: the same
+  route. RESPONSE CHANGE: an `order-track`-class limiter (429 `RATE_LIMITED`, draft-7 headers).
+  BACKWARD COMPATIBILITY: unchanged below the limit. TESTS: more than the limit from one IP in the
+  window is 429; another IP is unaffected.
+* **BC-33** (backend gap). WHY: `PATCH /checkout/{id}` accepts a new delivery address without
+  checking that the shop delivers there (F9), so the storefront must always re-run init from the
+  details; and init validates the cart with the cart's own (older) pincode before it looks at the
+  new address, so a pincode the shop does not serve, typed into the cart's delivery check, blocks
+  checkout to a good address until the cart's pincode changes (D58). ENDPOINTS: `PATCH
+  /checkout/{id}` and `POST /checkout/init`. RESPONSE CHANGE: PATCH answers 422
+  `NOT_SERVICEABLE` (`details.pincode`) like init; init resolves the address first and validates
+  the cart against its pincode. BACKWARD COMPATIBILITY: a client that PATCHed an unserviceable
+  address now gets the 422 it would have met at place. TESTS: PATCH with 900001 is 422; a cart
+  holding an unserviceable pincode inits to a serviceable address and becomes ready.
+* **BC-34** (backend gap). WHY: the shipments and documents responses differ from the shared
+  types the storefront compiles against: `GET /me/orders/{n}/shipments` answers `timeline` where
+  `ShipmentTrackingDto` declares `events`, and `GET /me/orders/{n}/documents` answers
+  `{id, type, documentNumber, totalPaise, taxPaise, sizeBytes, checksum, issuedAt}`, not
+  `OrderDocumentDto` (F12). The storefront reads both at its boundary (D62). ENDPOINTS: those two.
+  RESPONSE CHANGE: shared types that match the responses (or responses that match the types).
+  BACKWARD COMPATIBILITY: type-only if the types follow the responses. TESTS: a contract test per
+  route against the shared type.
+* **BC-35** (backend gap). WHY: the assisted-order panel should offer the bulk-order enquiry, but no
+  setting names which enquiry form that is (decision 5), so the panel offers WhatsApp and the phone
+  only. ENDPOINT: `GET /settings/public`. RESPONSE CHANGE: a key such as
+  `checkout.assisted_enquiry_form` (a lead form's key) the admin sets. BACKWARD COMPATIBILITY:
+  additive. TESTS: set → the public settings carry it; unset → absent.
+* **BC-36** (backend gap). WHY: `POST /checkout/{id}/place` accepts a `customerNote` and ignores it
+  (the order copies the session's note, F8), and `CheckoutSessionDto` has no note, so the
+  storefront sends the note with init and cannot show or prefill it after "Change". ENDPOINTS:
+  `POST /checkout/{id}/place` and `CheckoutSessionDto`. RESPONSE CHANGE: place either rejects the
+  field (422, strict schema) or stores it; the session DTO gains `customerNote: string | null`.
+  BACKWARD COMPATIBILITY: additive for the DTO; a client sending the ignored field gets a 422 only
+  if the schema becomes strict. TESTS: a note given at init is on the session and on the order.
+* **BC-37** (backend gap). WHY: `codAvailable` is the pincode's COD flag AND the store-wide switch
+  (F6), and a method's reason is free text, so the storefront cannot tell "not offered at this
+  pincode" from "switched off" without parsing words (decision 5 forbids it); a switched-off COD is
+  said as "not offered for this address" (D59). ENDPOINT: `CheckoutSessionDto.methods[]`.
+  RESPONSE CHANGE: add `unavailableCode: 'DISABLED' | 'PINCODE' | 'LIMIT' | 'ONLINE_UNAVAILABLE'
+  | null` beside `unavailableReason`. BACKWARD COMPATIBILITY: additive. TESTS: each of the three
+  COD refusals and the online refusal answers its code.
+* **Referenced, already open**: BC-5 (the API trusts no `X-Forwarded-For`, so server calls to
+  limited routes, `/orders/track` and init among them, share the storefront's IP until Prompt 12),
+  BC-9 (an order's `cancellable` flag: shoppers' cancel waits for it), BC-29 (no self-delete: every
+  e2e:real, e2e:dev, proof and capture run leaves its customers behind).
+* **AG-2** (admin gap; AUDIT A-039). WHY: the admin's "Cancel order" dialog says "The order stops,
+  its stock is released", but cancelling returns no stock (A-039): Prompt 11's two proof orders
+  took Chai Balcony Table (natural) from 19 to 17, and only a manual "Adjust stock → Set to 19"
+  put it back. Staff are told something false and stock silently drains. ENDPOINT (admin UI, and
+  the backend's cancel): the dialog's words, until `POST /admin/orders/{id}/cancel` releases the
+  order's units (A-039). RESPONSE CHANGE: none for the UI words; the backend fix returns the units.
+  BACKWARD COMPATIBILITY: unchanged. TESTS: cancel an order of one unit → the variant's stock goes
+  back up by one, and the dialog says what happens.
