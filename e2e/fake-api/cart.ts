@@ -916,6 +916,19 @@ export async function handleCart(request: IncomingMessage, response: ServerRespo
   if (method === 'POST' && pathname === `${API}/cart/items`) {
     const key = request.headers['idempotency-key'];
     const hash = JSON.stringify(body);
+    const chosen = Array.isArray(body.optionValueIds) ? body.optionValueIds : [];
+    if (chosen.length > 0) {
+      // A-006 (backend `cart.service.ts:373-384`): options are the variant's own values, and the
+      // fixtures' variants carry none.
+      const slug = typeof body.slug === 'string' ? body.slug : null;
+      const found = slug ? lineProduct(slug, (body.variantId as string | null) ?? null) : null;
+      return reply(
+        fail(422, 'VARIANT_OPTIONS_MISMATCH', 'Those options do not belong to the chosen variant', {
+          variantId: found?.variant.id ?? null,
+          invalid: chosen,
+        }),
+      );
+    }
     if (typeof key === 'string') {
       const known = replays.get(key);
       if (known) {

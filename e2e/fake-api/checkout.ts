@@ -62,10 +62,15 @@ interface Checkout {
   orderId: string | null;
   orderNumber: string | null;
   placed: PriceBreakdown | null;
-  status: 'ACTIVE' | 'COMPLETED';
+  /** PLACING while another submit holds the claim (A-003); the storefront treats it as ACTIVE. */
+  status: 'ACTIVE' | 'PLACING' | 'COMPLETED';
   version: number;
   expiresAt: string;
   failNext: string | null;
+  /** `COUPON_NOT_ELIGIBLE`'s `details.rejectionCode` when steered (A-005). */
+  failRejection: string;
+  /** A COUPON_INVALID issue the session carries, by its `meta.rejectionCode` (A-005). */
+  couponIssue: string | null;
   slowPlaceMs: number;
   codOff: boolean;
   /** How many orders this session made: the double-place tests expect exactly one (A-003). */
@@ -269,6 +274,16 @@ function methodsOf(checkout: Checkout, amountPaise: number): CheckoutPaymentMeth
 function toDto(checkout: Checkout): CheckoutSessionDto {
   const money = checkout.placed ?? breakdownOf(checkout.cart);
   const issues = checkout.placed ? [] : issuesOf(checkout.cart);
+  if (!checkout.placed && checkout.couponIssue) {
+    // Backend `cartValidation.service.ts:255-270`: a WARNING naming the code and why.
+    issues.push({
+      code: 'COUPON_INVALID',
+      severity: 'WARNING',
+      message: 'This coupon is not valid for this order (raw backend text)',
+      lineId: null,
+      meta: { code: 'WELCOME10', rejectionCode: checkout.couponIssue },
+    });
+  }
   const place = serviceability(checkout.shipping.pincode);
   return {
     id: checkout.id,
@@ -337,7 +352,7 @@ function init(request: IncomingMessage, body: Record<string, unknown>): Reply {
   const money = breakdownOf(cart);
   const contact = (body.contact ?? {}) as { email?: unknown; phone?: unknown };
   const existing = [...checkouts.values()].find(
-    (candidate) => candidate.cart === cart && candidate.status === 'ACTIVE',
+    (candidate) => candidate.cart === cart && candidate.status !== 'COMPLETED',
   );
   const checkout: Checkout = {
     id: existing?.id ?? `chk${randomBytes(8).toString('hex')}`,
@@ -359,6 +374,8 @@ function init(request: IncomingMessage, body: Record<string, unknown>): Reply {
     version: (existing?.version ?? -1) + 1,
     expiresAt: new Date(Date.now() + HOLD_MINUTES * 60_000).toISOString(),
     failNext: existing?.failNext ?? null,
+    failRejection: existing?.failRejection ?? 'FIRST_ORDER_ONLY',
+    couponIssue: existing?.couponIssue ?? null,
     slowPlaceMs: existing?.slowPlaceMs ?? 0,
     codOff: existing?.codOff ?? false,
     orders: existing?.orders ?? 0,
@@ -380,6 +397,38 @@ function patch(checkout: Checkout, body: Record<string, unknown>): Reply {
   return ok(toDto(checkout));
 }
 
+/**
+ * The 409s a test can steer onto the next place, as backend `dcd74fa` says them: another submit
+ * still placing after the wait (A-003, `checkout.service.ts:428`), a coupon switched off or out of
+ * its window (A-004) or not this buyer's (A-005, `coupon.redemption.service.ts:45`, `:110`), a
+ * coupon used up, stock gone.
+ */
+function placeRefusal(code: string, checkout: Checkout): Reply {
+  switch (code) {
+    case 'CHECKOUT_PLACEMENT_IN_PROGRESS':
+      return fail(
+        409,
+        code,
+        'Your order is still being placed. Check your orders in a moment before trying again.',
+        { sessionId: checkout.id },
+      );
+    case 'COUPON_NOT_ACTIVE':
+      return fail(409, code, 'This coupon can no longer be used', { couponId: 'cpn-fixture' });
+    case 'COUPON_NOT_ELIGIBLE':
+      return fail(409, code, 'This coupon cannot be used on this order (raw backend text)', {
+        couponId: 'cpn-fixture',
+        rejectionCode: checkout.failRejection,
+      });
+    case 'COUPON_EXHAUSTED':
+      return fail(409, code, 'This coupon has been fully claimed', {
+        couponId: 'cpn-fixture',
+        usageLimit: 100,
+      });
+    default:
+      return fail(409, code, 'Not enough stock');
+  }
+}
+
 async function place(checkout: Checkout, body: Record<string, unknown>): Promise<Reply> {
   if (checkout.orderId && checkout.orderNumber) {
     // Backend `checkout.service.ts:935-949`: the session's own order, said as RAZORPAY (A-080).
@@ -399,6 +448,9 @@ async function place(checkout: Checkout, body: Record<string, unknown>): Promise
     return ok(result, 201);
   }
   if (checkout.slowPlaceMs > 0) await sleep(checkout.slowPlaceMs);
+  // A-003: another submit still holds the claim; the API waits for it, then says so.
+  if (checkout.status === 'PLACING')
+    return placeRefusal('CHECKOUT_PLACEMENT_IN_PROGRESS', checkout);
   const issues = issuesOf(checkout.cart);
   if (issues.some((issue) => issue.severity === 'BLOCKING')) {
     return fail(422, 'CART_NOT_CHECKOUT_READY', 'Some items need attention', { issues });
@@ -433,11 +485,7 @@ async function place(checkout: Checkout, body: Record<string, unknown>): Promise
   if (checkout.failNext) {
     const code = checkout.failNext;
     checkout.failNext = null;
-    return fail(
-      409,
-      code,
-      code === 'COUPON_EXHAUSTED' ? 'This coupon has been fully claimed' : 'Not enough stock',
-    );
+    return placeRefusal(code, checkout);
   }
   const order = placeFakeOrder({
     customerId: checkout.customerId,
@@ -547,6 +595,13 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
     const checkout = checkouts.get(String(body.session));
     if (!checkout) return fail(404, 'NOT_FOUND', 'No such fixture checkout');
     if (typeof body.failPlace === 'string') checkout.failNext = body.failPlace;
+    if (typeof body.failRejection === 'string') checkout.failRejection = body.failRejection;
+    if (typeof body.couponIssue === 'string' || body.couponIssue === null) {
+      checkout.couponIssue = body.couponIssue as string | null;
+    }
+    if (typeof body.placing === 'boolean' && !checkout.orderId) {
+      checkout.status = body.placing ? 'PLACING' : 'ACTIVE';
+    }
     if (typeof body.slowPlaceMs === 'number') checkout.slowPlaceMs = body.slowPlaceMs;
     if (typeof body.codOff === 'boolean') checkout.codOff = body.codOff;
     return ok({ steered: checkout.id, orderNumber: checkout.orderNumber, orders: checkout.orders });

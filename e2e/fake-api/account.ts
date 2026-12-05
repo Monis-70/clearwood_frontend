@@ -101,7 +101,37 @@ const addresses = new Map<string, AddressDto[]>();
 const idempotent = new Map<string, Reply>();
 const outbox = new Map<string, string>();
 const resetTokens = new Map<string, string>();
-const otpCodes = new Map<string, string>();
+
+/**
+ * One-time codes as backend `dcd74fa` answers them (`otp.service.ts:40-152`, A-002): one challenge
+ * per destination and purpose; every guess spends an attempt before the code is compared; past the
+ * cap the code is burnt (429 OTP_ATTEMPTS_EXCEEDED); a wrong or missing code is 400 OTP_INVALID.
+ * Asking for more codes than the hour allows is 429 OTP_RATE_LIMITED: the fixture destination
+ * `otp-limit@example.com` is always past it, so a test can meet it without spending anyone's hour.
+ */
+const OTP_MAX_ATTEMPTS = 5;
+const OTP_LIMITED = 'otp-limit@example.com';
+const challenges = new Map<string, { code: string; attempts: number }>();
+const challengeKey = (purpose: string, destination: string) =>
+  `${purpose}:${destination.trim().toLowerCase()}`;
+
+function verifyCode(destination: string, code: string, purpose: string): Reply | null {
+  const key = challengeKey(purpose, destination);
+  const challenge = challenges.get(key);
+  if (!challenge) return fail(400, 'OTP_INVALID', 'That code is invalid or has expired');
+  challenge.attempts += 1;
+  if (challenge.code === code) {
+    challenges.delete(key);
+    return null;
+  }
+  if (challenge.attempts >= OTP_MAX_ATTEMPTS) {
+    challenges.delete(key);
+    return fail(429, 'OTP_ATTEMPTS_EXCEEDED', 'Too many attempts — request a new code');
+  }
+  return fail(400, 'OTP_INVALID', 'That code is invalid or has expired', {
+    attemptsRemaining: OTP_MAX_ATTEMPTS - challenge.attempts,
+  });
+}
 
 const PLACES: Record<string, Pick<PincodeLookupDto, 'city' | 'state' | 'stateCode'>> = {
   '560001': { city: 'Bengaluru', state: 'Karnataka', stateCode: 'KA' },
@@ -582,6 +612,36 @@ const byIdentifier = (value: string) =>
       customer.dto.phone && customer.dto.phone.endsWith(value.replace(/\D/g, '').slice(-10)),
   );
 
+/**
+ * A-001 (backend `customer-auth.service.ts:114-184`): what a freshly proven identifier means for
+ * the account that carries it. Proven before: an ordinary sign-in. Unproven while the account has
+ * another proven identifier: the claim leaves that account and the prover gets one of their own
+ * (`customer: null`). Nothing on the account proven: the prover is the first, so the account is
+ * claimed: every session signed out, the password and the other contact detail removed.
+ */
+function settleProof(
+  customer: Customer,
+  isEmail: boolean,
+): { customer: Customer | null; claimed: boolean } {
+  const { dto } = customer;
+  if (isEmail ? dto.emailVerified : dto.phoneVerified) return { customer, claimed: false };
+  if (isEmail ? dto.phoneVerified : dto.emailVerified) {
+    if (isEmail) dto.email = null;
+    else dto.phone = null;
+    return { customer: null, claimed: false };
+  }
+  for (const session of [...accessTokens.values(), ...refreshTokens.values()]) {
+    if (session.customerId === dto.id) revokeFamily(session.family);
+  }
+  customer.password = null;
+  dto.status = 'ACTIVE';
+  dto.emailVerified = isEmail;
+  dto.phoneVerified = !isEmail;
+  if (isEmail) dto.phone = null;
+  else dto.email = null;
+  return { customer, claimed: true };
+}
+
 function weak(password: string, customer: { email?: string | null }) {
   return (
     password.length < 10 ||
@@ -665,6 +725,14 @@ const string = (value: unknown) => (typeof value === 'string' ? value : '');
 function control(body: Record<string, unknown>): Reply {
   if (typeof body.outbox === 'string') {
     return ok({ message: outbox.get(body.outbox.toLowerCase()) ?? null });
+  }
+  if (typeof body.unproven === 'string') {
+    // A-001: an account whose email nobody has proven yet (registered, never confirmed).
+    const email = body.unproven.trim().toLowerCase();
+    if (byEmail(email)) return fail(409, 'CONFLICT', 'That fixture customer exists already');
+    const created = addCustomer(email, 'Meera Iyer', 'ACTIVE');
+    created.dto.emailVerified = false;
+    return ok({ created: created.dto.id });
   }
   const customer = typeof body.email === 'string' ? byEmail(body.email) : undefined;
   if (typeof body.order === 'string' && (body.invoice === true || body.shipment === true)) {
@@ -820,10 +888,18 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
     return ok({ reset: true });
   }
   if (method === 'POST' && pathname === `${API}/auth/otp/request`) {
-    const destination = string(body.email) || string(body.phone);
+    const destination = (string(body.email) || string(body.phone)).trim().toLowerCase();
+    const purpose = string(body.purpose) || 'LOGIN';
+    const existing = byIdentifier(destination);
+    if (existing?.dto.status === 'BLOCKED') {
+      return fail(403, 'ACCOUNT_DISABLED', 'This account has been blocked');
+    }
+    if (destination === OTP_LIMITED) {
+      return fail(429, 'OTP_RATE_LIMITED', 'Too many codes requested — try again later');
+    }
     const code = '246810';
-    otpCodes.set(destination.toLowerCase(), code);
-    outbox.set(destination.toLowerCase(), code);
+    challenges.set(challengeKey(purpose, destination), { code, attempts: 0 });
+    outbox.set(destination, code);
     return ok({
       destination: destination.replace(/^(.{2}).*(.{2})$/, '$1•••$2'),
       channel: body.email ? 'EMAIL' : 'SMS',
@@ -832,14 +908,44 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
     });
   }
   if (method === 'POST' && pathname === `${API}/auth/otp/verify`) {
-    const destination = string(body.destination).toLowerCase();
-    if (otpCodes.get(destination) !== string(body.code)) {
-      return fail(401, 'INVALID_CREDENTIALS', 'That code is not valid');
+    // A code that confirms a new contact detail proves the detail, not who may sign in with it.
+    if (string(body.purpose) === 'CONTACT_CHANGE') {
+      return fail(
+        422,
+        'VALIDATION_ERROR',
+        'This code confirms a new email or phone number; it cannot sign in',
+        { field: 'purpose' },
+      );
     }
-    otpCodes.delete(destination);
-    const customer = byIdentifier(destination);
-    if (!customer) return fail(401, 'INVALID_CREDENTIALS', 'That code is not valid');
-    return signedIn(request, customer);
+    const destination = string(body.destination).trim().toLowerCase();
+    const refused = verifyCode(destination, string(body.code), string(body.purpose) || 'LOGIN');
+    if (refused) return refused;
+    const isEmail = destination.includes('@');
+    const found = byIdentifier(destination);
+    if (found?.dto.status === 'BLOCKED') {
+      return fail(403, 'ACCOUNT_DISABLED', 'This account has been blocked');
+    }
+    if (found?.locked)
+      return fail(401, 'ACCOUNT_LOCKED', 'Too many attempts — this account is locked');
+    const settled = found ? settleProof(found, isEmail) : { customer: null, claimed: false };
+    if (settled.customer) {
+      return signedIn(request, settled.customer, 200, {
+        isNewAccount: false,
+        claimed: settled.claimed,
+      });
+    }
+    // One flow for sign-in and sign-up: a proven destination with no account gets one.
+    const created = addCustomer(isEmail ? destination : '', 'New customer', 'ACTIVE', {
+      password: null,
+    });
+    created.dto.name = null;
+    created.dto.emailVerified = isEmail;
+    created.dto.phoneVerified = !isEmail;
+    if (!isEmail) {
+      created.dto.email = null;
+      created.dto.phone = destination;
+    }
+    return signedIn(request, created, 200, { isNewAccount: true, claimed: false });
   }
 
   /* -------------------------------------------- the customer's own */
@@ -868,13 +974,45 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
   if (pathname === `${API}/auth/me`) {
     if (method === 'GET') return ok({ customer: customer.dto });
     if (method === 'PATCH') {
-      const email = string(body.email).trim().toLowerCase();
-      if (email && email !== customer.dto.email && byEmail(email)) {
-        return fail(409, 'CONFLICT', 'That email is already used by another account');
+      // Backend `customer-auth.service.ts:533-575`: the form sends the current email and phone
+      // back with every save; only a different value is a change, and only a change needs proving.
+      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : undefined;
+      const phone = typeof body.phone === 'string' ? body.phone : undefined;
+      const emailChanged = Boolean(email) && email !== (customer.dto.email ?? '').toLowerCase();
+      const phoneChanged = Boolean(phone) && phone !== customer.dto.phone;
+      if (emailChanged && byEmail(email ?? '')) {
+        return fail(409, 'CONFLICT', 'That email address is already in use');
+      }
+      if (phoneChanged && [...customers.values()].some((other) => other.dto.phone === phone)) {
+        return fail(409, 'CONFLICT', 'That phone number is already in use');
+      }
+      // A-001: a new email or phone number is stored only with a code that was sent to it.
+      const proofs = [
+        { changed: emailChanged, destination: email ?? '', code: body.emailCode, field: 'email' },
+        { changed: phoneChanged, destination: phone ?? '', code: body.phoneCode, field: 'phone' },
+      ];
+      for (const proof of proofs) {
+        if (!proof.changed) continue;
+        if (typeof proof.code !== 'string') {
+          return fail(
+            422,
+            'CONTACT_VERIFICATION_REQUIRED',
+            `Confirm the new ${proof.field === 'email' ? 'email address' : 'phone number'} with the code we send to it`,
+            { field: proof.field, purpose: 'CONTACT_CHANGE' },
+          );
+        }
+        const refused = verifyCode(proof.destination, proof.code, 'CONTACT_CHANGE');
+        if (refused) return refused;
       }
       if (typeof body.name === 'string') customer.dto.name = body.name.trim();
-      if (email) customer.dto.email = email;
-      if (typeof body.phone === 'string') customer.dto.phone = body.phone;
+      if (emailChanged && email) {
+        customer.dto.email = email;
+        customer.dto.emailVerified = true;
+      }
+      if (phoneChanged && phone) {
+        customer.dto.phone = phone;
+        customer.dto.phoneVerified = true;
+      }
       if (typeof body.marketingOptIn === 'boolean')
         customer.dto.marketingOptIn = body.marketingOptIn;
       if (typeof body.acceptsWhatsapp === 'boolean')
