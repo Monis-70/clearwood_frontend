@@ -12,7 +12,10 @@ import {
   priceChange,
   tenDigitMobile,
 } from './model';
+import { checkoutResultOf } from './page';
 import { oneAtATime } from './place-lock';
+import { RESULT_ID, keepResult, resultFor } from './track-results';
+import { trackInput, trackStateOf } from './track-words';
 import { checkoutProblemText, etaWords, panelWords, priceChangeWords } from './words';
 
 const method = (provider: 'RAZORPAY' | 'COD', isAvailable: boolean): CheckoutPaymentMethodDto => ({
@@ -169,5 +172,71 @@ describe('one place at a time per session (decision 9)', () => {
     });
     await expect(failing).rejects.toThrow('API down');
     await expect(oneAtATime('s3', async () => 'placed')).resolves.toBe('placed');
+  });
+});
+
+describe('what a 303 brings back to a checkout page (closed codes, D55)', () => {
+  it('reads a problem, its field and the COD limit only as codes and numbers', () => {
+    expect(
+      checkoutResultOf({ problem: 'cod-limit', max: '5000000', field: 'billing-pincode' }),
+    ).toMatchObject({
+      problem: 'cod-limit',
+      message: 'This order is above the cash-on-delivery limit of ₹50,000.',
+      field: 'billing-pincode',
+      maxPaise: 5_000_000,
+    });
+    expect(checkoutResultOf({ problem: '<b>hi</b>', max: '9', field: 'a b' })).toMatchObject({
+      problem: null,
+      message: null,
+      field: null,
+      maxPaise: null,
+    });
+  });
+
+  it('keeps the key of an attempt that may still be running, never a malformed one', () => {
+    expect(checkoutResultOf({ problem: 'placing', key: 'abcdefgh-1234' }).key).toBe(
+      'abcdefgh-1234',
+    );
+    expect(checkoutResultOf({ problem: 'placing', key: 'short' }).key).toBeNull();
+  });
+});
+
+describe('tracking (decision 7, D61)', () => {
+  it('sends the number in capitals and one contact: an email, or ten digits', () => {
+    expect(trackInput(' cw/2026-27/000123 ', ' Asha@Example.com ')).toEqual({
+      orderNumber: 'CW/2026-27/000123',
+      email: 'asha@example.com',
+    });
+    expect(trackInput('CW/2026-27/000123', '+91 98765-43210')).toEqual({
+      orderNumber: 'CW/2026-27/000123',
+      phone: '9876543210',
+    });
+    expect(trackInput('nonsense!', 'asha@example.com')).toEqual({ invalid: 'orderNumber' });
+    expect(trackInput('CW/2026-27/000123', '98')).toEqual({ invalid: 'contact' });
+  });
+
+  it('keeps an answer’s words for two minutes under a random id', () => {
+    const view = {
+      orderNumber: 'CW/2026-27/000123',
+      status: 'Delivered',
+      placed: null,
+      eta: null,
+      pieces: '2 pieces',
+      total: '₹46,575',
+      city: 'Bengaluru',
+      steps: [],
+    };
+    const id = keepResult(view, 1_000);
+    expect(id).toMatch(RESULT_ID);
+    expect(resultFor(id, 1_000 + 119_000)).toEqual(view);
+    expect(resultFor(id, 1_000 + 120_000)).toBeNull();
+    expect(resultFor('../not-an-id', 1_000)).toBeNull();
+  });
+
+  it('turns the action’s closed codes back into what the page says', () => {
+    expect(trackStateOf('missing', null, false)).toEqual({ kind: 'missing' });
+    expect(trackStateOf('contact', null, false)).toEqual({ kind: 'invalid', field: 'contact' });
+    expect(trackStateOf(undefined, null, true)).toEqual({ kind: 'expired' });
+    expect(trackStateOf('<b>hi</b>', null, false)).toEqual({ kind: 'idle' });
   });
 });

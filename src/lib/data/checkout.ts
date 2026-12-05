@@ -4,6 +4,7 @@ import type { CheckoutSessionDto, OrderTrackingDto } from '@shared/types/order';
 
 import { checkoutRoutes } from '@/lib/api/endpoints';
 import { anonymousSession, personalRequest, type PersonalSession } from '@/lib/api/personal';
+import { isTracking } from '@/lib/checkout/track-view';
 
 /**
  * Prompt 11 A1 (D58, D61): checkout's reads, per request with the shopper's own session and never
@@ -52,13 +53,6 @@ export async function readCheckout(
   }
 }
 
-const isTracking = (value: unknown): value is OrderTrackingDto =>
-  isRecord(value) &&
-  typeof value.orderNumber === 'string' &&
-  typeof value.status === 'string' &&
-  typeof value.grandTotalPaise === 'number' &&
-  Array.isArray(value.timeline);
-
 /**
  * `POST /orders/track` from the server (the confirmation, and tracking without JavaScript): no
  * cookie travels, the shopper's address chain does (`X-Forwarded-For`, limited per IP, BC-5).
@@ -76,6 +70,8 @@ export async function trackOrder(
     );
     return isTracking(data) ? { status: 'ok', data } : { status: 'failed' };
   } catch (error) {
-    return failure(error);
+    // The API's own check of a number or contact it can't match is the same miss, in one sentence.
+    const status = (error as { status?: number })?.status;
+    return status === 400 || status === 422 ? { status: 'missing' } : failure(error);
   }
 }
