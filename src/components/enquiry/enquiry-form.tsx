@@ -173,6 +173,9 @@ export function useEnquiryForm(formKey: string, context?: EnquiryContext) {
     formState: { errors, isSubmitting },
   } = useForm<FormValues, unknown, EnquiryCreateInput>({
     resolver,
+    // 12A C (D68): a field is checked when the shopper leaves it, never while they type.
+    mode: 'onBlur',
+    reValidateMode: 'onBlur',
     defaultValues: {
       formKey,
       name: '',
@@ -282,6 +285,7 @@ export function EnquiryFormBody({ form }: { form: ReturnType<typeof useEnquiryFo
           label="Pincode"
           inputMode="numeric"
           autoComplete="postal-code"
+          maxLength={6}
           enterKeyHint="next"
           optionalLabel="(optional)"
           error={message('pincode')}

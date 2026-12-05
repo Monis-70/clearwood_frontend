@@ -109,7 +109,10 @@ describe('EnquiryDialog fields', () => {
     await user.type(quantity, '12');
     await user.clear(budget);
     await user.type(budget, '50,000');
+    // 12A C (D68): a field is checked when the shopper leaves it, never while they type.
     expect(screen.queryByText('Enter a whole number of pieces, like 12.')).toBeNull();
+    expect(screen.getByText('Enter an amount in rupees, like 50000.')).toBeVisible();
+    await user.tab();
     expect(screen.queryByText('Enter an amount in rupees, like 50000.')).toBeNull();
     expect(quantity).toBeVisible();
     expect(budget).toBeVisible();
