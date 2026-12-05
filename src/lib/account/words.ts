@@ -171,3 +171,24 @@ export const ORDER_STATUS_WORDS: Record<string, string> = {
 
 export const orderStatusWords = (status: string): string =>
   ORDER_STATUS_WORDS[status] ?? 'In progress';
+
+/** Prompt 11 decision 8: a shipment's status (`SHIPMENT_STATUSES`) as the shopper reads it. */
+export const SHIPMENT_STATUS_WORDS: Record<string, string> = {
+  DRAFT: 'Being prepared',
+  READY: 'Ready to ship',
+  AWB_ASSIGNED: 'Ready to ship',
+  PICKUP_SCHEDULED: 'Pickup scheduled',
+  PICKED_UP: 'Picked up by the courier',
+  IN_TRANSIT: 'On its way',
+  OUT_FOR_DELIVERY: 'Out for delivery',
+  DELIVERED: 'Delivered',
+  UNDELIVERED: 'Delivery attempted',
+  RTO_INITIATED: 'Returning to us',
+  RTO_DELIVERED: 'Returned to us',
+  CANCELLATION_REQUESTED: 'Being cancelled',
+  CANCELLED: 'Cancelled',
+  LOST: 'Delayed: we’re looking into it',
+};
+
+export const shipmentStatusWords = (status: string): string =>
+  SHIPMENT_STATUS_WORDS[status] ?? 'In progress';

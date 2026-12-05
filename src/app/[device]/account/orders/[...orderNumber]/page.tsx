@@ -7,9 +7,15 @@ import { AccountShell, quietLink } from '@/components/account/account-shell';
 import { formatDate } from '@/components/account/order-card';
 import { PageNotice } from '@/components/account/page-notice';
 import { AccountUnavailable, SigningInPage } from '@/components/account/states';
-import { accountState } from '@/lib/account/page';
-import { orderStatusWords } from '@/lib/account/words';
-import { readOrder, readTimeline } from '@/lib/data/account';
+import { accountState, resultOf } from '@/lib/account/page';
+import { orderStatusWords, shipmentStatusWords } from '@/lib/account/words';
+import {
+  hasTaxInvoice,
+  readOrder,
+  readShipments,
+  readTimeline,
+  type OrderShipment,
+} from '@/lib/data/account';
 import { formatPaise } from '@/lib/format/number';
 import { ACCOUNT_PATHS, orderPath } from '@/lib/urls';
 
@@ -89,11 +95,71 @@ function totals(order: OrderDto) {
   ].filter((row) => row.show);
 }
 
+/**
+ * One shipment as the API sends it (F12, BC-34): the courier, the AWB, the status in words, the
+ * estimate and its events. Never a link to a public tracking page (BC-32).
+ */
+function Shipment({ shipment }: { shipment: OrderShipment }) {
+  const facts = [
+    shipment.courierName ? ['Courier', shipment.courierName] : null,
+    shipment.awbNumber ? ['Tracking number', shipment.awbNumber] : null,
+    shipment.shippedAt ? ['Shipped', formatDate(shipment.shippedAt)] : null,
+    shipment.deliveredAt
+      ? ['Delivered', formatDate(shipment.deliveredAt)]
+      : shipment.estimatedDeliveryAt
+        ? ['Expected', formatDate(shipment.estimatedDeliveryAt)]
+        : null,
+  ].filter((fact): fact is [string, string] => fact !== null && fact[1] !== null);
+  return (
+    <li className="py-4" data-shipment={shipment.shipmentNumber}>
+      <p className="text-body font-medium text-ink">
+        {shipmentStatusWords(shipment.status)}
+        <span className="ml-2 text-small font-normal text-ink-soft">
+          Shipment {shipment.shipmentNumber}
+        </span>
+      </p>
+      {facts.length > 0 ? (
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-small">
+          {facts.map(([term, value]) => (
+            <div key={term} className="contents">
+              <dt className="text-ink-soft">{term}</dt>
+              <dd className="text-ink tabular">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {shipment.items.length > 0 ? (
+        <p className="mt-2 text-small text-ink-soft">
+          {shipment.items
+            .map(
+              (item) =>
+                `${item.qty} × ${item.productName}${item.variantName ? ` (${item.variantName})` : ''}`,
+            )
+            .join(', ')}
+        </p>
+      ) : null}
+      {shipment.timeline.length > 0 ? (
+        <ol className="mt-3 flex flex-col gap-1 border-l border-line pl-4" data-shipment-events="">
+          {shipment.timeline.map((event, index) => (
+            <li key={`${event.occurredAt}-${index}`} className="text-small text-ink-soft">
+              <span className="text-ink">{event.description}</span>
+              {[event.location, formatDate(event.occurredAt)].filter(Boolean).length > 0
+                ? ` · ${[event.location, formatDate(event.occurredAt)].filter(Boolean).join(' · ')}`
+                : ''}
+            </li>
+          ))}
+        </ol>
+      ) : null}
+    </li>
+  );
+}
+
 /** Prompt 10 B3: one order: its status, timeline, pieces, addresses and the API's totals. */
 export default async function OrderPage({
   params,
+  searchParams,
 }: PageProps<'/[device]/account/orders/[...orderNumber]'>) {
-  const { orderNumber: segments } = await params;
+  const [{ orderNumber: segments }, search] = await Promise.all([params, searchParams]);
   const number = orderNumberOf(segments);
   if (!number) notFound();
   const path = orderPath(number);
@@ -101,9 +167,12 @@ export default async function OrderPage({
   if (state.kind === 'refresh') return <SigningInPage next={path} />;
   if (state.kind === 'failed')
     return <AccountUnavailable retry={path} heading={`Order ${number}`} />;
-  const [order, timeline] = await Promise.all([
+  // Prompt 11 decision 8 (D62): its shipments, and whether an invoice is there to download.
+  const [order, timeline, shipments, invoice] = await Promise.all([
     readOrder(state.session, number),
     readTimeline(state.session, number),
+    readShipments(state.session, number),
+    hasTaxInvoice(state.session, number),
   ]);
   if (order.status === 'missing') notFound();
   if (order.status === 'failed')
@@ -112,6 +181,8 @@ export default async function OrderPage({
   const placed = formatDate(data.placedAt ?? data.createdAt);
   const steps =
     timeline.status === 'ok' ? timeline.data.filter((entry) => entry.isCustomerVisible) : [];
+  const sent = shipments.status === 'ok' ? shipments.data : [];
+  const result = resultOf(search);
   return (
     <AccountShell
       current="orders"
@@ -120,7 +191,12 @@ export default async function OrderPage({
           Order <span className="whitespace-nowrap">{data.orderNumber}</span>
         </>
       }
-      notice={<PageNotice text={null} tone="done" />}
+      notice={
+        <PageNotice
+          text={result.problem === 'invoice' ? result.message : null}
+          tone={result.problem === 'invoice' ? 'problem' : 'done'}
+        />
+      }
     >
       <div className="flex flex-col gap-10" data-order-detail={data.orderNumber}>
         <section aria-labelledby="order-status">
@@ -194,6 +270,18 @@ export default async function OrderPage({
             </p>
           ) : null}
         </section>
+        {sent.length > 0 ? (
+          <section aria-labelledby="order-shipments">
+            <h2 id="order-shipments" className="font-display text-h3 text-ink">
+              Delivery
+            </h2>
+            <ul className="mt-3 divide-y divide-line border-y border-line" data-order-shipments="">
+              {sent.map((shipment) => (
+                <Shipment key={shipment.shipmentNumber} shipment={shipment} />
+              ))}
+            </ul>
+          </section>
+        ) : null}
         {data.shippingAddress || data.billingAddress ? (
           <section aria-labelledby="order-addresses" className="grid gap-6 sm:grid-cols-2">
             <h2 id="order-addresses" className="sr-only">
@@ -206,6 +294,18 @@ export default async function OrderPage({
               <AddressBlock title="Billing" address={data.billingAddress} />
             ) : null}
           </section>
+        ) : null}
+        {invoice ? (
+          <p>
+            {/* A file, not a page: a plain link, never prefetched (A-009: never /media). */}
+            <a
+              href={`/_cw/account/invoice?order=${encodeURIComponent(data.orderNumber)}`}
+              className={quietLink}
+              data-invoice-link=""
+            >
+              Download invoice
+            </a>
+          </p>
         ) : null}
         <p>
           <Link href={ACCOUNT_PATHS.orders} prefetch={false} className={quietLink}>
