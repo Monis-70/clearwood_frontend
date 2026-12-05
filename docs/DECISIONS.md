@@ -1938,5 +1938,37 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   blur, kept for a focused button; hidden on `/checkout`, `/account/login`, `/account/register`
   and `/track-order` with and without JavaScript, back after leaving, hidden again on going back.
 * **Baselines**: the account and checkout baselines were recorded with the button; they still
-  pass (`maxDiffPixelRatio: 0.01`, the 56 px circle is far below it), so none was re-recorded;
-  the spec above guards the rule.
+  passed without it (`maxDiffPixelRatio: 0.01`, the 56 px circle is far below it), so none was
+  re-recorded for this alone; the seven at 390 were re-recorded with the footer's touch-target
+  fix (D68, `506d401`). The spec above guards the rule.
+
+## D68 — The UX and design review (Prompt 12A, C)
+
+* **Method** (`docs/UX_AUDIT_12.md`): 33 pages and states × 6 widths on the fake stack, 198
+  full-page captures with in-page measurements (overflow, touch targets, the type scale resolved
+  per width, primary actions in the first screen, images, CLS, form attributes, the glossary,
+  header and footer consistency, the floating button), a keyboard-focus and a reduced-motion
+  probe, and three image views (RULES §10's budget).
+* **Severity**: P1 = fixed in 12A (16, commits `0a07633`, `59098aa`, `a526941`, `d788410`,
+  `ac37151`); P2 = Prompt 14 (9); 12B = needs the API (2).
+* **Touch targets** (the rule from here on): a control is at least 44 × 44 px to the finger at
+  every width below 1024. Where it is drawn smaller and its neighbours are at least half the
+  difference away, the `cw-hit` utility grows its hit area with a transparent `::after` (its look
+  and the layout stay); where controls stack closer (the footer's contact rows, the lead-form
+  page's call and WhatsApp links), they get real 44 px height. From 1024 (fine pointers) the
+  footer's links stay as they are (P2: a 44 px pitch would move every desktop baseline).
+* **One primary action per view**: secondary for every other action in the first screen (zero
+  results).
+* **Loading boxes match what arrives**: a lazy island's reserved height is the measured height
+  of what it renders (the lead-form page: 46rem for 719–738 px).
+* **Forms**: a field is checked when the shopper leaves it, never while typing, also after a
+  submit (`mode` and `reValidateMode` `onBlur`); pincodes six digits.
+* **Baselines**: 24 at 390 re-recorded in `506d401` (listed in the audit with the reason for
+  each), each compared row by row with its old image first; no 1440 baseline changed.
+* **BC-38** (backend gap). WHY: the product page and the cart can say when a piece arrives only
+  after the shopper types a pincode (`GET /shipping/serviceability/{pincode}`); a first visit has
+  no delivery estimate at a glance (UX_AUDIT_12 finding 25). ENDPOINT: `GET /settings/public` (or
+  the product's DTO). RESPONSE CHANGE: a typical estimate the admin sets, e.g.
+  `shipping.typical_eta_days: {min, max}`, shown as "Usually delivered in 3–6 days" until a
+  pincode gives the exact one. BACKWARD COMPATIBILITY: additive. TESTS: set → the public settings
+  carry it; unset → absent and the storefront says nothing.
