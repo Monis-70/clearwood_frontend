@@ -113,9 +113,9 @@ function Shipment({ shipment }: { shipment: OrderShipment }) {
   return (
     <li className="py-4" data-shipment={shipment.shipmentNumber}>
       <p className="text-body font-medium text-ink">
-        {shipmentStatusWords(shipment.status)}
-        <span className="ml-2 text-small font-normal text-ink-soft">
-          Shipment {shipment.shipmentNumber}
+        {shipmentStatusWords(shipment.status)}{' '}
+        <span className="ml-1 text-small font-normal text-ink-soft">
+          · Shipment {shipment.shipmentNumber}
         </span>
       </p>
       {facts.length > 0 ? (
