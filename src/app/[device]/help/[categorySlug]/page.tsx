@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 
 import { Container } from '@/components/layout/container';
 import { Breadcrumbs } from '@/components/seo/structured-data';
+import { NotFoundPage } from '@/components/shell/not-found-content';
 import { getHelpCategory } from '@/lib/data/cms';
 import { HELP_PATH, helpArticlePath, helpCategoryPath } from '@/lib/urls';
 
@@ -29,7 +29,7 @@ export default async function HelpCategoryPage({
 }: PageProps<'/[device]/help/[categorySlug]'>) {
   const { categorySlug } = await params;
   const found = await getHelpCategory(categorySlug);
-  if (!found) notFound();
+  if (!found) return <NotFoundPage />;
   const { category, articles } = found;
   return (
     <Container className="pt-6 pb-(--cw-section-y)">

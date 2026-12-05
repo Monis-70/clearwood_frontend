@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 
 import { CmsBlocks } from '@/components/cms/cms-blocks';
 import { Container } from '@/components/layout/container';
 import { ResponsiveImage } from '@/components/media/responsive-image';
 import { Breadcrumbs } from '@/components/seo/structured-data';
+import { NotFoundPage } from '@/components/shell/not-found-content';
 import { renders } from '@/lib/cms/blocks';
 import { cmsPageMetadata } from '@/lib/cms/seo';
 import { config } from '@/lib/config';
@@ -36,7 +36,7 @@ export async function generateMetadata({
 export default async function CmsPageRoute({ params }: PageProps<'/[device]/pages/[slug]'>) {
   const { device, slug } = await params;
   const page = await getCmsPage(slug, deviceOf(device));
-  if (!page) notFound();
+  if (!page) return <NotFoundPage />;
 
   const opensWithHero = page.blocks.find(renders)?.type === 'HERO_SLIDER';
   const policy = page.type === 'POLICY';

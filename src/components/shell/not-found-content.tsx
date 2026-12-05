@@ -27,3 +27,18 @@ export async function NotFoundContent() {
     </Container>
   );
 }
+
+/**
+ * The branded not-found rendered by a public page itself (12A, D65), for a record that vanished
+ * between the proxy's check and the page's own read: the proxy answers every other unknown
+ * address with a real 404. A `notFound()` thrown while the page streams can only send Next's
+ * error document, blank without JavaScript; this is the same content, readable without it.
+ */
+export function NotFoundPage() {
+  return (
+    <>
+      <meta name="robots" content="noindex" />
+      <NotFoundContent />
+    </>
+  );
+}

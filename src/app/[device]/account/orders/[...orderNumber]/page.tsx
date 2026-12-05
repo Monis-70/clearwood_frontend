@@ -1,13 +1,14 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 
 import type { OrderAddressDto, OrderDto } from '@shared/types/order';
 
 import { AccountShell, quietLink } from '@/components/account/account-shell';
 import { formatDate } from '@/components/account/order-card';
 import { PageNotice } from '@/components/account/page-notice';
-import { AccountUnavailable, SigningInPage } from '@/components/account/states';
+import { AccountMissing, AccountUnavailable, SigningInPage } from '@/components/account/states';
+import { SignInFirst } from '@/components/layout/page-message';
 import { accountState, resultOf } from '@/lib/account/page';
+import { accountOrderNumber } from '@/lib/account/paths';
 import { orderStatusWords, shipmentStatusWords } from '@/lib/account/words';
 import {
   hasTaxInvoice,
@@ -28,22 +29,14 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const ORDER_NUMBER = /^[A-Z0-9/-]{4,40}$/;
-
-/**
- * The order number from the address: one segment with its `/` sent as `%2F` (how the storefront
- * links it), or the plain segments a shopper typed; both are the same order (lead decision 9).
- */
-function orderNumberOf(segments: string[]): string | null {
-  let value = segments.join('/');
-  try {
-    value = decodeURIComponent(value);
-  } catch {
-    return null;
-  }
-  value = value.trim().toUpperCase();
-  return ORDER_NUMBER.test(value) ? value : null;
-}
+const missing = (
+  <AccountMissing
+    heading="We can’t find that order"
+    text="It isn’t one of the orders on your account. Check the number, or see all your orders."
+    href={ACCOUNT_PATHS.orders}
+    action="See your orders"
+  />
+);
 
 function AddressBlock({ title, address }: { title: string; address: OrderAddressDto }) {
   return (
@@ -160,11 +153,13 @@ export default async function OrderPage({
   searchParams,
 }: PageProps<'/[device]/account/orders/[...orderNumber]'>) {
   const [{ orderNumber: segments }, search] = await Promise.all([params, searchParams]);
-  const number = orderNumberOf(segments);
-  if (!number) notFound();
+  const number = accountOrderNumber(segments);
+  // The proxy answers a malformed number with a real 404 (D65); this only guards the reads below.
+  if (!number) return missing;
   const path = orderPath(number);
   const state = await accountState(path);
   if (state.kind === 'refresh') return <SigningInPage next={path} />;
+  if (state.kind === 'sign-in') return <SignInFirst href={state.href} />;
   if (state.kind === 'failed')
     return <AccountUnavailable retry={path} heading={`Order ${number}`} />;
   // Prompt 11 decision 8 (D62): its shipments, and whether an invoice is there to download.
@@ -174,7 +169,7 @@ export default async function OrderPage({
     readShipments(state.session, number),
     hasTaxInvoice(state.session, number),
   ]);
-  if (order.status === 'missing') notFound();
+  if (order.status === 'missing') return missing;
   if (order.status === 'failed')
     return <AccountUnavailable retry={path} heading={`Order ${number}`} />;
   const data = order.data;

@@ -7,6 +7,7 @@ import { AccountShell, quietLink } from '@/components/account/account-shell';
 import { ActionForm } from '@/components/account/action-form';
 import { PageNotice } from '@/components/account/page-notice';
 import { AccountUnavailable, SigningInPage } from '@/components/account/states';
+import { SignInFirst } from '@/components/layout/page-message';
 import { buttonClasses } from '@/components/ui/button';
 import { accountState, resultOf } from '@/lib/account/page';
 import { problemText } from '@/lib/account/words';
@@ -67,6 +68,7 @@ export default async function AddressesPage({
 }: PageProps<'/[device]/account/addresses'>) {
   const [state, search] = await Promise.all([accountState(ACCOUNT_PATHS.addresses), searchParams]);
   if (state.kind === 'refresh') return <SigningInPage next={ACCOUNT_PATHS.addresses} />;
+  if (state.kind === 'sign-in') return <SignInFirst href={state.href} />;
   if (state.kind === 'failed') {
     return <AccountUnavailable retry={ACCOUNT_PATHS.addresses} heading="Addresses" />;
   }

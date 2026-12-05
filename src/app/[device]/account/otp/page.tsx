@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 
 import { AuthFrame, quietLink } from '@/components/account/account-shell';
 import { ActionForm } from '@/components/account/action-form';
 import { PageNotice } from '@/components/account/page-notice';
 import { buttonClasses } from '@/components/ui/button';
 import { TextField } from '@/components/ui/field';
+import { NotFoundPage } from '@/components/shell/not-found-content';
 import { ACCOUNT_HOME, safeNext } from '@/lib/account/next';
 import { flagged, resultOf } from '@/lib/account/page';
 import { getCapabilities } from '@/lib/data/capabilities';
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
  */
 export default async function OtpPage({ searchParams }: PageProps<'/[device]/account/otp'>) {
   const [search, capabilities] = await Promise.all([searchParams, getCapabilities()]);
-  if (!capabilities.otp) notFound();
+  if (!capabilities.otp) return <NotFoundPage />;
   const next = safeNext(search.next);
   const result = resultOf(search);
   const to = typeof search.to === 'string' && /^[^\s<>]{3,200}$/.test(search.to) ? search.to : null;

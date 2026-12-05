@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 
 import type { WishlistDto } from '@shared/types/cart';
 import type { ProductCardDto } from '@shared/types/storefront';
@@ -11,6 +10,7 @@ import type { Notice } from '@/components/cart/cart-view';
 import { CopyLink, WishlistActions } from '@/components/cart/wishlist-actions';
 import { Container } from '@/components/layout/container';
 import { ProductGridLayout } from '@/components/layout/grid';
+import { SignInFirst } from '@/components/layout/page-message';
 import { ProductCard } from '@/components/product/product-card';
 import { ProductRail } from '@/components/product/product-rail';
 import { buttonClasses } from '@/components/ui/button';
@@ -166,7 +166,9 @@ export default async function WishlistPage({ searchParams }: PageProps<'/[device
   ]);
   // Prompt 10 (D54): a signed-in shopper is never shown as a guest.
   if (shopper.kind === 'refresh') return <SigningInPage next={WISHLIST_PATH} />;
-  if (shopper.kind === 'blocked') redirect(loginPath(WISHLIST_PATH, shopper.problem));
+  if (shopper.kind === 'blocked') {
+    return <SignInFirst href={loginPath(WISHLIST_PATH, shopper.problem)} />;
+  }
   const welcome = resultOf(search);
   const monogram = settings.name?.charAt(0) ?? null;
 

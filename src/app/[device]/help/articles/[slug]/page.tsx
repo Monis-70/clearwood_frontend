@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 
 import { CmsHtml } from '@/components/cms/cms-html';
 import { Container } from '@/components/layout/container';
 import { Breadcrumbs } from '@/components/seo/structured-data';
+import { NotFoundPage } from '@/components/shell/not-found-content';
 import { repeatsBody } from '@/lib/cms/excerpt';
 import { getHelpArticle, getHelpOverview, type HelpCategory } from '@/lib/data/cms';
 import { formatDate } from '@/lib/format';
@@ -46,7 +46,7 @@ export default async function HelpArticlePage({
 }: PageProps<'/[device]/help/articles/[slug]'>) {
   const { slug } = await params;
   const [article, overview] = await Promise.all([getHelpArticle(slug), getHelpOverview()]);
-  if (!article) notFound();
+  if (!article) return <NotFoundPage />;
   const category = findCategory(overview.categories, article.categoryId);
   return (
     <Container className="pt-6 pb-(--cw-section-y)">

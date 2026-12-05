@@ -1,7 +1,5 @@
 import 'server-only';
 
-import { redirect } from 'next/navigation';
-
 import { loginPath } from './next';
 import { resolveCustomer, type CustomerState } from './session';
 import {
@@ -62,16 +60,22 @@ export function resultOf(search: Search): PageResult {
   };
 }
 
+/** An account page's shopper, or where they must sign in first (with this page as `next`). */
+export type AccountState =
+  | Exclude<CustomerState, { kind: 'guest' } | { kind: 'blocked' }>
+  | { kind: 'sign-in'; href: string };
+
 /**
  * An account page's shopper (lead decisions 1 and 4): a guest goes to the login with this page as
  * `next`; a blocked or locked account goes there with its reason; "refresh" renders "Signing you
- * in…"; the rest is the customer (or a failure the page says calmly).
+ * in…"; the rest is the customer (or a failure the page says calmly). The page renders the way to
+ * the login (`SignInFirst`, a 0-second refresh): a `redirect()` thrown while it streams would only
+ * send Next's error document, blank without JavaScript (12A A1, D65). A request with no customer
+ * cookie at all never gets here: the proxy answers it with a real 307.
  */
-export async function accountState(
-  path: string,
-): Promise<Exclude<CustomerState, { kind: 'guest' } | { kind: 'blocked' }>> {
+export async function accountState(path: string): Promise<AccountState> {
   const state = await resolveCustomer();
-  if (state.kind === 'guest') redirect(loginPath(path));
-  if (state.kind === 'blocked') redirect(loginPath(path, state.problem));
+  if (state.kind === 'guest') return { kind: 'sign-in', href: loginPath(path) };
+  if (state.kind === 'blocked') return { kind: 'sign-in', href: loginPath(path, state.problem) };
   return state;
 }

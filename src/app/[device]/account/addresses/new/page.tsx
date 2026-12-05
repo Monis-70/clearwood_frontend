@@ -4,6 +4,7 @@ import { AccountShell } from '@/components/account/account-shell';
 import { AddressForm } from '@/components/account/address-form';
 import { PageNotice } from '@/components/account/page-notice';
 import { AccountUnavailable, SigningInPage } from '@/components/account/states';
+import { SignInFirst } from '@/components/layout/page-message';
 import { accountState, resultOf } from '@/lib/account/page';
 import { ACCOUNT_PATHS } from '@/lib/urls';
 
@@ -21,6 +22,7 @@ export default async function NewAddressPage({
 }: PageProps<'/[device]/account/addresses/new'>) {
   const [state, search] = await Promise.all([accountState(ACCOUNT_PATHS.newAddress), searchParams]);
   if (state.kind === 'refresh') return <SigningInPage next={ACCOUNT_PATHS.newAddress} />;
+  if (state.kind === 'sign-in') return <SignInFirst href={state.href} />;
   if (state.kind === 'failed') {
     return <AccountUnavailable retry={ACCOUNT_PATHS.newAddress} heading="Add an address" />;
   }

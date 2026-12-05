@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 
 import { EnquiryOnPage } from '@/components/enquiry/enquiry-on-page';
 import { Container } from '@/components/layout/container';
 import { Breadcrumbs } from '@/components/seo/structured-data';
 import { textLinkClasses } from '@/components/ui/button';
+import { NotFoundPage } from '@/components/shell/not-found-content';
 import { FORM_MENUS, offeredForms, type OfferedForm } from '@/lib/cms/forms';
 import { telHref, whatsappHref } from '@/lib/contact';
 import { getCategoryTree } from '@/lib/data/catalog';
@@ -51,7 +51,7 @@ export default async function EnquiryPage({ params }: PageProps<'/[device]/enqui
     offeredForm(formKey, isDevice(device) ? device : 'desktop'),
     getSettings(),
   ]);
-  if (!form) notFound();
+  if (!form) return <NotFoundPage />;
   const hasContact = Boolean(settings.phone || settings.whatsapp || settings.businessHours);
   return (
     <Container className="pt-6 pb-(--cw-section-y)">

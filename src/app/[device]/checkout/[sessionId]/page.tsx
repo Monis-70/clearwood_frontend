@@ -9,14 +9,10 @@ import { quietLink } from '@/components/account/account-shell';
 import { SigningInPage } from '@/components/account/states';
 import { AssistedPanel } from '@/components/checkout/assisted';
 import { PlaceOrderForm } from '@/components/checkout/place-form';
-import {
-  BackToCart,
-  CheckoutMessage,
-  CheckoutUnavailable,
-  SignInFirst,
-} from '@/components/checkout/states';
+import { BackToCart, CheckoutUnavailable } from '@/components/checkout/states';
 import { CheckoutSteps, MoneySummary, OrderLines } from '@/components/checkout/summary';
 import { Container } from '@/components/layout/container';
+import { PageMessage, SignInFirst } from '@/components/layout/page-message';
 import { buttonClasses } from '@/components/ui/button';
 import { loginPath } from '@/lib/account/next';
 import { resolveCustomer } from '@/lib/account/session';
@@ -90,7 +86,7 @@ export default async function ReviewPage({
   const [{ sessionId: raw }, search] = await Promise.all([params, searchParams]);
   const id = sessionIdOf(raw);
   const ended = (
-    <CheckoutMessage
+    <PageMessage
       heading="This checkout has ended"
       text="It may have been open for a long time, or it belongs to another device. Your cart is safe."
       href={CHECKOUT_PATH}
@@ -117,7 +113,7 @@ export default async function ReviewPage({
 
   if (isPlaced(checkout)) {
     return (
-      <CheckoutMessage
+      <PageMessage
         heading="Your order was placed"
         text={
           customer

@@ -6,8 +6,9 @@ import type { OrderDto } from '@shared/types/order';
 import { quietLink } from '@/components/account/account-shell';
 import { SigningInPage } from '@/components/account/states';
 import { ClearCartHint } from '@/components/checkout/clear-cart-hint';
-import { CheckoutMessage, CheckoutUnavailable, SignInFirst } from '@/components/checkout/states';
+import { CheckoutUnavailable } from '@/components/checkout/states';
 import { Container } from '@/components/layout/container';
+import { PageMessage, SignInFirst } from '@/components/layout/page-message';
 import { buttonClasses } from '@/components/ui/button';
 import { loginPath } from '@/lib/account/next';
 import { resolveCustomer } from '@/lib/account/session';
@@ -71,7 +72,7 @@ export default async function PlacedPage({
   const id = sessionIdOf(raw);
   const number = orderNumberOf(search.order);
   const elsewhere = (
-    <CheckoutMessage
+    <PageMessage
       heading="We can’t show this order here"
       text="If you placed it, it’s safe: find it on Track an order with its number and your email or mobile number."
       href={TRACK_ORDER_PATH}

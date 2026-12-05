@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 
 import { Container } from '@/components/layout/container';
 import { ProductGrid } from '@/components/product/product-card';
+import { NotFoundPage } from '@/components/shell/not-found-content';
 import { readSharedWishlist } from '@/lib/data/cart';
 import { getSettings } from '@/lib/data/settings';
 import { plural } from '@/lib/format/number';
@@ -28,7 +28,7 @@ export default async function SharedWishlistPage({
   // Uncached and anonymous: nothing of it may be prerendered (a revoked link stops at once).
   await connection();
   const [list, settings] = await Promise.all([readSharedWishlist(token), getSettings()]);
-  if (!list) notFound();
+  if (!list) return <NotFoundPage />;
   const cards = list.items.flatMap((item) => (item.product ? [item.product] : []));
   const monogram = settings.name?.charAt(0) ?? null;
   return (

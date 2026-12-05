@@ -1861,3 +1861,50 @@ COMPATIBILITY and TESTS):
 * (d) The three capture states taken on the fake stack (Prompt 11 B8) are accepted.
 * (e) The line-pairing fix (`2b185d6`) is the model for every breakdown read: by position with an
   id guard, never by `lineId`.
+
+## D65 — Every page-level redirect and not-found works without JavaScript (Prompt 12A, A1)
+
+**Context.** Under Cache Components a page resumes a prerendered shell, so a `redirect()` or a
+`notFound()` thrown while it renders can only send Next's error document (`<html
+id="__next_error__">`, 200, no `Location`). Probed on the fake stack at `20ede3a` with plain HTTP
+(`.artifacts/b12a/probe-a1.mjs`): without JavaScript that document is **blank** (the title and a
+hidden div), for `redirect()` (Prompt 11 found it, D58) **and for `notFound()`**: D57 (a)'s
+"branded not-found with 200" only ever showed with JavaScript.
+
+**Decision** (the lead's rule): a decision the proxy can make from the path or the cookies is made
+there (307 for state; permanent ones stay the backend's 301s, RULES §8); a decision only the API
+can make is said by the page itself, with a 0-second refresh and a visible link
+(`src/components/layout/page-message.tsx`: `PageMessage`, `SignInFirst`, shared with checkout), or
+with an explicit state (a personal record that is gone; the branded not-found on a public page,
+whose real 404 is the proxy's). No page under `src/app/[device]` throws `redirect()` or
+`notFound()` any more; the device layout and `/_cw/status` keep theirs as guards nothing reaches.
+
+| # | Where (at `20ede3a`) | Call | Decided by | Without JavaScript, before | Now | No-JavaScript e2e (`e2e/no-js-routing.spec.ts` unless named) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `src/lib/account/page.ts:74` (`accountState`, 8 account pages) | `redirect(login?next=)` | the API: cookies present, `GET /auth/me` 401, no refresh cookie | blank error document | `SignInFirst`: 0 s refresh + "Sign in" link to `/account/login?next=…` | "a session that ended…" (`/account`, an order) |
+| 2 | `src/lib/account/page.ts:75` | `redirect(login?next=&problem=)` | the API: `ACCOUNT_DISABLED` / `ACCOUNT_LOCKED` | blank | `SignInFirst` with the reason | "a blocked account…" (`/account`) |
+| 3 | `src/app/[device]/cart/page.tsx:65` | `redirect(login…)` | the API: blocked | blank | `SignInFirst` | same test (`/cart`) |
+| 4 | `src/app/[device]/wishlist/page.tsx:169` | `redirect(login…)` | the API: blocked | blank | `SignInFirst` | same test (`/wishlist`) |
+| 5 | `src/app/[device]/account/addresses/[id]/page.tsx:27` | `notFound()` | the path: an id the API never accepts | blank, 200 | **the proxy: a real 404** (`malformedAccountPath`, `src/lib/account/paths.ts`); the page's own guard says "We can't find that address" | "a malformed address id or order number…"; `src/proxy.test.ts` |
+| 6 | `…/addresses/[id]/page.tsx:33` | `notFound()` | the API: not in this customer's book | blank, 200 | "We can't find that address" + "Your addresses" (`AccountMissing`), 200, private, noindex (D57 (a)) | "an unknown order and an unknown address…" |
+| 7 | `src/app/[device]/account/orders/[...orderNumber]/page.tsx:164` | `notFound()` | the path: a malformed number | blank, 200 | **the proxy: a real 404** | as row 5 |
+| 8 | `…/orders/[...orderNumber]/page.tsx:177` | `notFound()` | the API: not this customer's order | blank, 200 | "We can't find that order" + "See your orders", 200, private, noindex | as row 6; `e2e/account.spec.ts` (with JavaScript) |
+| 9 | `src/app/[device]/account/otp/page.tsx:30` | `notFound()` | `/version` drivers: the proxy decides first (`otpLive`, real 404); the page only if the proxy failed open | blank, 200 (when reached) | `NotFoundPage` (the branded not-found, noindex) | the proxy's 404: `src/proxy.test.ts` (the fake API's OTP driver is live for Prompt 10's tests; e2e:real in 12B) |
+| 10 | `src/app/[device]/products/[slug]/page.tsx:62` | `notFound()` | the proxy first (resolver, D27); the page only in a race (gone between the proxy's check and the page's read) | blank, 200 (when reached) | `NotFoundPage` | the proxy's real 404: "public addresses that do not exist…" |
+| 11 | `src/app/[device]/c/[slug]/page.tsx:217` | `notFound()` | as row 10 | as row 10 | `NotFoundPage` | as row 10 |
+| 12 | `src/app/[device]/collections/[slug]/page.tsx:58` | `notFound()` | as row 10 (`collectionExists`) | as row 10 | `NotFoundPage` | as row 10 |
+| 13 | `src/app/[device]/pages/[slug]/page.tsx:39` | `notFound()` | as row 10 (`pageExists`) | as row 10 | `NotFoundPage` | as row 10 (an unknown root slug) |
+| 14 | `src/app/[device]/help/[categorySlug]/page.tsx:32` | `notFound()` | as row 10 (`helpExists`) | as row 10 | `NotFoundPage` | as row 10 |
+| 15 | `src/app/[device]/help/articles/[slug]/page.tsx:49` | `notFound()` | as row 10 (`helpExists`) | as row 10 | `NotFoundPage` | as row 10 |
+| 16 | `src/app/[device]/enquiry/[formKey]/page.tsx:54` | `notFound()` | as row 10 (`offeredFormKeys`) | as row 10 | `NotFoundPage` | as row 10 |
+| 17 | `src/app/[device]/wishlist/shared/[token]/page.tsx:31` | `notFound()` | as row 10 (an uncached share check) | as row 10 | `NotFoundPage` | as row 10 |
+| 18 | `src/app/[device]/layout.tsx:30` | `notFound()` | the path; the proxy always rewrites under a real device, so a typed `/desktop/…` matches no route | unreachable | kept as a guard | `/desktop/cart` → 404 |
+| 19 | `src/app/%5Fcw/status/page.tsx:69` | `notFound()` | env; the proxy serves `/_cw/*` only with preview tools on | unreachable in production | kept as a guard | `verify-production.sh` (`/_cw/status` 404) |
+| 20 | `src/lib/checkout/track.ts:22-25` | `redirect()` in a server action | the form post | a real 303 with `Location` | unchanged | "a server action answers with a real 303…" |
+| 21 | checkout's pages (D58): `BackToCart`, `SignInFirst` | 0 s refresh | the API | already a refresh | now `PageMessage` (shared) | `e2e/checkout.spec.ts` "nothing to check out…"; `/checkout` in "a blocked account…" |
+| 22 | `src/proxy.ts`: `/account/*` and `/checkout*` without cookies; `/c/*`, `/pages/*`, renamed slugs; rupee prices | 307 / 301 / 307 | cookies (presence) / the path / the resolver | real | unchanged | "state: … 307s", "permanent: … 301s" |
+
+**Consequences.** A status cannot change once a page streams, so rows 6, 8 and 9–17 answer 200
+when reached; only the proxy's decisions are real 404s. A new page-level decision follows the same
+rule: path or cookies → the proxy; anything else → `PageMessage` (refresh when it moves the
+shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.

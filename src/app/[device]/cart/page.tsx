@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 
 import type { ProductCardDto } from '@shared/types/storefront';
 
@@ -9,6 +8,7 @@ import { SigningInPage } from '@/components/account/states';
 import { CartPromo } from '@/components/cart/cart-promo';
 import { CartView, type Notice } from '@/components/cart/cart-view';
 import { Container } from '@/components/layout/container';
+import { SignInFirst } from '@/components/layout/page-message';
 import { ProductRail } from '@/components/product/product-rail';
 import { buttonClasses } from '@/components/ui/button';
 import { loginPath } from '@/lib/account/next';
@@ -62,7 +62,9 @@ export default async function CartPage({ params, searchParams }: PageProps<'/[de
     getBanners('CART_PROMO', deviceClass).catch(() => []),
   ]);
   if (shopper.kind === 'refresh') return <SigningInPage next={CART_PATH} />;
-  if (shopper.kind === 'blocked') redirect(loginPath(CART_PATH, shopper.problem));
+  if (shopper.kind === 'blocked') {
+    return <SignInFirst href={loginPath(CART_PATH, shopper.problem)} />;
+  }
   const signedIn = resultOf(search).signedIn;
 
   if (read.status === 'failed') {

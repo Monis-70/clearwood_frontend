@@ -5,6 +5,7 @@ import { AccountShell } from '@/components/account/account-shell';
 import { OrderCard } from '@/components/account/order-card';
 import { PageNotice } from '@/components/account/page-notice';
 import { AccountUnavailable, SigningInPage } from '@/components/account/states';
+import { SignInFirst } from '@/components/layout/page-message';
 import { buttonClasses } from '@/components/ui/button';
 import { accountState, resultOf } from '@/lib/account/page';
 import { readOrders } from '@/lib/data/account';
@@ -31,6 +32,7 @@ export default async function OrdersPage({ searchParams }: PageProps<'/[device]/
   const [state, search] = await Promise.all([accountState(ACCOUNT_PATHS.orders), searchParams]);
   const page = pageOf(search.page);
   if (state.kind === 'refresh') return <SigningInPage next={pageHref(page)} />;
+  if (state.kind === 'sign-in') return <SignInFirst href={state.href} />;
   if (state.kind === 'failed')
     return <AccountUnavailable retry={pageHref(page)} heading="Orders" />;
   const result = resultOf(search);

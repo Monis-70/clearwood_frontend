@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 
 import { Container } from '@/components/layout/container';
 import { HeartButton } from '@/components/cart/heart-button';
@@ -18,6 +17,7 @@ import {
 import { ViewBeacon } from '@/components/product/detail/view-beacon';
 import { Breadcrumbs, JsonLd } from '@/components/seo/structured-data';
 import { textLinkClasses } from '@/components/ui/button';
+import { NotFoundPage } from '@/components/shell/not-found-content';
 import { fillPath } from '@/lib/api/endpoint';
 import { catalogRoutes } from '@/lib/api/endpoints';
 import { API_PREFIX } from '@/lib/api/prefix';
@@ -59,7 +59,7 @@ export default async function ProductPage({
 }: PageProps<'/[device]/products/[slug]'>) {
   const [{ device, slug }, search] = await Promise.all([params, searchParams]);
   const detail = await getProduct(slug);
-  if (!detail) notFound();
+  if (!detail) return <NotFoundPage />;
 
   const deviceClass = device === 'mobile' ? 'mobile' : 'desktop';
   const fallback =

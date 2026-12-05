@@ -5,6 +5,7 @@ import { ActionForm } from '@/components/account/action-form';
 import { PageNotice } from '@/components/account/page-notice';
 import { PasswordField } from '@/components/account/password-field';
 import { AccountUnavailable, SigningInPage } from '@/components/account/states';
+import { SignInFirst } from '@/components/layout/page-message';
 import { buttonClasses } from '@/components/ui/button';
 import { accountState, flagged, resultOf } from '@/lib/account/page';
 import { PASSWORD_RULE } from '@/lib/account/words';
@@ -28,6 +29,7 @@ export default async function SecurityPage({
 }: PageProps<'/[device]/account/security'>) {
   const [state, search] = await Promise.all([accountState(ACCOUNT_PATHS.security), searchParams]);
   if (state.kind === 'refresh') return <SigningInPage next={ACCOUNT_PATHS.security} />;
+  if (state.kind === 'sign-in') return <SignInFirst href={state.href} />;
   if (state.kind === 'failed') {
     return <AccountUnavailable retry={ACCOUNT_PATHS.security} heading="Security" />;
   }

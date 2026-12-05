@@ -501,12 +501,13 @@ test.describe('sign-in and the account with JavaScript', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Order ${FIXTURE_ORDER}`);
     await expect(page.locator('[data-order-detail] [data-order-status]')).toHaveText('Delivered');
     await expect(page.locator('[data-order-row="total"] dd')).toHaveText('₹46,575');
-    // Typed with plain slashes, it is the same order; an unknown one is the 404.
+    // Typed with plain slashes, it is the same order; an unknown one is said on the page.
     await page.goto('/account/orders/CW/2026-27/000123');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Order ${FIXTURE_ORDER}`);
-    // The page streams, so it cannot change its status (D21): the branded not-found, noindex.
+    // The page streams, so it cannot change its status (D21): it says so itself (D65), noindex.
     await page.goto('/account/orders/CW%2F2026-27%2F999999');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('We couldn’t find that page');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('We can’t find that order');
+    await expect(page.getByRole('link', { name: 'See your orders', exact: true })).toBeVisible();
   });
 
   test('axe is clean on every sign-in and account page; nothing overflows', async ({

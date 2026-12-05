@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 
 import type { CategoryNode } from '@shared/types/catalog';
 import type { CategoryLandingDto } from '@shared/types/storefront';
@@ -15,6 +14,7 @@ import { ResponsiveImage } from '@/components/media/responsive-image';
 import { JsonLd } from '@/components/seo/structured-data';
 import { telHref, whatsappHref } from '@/components/shell/utility-bar';
 import { buttonClasses } from '@/components/ui/button';
+import { NotFoundPage } from '@/components/shell/not-found-content';
 import {
   expandedGroup,
   isIndexable,
@@ -214,7 +214,7 @@ export default async function CategoryPage({
     getListing(listingQuery(listingParams, { categorySlug: slug }, window)).catch(() => null),
     getCategoryTree().catch((): CategoryNode[] => []),
   ]);
-  if (!landing) notFound();
+  if (!landing) return <NotFoundPage />;
 
   const { category } = landing;
   const basePath = categoryPath(category.slug);

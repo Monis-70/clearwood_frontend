@@ -310,6 +310,37 @@ describe('proxy', () => {
     }
   });
 
+  it('an account address naming an id or order number the API never accepts is a real 404', async () => {
+    const signedIn = (path: string) =>
+      proxy(
+        new NextRequest(`http://localhost:3001${path}`, {
+          headers: { 'user-agent': DESKTOP_UA, cookie: 'cw_cus_at=value' },
+        }),
+      );
+    // Unmatched, so `global-not-found` answers 404 on the server, signed in or not (12A, D65).
+    for (const path of [
+      '/account/addresses/bad!id',
+      '/account/orders/ab',
+      '/account/orders/%E0%A4',
+    ]) {
+      expect(rewrittenTo(await signedIn(path)), path).toBe(`/desktop/-${path}`);
+      expect(rewrittenTo(await run(path)), path).toBe(`/desktop/-${path}`);
+    }
+    // Well-formed ones are the page's question (the API knows the customer's own records).
+    expect(rewrittenTo(await signedIn('/account/addresses/addr_1'))).toBe(
+      '/desktop/account/addresses/addr_1',
+    );
+    expect(rewrittenTo(await signedIn('/account/addresses/new'))).toBe(
+      '/desktop/account/addresses/new',
+    );
+    for (const path of [
+      '/account/orders/CW%2F2026-27%2F000123',
+      '/account/orders/cw/2026-27/000123',
+    ]) {
+      expect(rewrittenTo(await signedIn(path)), path).toBe(`/desktop${path}`);
+    }
+  });
+
   it('checkout without a cart or customer cookie is a 307 to the cart; with one it renders', async () => {
     const visitor = await run('/checkout/sess_1/placed?order=CW%2F2026-27%2F000001');
     expect(visitor.status).toBe(307);

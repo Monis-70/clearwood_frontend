@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 
 import { CatalogHeader, PlainDescription } from '@/components/catalog/catalog-header';
 import { ListingView } from '@/components/catalog/listing';
 import { Container } from '@/components/layout/container';
+import { NotFoundPage } from '@/components/shell/not-found-content';
 import {
   expandedGroup,
   isIndexable,
@@ -55,7 +55,7 @@ export default async function CollectionPage({
     expanded,
   } = await load(slug, await searchParams);
   // The proxy already 404s unknown collections (D27); this covers one removed a moment ago.
-  if (!data) notFound();
+  if (!data) return <NotFoundPage />;
   const { collection, listing } = data;
   const basePath = collectionPath(collection.slug);
 

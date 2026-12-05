@@ -6,6 +6,7 @@ import { OrderCard } from '@/components/account/order-card';
 import { PageNotice } from '@/components/account/page-notice';
 import { SignOutForm } from '@/components/account/sign-out';
 import { AccountUnavailable, SigningInPage } from '@/components/account/states';
+import { SignInFirst } from '@/components/layout/page-message';
 import { buttonClasses } from '@/components/ui/button';
 import { accountState, resultOf } from '@/lib/account/page';
 import { readOrders } from '@/lib/data/account';
@@ -28,6 +29,7 @@ export const metadata: Metadata = {
 export default async function AccountPage({ searchParams }: PageProps<'/[device]/account'>) {
   const [state, search] = await Promise.all([accountState(ACCOUNT_PATHS.home), searchParams]);
   if (state.kind === 'refresh') return <SigningInPage next={ACCOUNT_PATHS.home} />;
+  if (state.kind === 'sign-in') return <SignInFirst href={state.href} />;
   if (state.kind === 'failed') return <AccountUnavailable retry={ACCOUNT_PATHS.home} />;
   const result = resultOf(search);
   const read = await readOrders(state.session, { limit: 3 });

@@ -4,6 +4,7 @@ import { AccountShell } from '@/components/account/account-shell';
 import { ActionForm } from '@/components/account/action-form';
 import { PageNotice } from '@/components/account/page-notice';
 import { AccountUnavailable, SigningInPage } from '@/components/account/states';
+import { SignInFirst } from '@/components/layout/page-message';
 import { buttonClasses } from '@/components/ui/button';
 import { Checkbox, TextField } from '@/components/ui/field';
 import { accountState, flagged, resultOf } from '@/lib/account/page';
@@ -23,6 +24,7 @@ export default async function ProfilePage({
 }: PageProps<'/[device]/account/profile'>) {
   const [state, search] = await Promise.all([accountState(ACCOUNT_PATHS.profile), searchParams]);
   if (state.kind === 'refresh') return <SigningInPage next={ACCOUNT_PATHS.profile} />;
+  if (state.kind === 'sign-in') return <SignInFirst href={state.href} />;
   if (state.kind === 'failed') {
     return <AccountUnavailable retry={ACCOUNT_PATHS.profile} heading="Profile" />;
   }

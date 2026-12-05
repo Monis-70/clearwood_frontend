@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { GUEST_CART_COOKIE, mayBeSignedIn, SIGN_IN_SEGMENTS } from '@/lib/account/cookies';
 import { loginPath } from '@/lib/account/next';
+import { malformedAccountPath } from '@/lib/account/paths';
 import { wishlistRoutes } from '@/lib/api/endpoints';
 import { proxyGet } from '@/lib/api/proxy-client';
 import { expandedGroup, parseListingParams } from '@/lib/catalog/listing-params';
@@ -33,6 +34,8 @@ import { CART_PATH, categoryPath, lastSegment, pagePath } from '@/lib/urls';
  * 5. `/account/*` without any customer cookie is a 307 to the login (Prompt 10), and `/checkout*`
  *    without a cart or customer cookie is a 307 to the cart (Prompt 11): the only cookie questions
  *    asked here, and only whether one is present (`src/lib/account/cookies.ts`).
+ * 6. `/account/addresses/{id}` and `/account/orders/{number}` with an id or number the API never
+ *    accepts are a real 404 (Prompt 12A, D65: the redirect and not-found audit).
  */
 const PASS_THROUGH = new Set(['/health', '/ready', '/robots.txt', '/favicon.ico']);
 /** The only `/_cw` route that exists in real production (it carries its own secret check). */
@@ -215,6 +218,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   // to the login (a page that streams cannot change its status, D21). Presence only: whether a
   // session is still usable is the page's question (`GET /auth/me`, the personal client).
   const [root, section] = pathname.split('/').filter(Boolean);
+  // Prompt 12A (D65): an address or order number the API never accepts is a real 404, whoever
+  // asks: the page cannot say so with a status once it streams.
+  if (root === 'account' && malformedAccountPath(pathname.split('/').filter(Boolean).map(decode))) {
+    const device = deviceFromUserAgent(request.headers.get('user-agent'));
+    return rewriteTo(request, `/${device}/-${pathname}`);
+  }
   if (
     root === 'account' &&
     !SIGN_IN_SEGMENTS.has(section ?? '') &&
