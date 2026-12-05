@@ -1,6 +1,14 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
+import type { ZodTypeAny } from 'zod';
+
+import {
+  checkoutInitSchema,
+  checkoutPatchSchema,
+  orderTrackSchema,
+  placeOrderSchema,
+} from '../../src/contracts/shared/schemas/order';
 import type { AddressDto } from '../../src/contracts/shared/types/cart';
 import type {
   CheckoutPaymentMethodDto,
@@ -91,8 +99,21 @@ async function readJson(request: IncomingMessage): Promise<Record<string, unknow
   }
 }
 
-const strict = (body: Record<string, unknown>, allowed: readonly string[]) =>
-  Object.keys(body).every((key) => allowed.includes(key));
+/**
+ * The API's validation middleware runs the shared schema on a body before the service sees it
+ * (12A A3: the key-only check this replaces let a wrong type through as a 200, which the real
+ * API's `.strict()` zod schemas refuse with 422).
+ */
+function refused(schema: ZodTypeAny, body: unknown): Reply | null {
+  const parsed = schema.safeParse(body);
+  if (parsed.success) return null;
+  return fail(
+    422,
+    'VALIDATION_ERROR',
+    'Request validation failed',
+    parsed.error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })),
+  );
+}
 
 /** CSRF on a write that relies on customer cookies (backend `csrf.service.ts:36-61`). */
 function csrfOk(request: IncomingMessage): boolean {
@@ -305,17 +326,6 @@ function init(request: IncomingMessage, body: Record<string, unknown>): Reply {
       },
     );
   }
-  const allowed = [
-    'contact',
-    'shippingAddressId',
-    'shippingAddress',
-    'billingAddressId',
-    'billingAddress',
-    'sameAsShipping',
-    'customerNote',
-    'giftMessage',
-  ];
-  if (!strict(body, allowed)) return fail(422, 'VALIDATION_ERROR', 'Request validation failed');
   const resolved = resolveAddresses(body, customerId);
   if ('reply' in resolved) return resolved.reply;
   if (!serviceability(resolved.shipping.pincode).isServiceable) {
@@ -361,19 +371,6 @@ function patch(checkout: Checkout, body: Record<string, unknown>): Reply {
   if (checkout.orderId) {
     return fail(409, 'CHECKOUT_ALREADY_PLACED', 'This checkout already created an order');
   }
-  const allowed = [
-    'contact',
-    'shippingAddressId',
-    'shippingAddress',
-    'billingAddressId',
-    'billingAddress',
-    'sameAsShipping',
-    'paymentProvider',
-    'paymentMethodHint',
-    'customerNote',
-    'giftMessage',
-  ];
-  if (!strict(body, allowed)) return fail(422, 'VALIDATION_ERROR', 'Request validation failed');
   if (typeof body.customerNote === 'string') checkout.note = body.customerNote;
   // F9: any valid body re-quotes and stores the new agreed hash.
   const money = breakdownOf(checkout.cart);
@@ -400,9 +397,6 @@ async function place(checkout: Checkout, body: Record<string, unknown>): Promise
       requiresPayment: true,
     };
     return ok(result, 201);
-  }
-  if (!strict(body, ['paymentProvider', 'paymentMethodHint', 'customerNote', 'scenario'])) {
-    return fail(422, 'VALIDATION_ERROR', 'Request validation failed');
   }
   if (checkout.slowPlaceMs > 0) await sleep(checkout.slowPlaceMs);
   const issues = issuesOf(checkout.cart);
@@ -559,9 +553,8 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
   }
 
   if (pathname === `${API}/orders/track` && method === 'POST') {
-    if (!strict(body, ['orderNumber', 'email', 'phone'])) {
-      return fail(422, 'VALIDATION_ERROR', 'Request validation failed');
-    }
+    const bad = refused(orderTrackSchema, body);
+    if (bad) return bad;
     const orderNumber = text(body.orderNumber).toUpperCase();
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : undefined;
     const phone =
@@ -583,16 +576,24 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
   if (method !== 'GET' && !csrfOk(request)) {
     return fail(403, 'CSRF_TOKEN_INVALID', 'Invalid CSRF token');
   }
-  if (pathname === `${API}/checkout/init` && method === 'POST') return init(request, body);
+  if (pathname === `${API}/checkout/init` && method === 'POST') {
+    return refused(checkoutInitSchema, body) ?? init(request, body);
+  }
 
   const match = /^\/api\/v1\/checkout\/([^/]+)(\/place)?$/.exec(pathname);
   if (!match) return fail(404, 'NOT_FOUND', 'Route not found');
   const id = decodeURIComponent(match[1] ?? '');
   if (match[2] && method === 'POST') {
     return idempotent(request, url, body, async () => {
+      const bad = refused(placeOrderSchema, body);
+      if (bad) return bad;
       const checkout = owned(request, id);
       return checkout ? place(checkout, body) : missing();
     });
+  }
+  if (method === 'PATCH') {
+    const bad = refused(checkoutPatchSchema, body);
+    if (bad) return bad;
   }
   const checkout = owned(request, id);
   if (!checkout) return missing();
