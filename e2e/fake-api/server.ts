@@ -196,7 +196,40 @@ function navigation(pathname: string) {
   return menu ? ok(menu) : null;
 }
 
-const calls: string[] = [];
+/**
+ * Prompt 12A (A2): every call, tagged with the test that caused it. A test's page sends
+ * `x-cw-test` (the `calls` fixture in `e2e/support/guard.ts`), the storefront's `/api` rewrite
+ * passes it on, and `GET /__calls?scope=` answers only that test's calls, so a reused fake stack
+ * counts the same as a fresh one. Server-side reads carry no scope (the storefront never forwards
+ * a browser's headers to the API).
+ */
+interface Call {
+  scope: string;
+  line: string;
+}
+const calls: Call[] = [];
+let callCount = 0;
+const SCOPE_HEADER = 'x-cw-test';
+const SCOPE = /^[\w.-]{1,120}$/;
+
+function scopeOf(request: IncomingMessage): string {
+  const value = request.headers[SCOPE_HEADER];
+  return typeof value === 'string' && SCOPE.test(value) ? value : '';
+}
+
+/** `GET /__calls[?scope=]` lists calls (all, or one test's); `DELETE /__calls?scope=` forgets them. */
+function callLog(response: ServerResponse, method: string, url: URL) {
+  const scope = url.searchParams.get('scope');
+  if (method === 'DELETE') {
+    if (!scope) return send(response, 400, { error: 'scope required' });
+    for (let index = calls.length - 1; index >= 0; index -= 1) {
+      if (calls[index]?.scope === scope) calls.splice(index, 1);
+    }
+    return send(response, 200, { forgotten: scope });
+  }
+  const own = scope === null ? calls : calls.filter((call) => call.scope === scope);
+  return send(response, 200, { calls: own.map((call) => call.line), total: callCount });
+}
 
 function send(
   response: ServerResponse,
@@ -206,7 +239,7 @@ function send(
 ) {
   response.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
-    'x-request-id': `fake-${calls.length}`,
+    'x-request-id': `fake-${callCount}`,
     'cache-control': 'no-store',
     ...headers,
   });
@@ -245,8 +278,9 @@ async function write(request: IncomingMessage, response: ServerResponse, url: UR
 
 const server = createServer((request: IncomingMessage, response: ServerResponse) => {
   const url = new URL(request.url ?? '/', `http://127.0.0.1:${PORT}`);
-  calls.push(`${request.method} ${url.pathname}${url.search}`);
-  if (url.pathname === '/__calls') return send(response, 200, { calls });
+  if (url.pathname === '/__calls') return callLog(response, request.method ?? 'GET', url);
+  callCount += 1;
+  calls.push({ scope: scopeOf(request), line: `${request.method} ${url.pathname}${url.search}` });
   // Prompt 11: checkout sessions, place, tracking and the checkout test control.
   if (isCheckoutPath(url.pathname)) {
     void handleCheckout(request, response, url);

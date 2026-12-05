@@ -283,7 +283,7 @@ test.describe('the header search (desktop panel)', () => {
 
   test('typing waits for a pause, a slow answer never wins, a failed one shows nothing', async ({
     page,
-    request,
+    calls,
     guard,
   }) => {
     // The failing suggestion is the point of the test: the browser logs its 500.
@@ -294,11 +294,12 @@ test.describe('the header search (desktop panel)', () => {
     await expect(
       page.getByRole('option', { name: 'Fixture bookshelf', exact: true }),
     ).toBeVisible();
-    // One request after the pause, none per keystroke (these prefixes are this test's own).
+    // One request after the pause, none per keystroke (counted for this test only, A2).
+    const suggest = (q: string) => calls.count('GET', '/api/v1/search/suggest', { q });
     for (const q of ['fixture b', 'fixture bo', 'fixture boo', 'fixture book']) {
-      expect(await callsFor(request, '/api/v1/search/suggest', q), q).toBe(0);
+      expect(await suggest(q), q).toBe(0);
     }
-    expect(await callsFor(request, '/api/v1/search/suggest', 'fixture books')).toBe(1);
+    expect(await suggest('fixture books')).toBe(1);
 
     await field.fill('slow');
     await page.waitForTimeout(400);

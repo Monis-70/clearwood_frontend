@@ -1,4 +1,8 @@
+import { randomUUID } from 'node:crypto';
+
 import { test as base, expect, type Page } from '@playwright/test';
+
+import { FAKE_API } from './cms';
 
 /** RULES §8: every page is checked at these widths. */
 export const WIDTHS = [320, 375, 390, 412, 480, 768, 820, 1024, 1280, 1366, 1440, 1920] as const;
@@ -17,11 +21,21 @@ export interface Guard {
 }
 
 /**
+ * Prompt 12A (A2): the fake API's calls made by THIS test's page, through the storefront's `/api`
+ * rewrite (each test tags its page's requests with its own scope). Server-side reads carry no
+ * scope: count those before and after instead.
+ */
+export interface FakeCalls {
+  /** How many times this test's page called `method path`, with every given query value. */
+  count(method: string, path: string, query?: Record<string, string>): Promise<number>;
+}
+
+/**
  * Shared by the fake and the real configs. Every test fails on any console error or warning
  * (React hydration warnings are console errors), any uncaught page error, and any request to a
  * host other than this machine.
  */
-export const test = base.extend<{ guard: Guard }>({
+export const test = base.extend<{ guard: Guard; calls: FakeCalls }>({
   guard: [
     async ({ page }, use) => {
       const problems: string[] = [];
@@ -55,6 +69,29 @@ export const test = base.extend<{ guard: Guard }>({
       expect(problems, 'console errors/warnings, page errors or external requests').toEqual([]);
     },
     { auto: true },
+  ],
+  calls: [
+    async ({ page, request }, use, testInfo) => {
+      const scope = `${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}-${randomUUID().slice(0, 8)}`;
+      await page.setExtraHTTPHeaders({ 'x-cw-test': scope });
+      await use({
+        count: async (method, path, query = {}) => {
+          const response = await request.get(`${FAKE_API}/__calls`, { params: { scope } });
+          const { calls } = (await response.json()) as { calls: string[] };
+          return calls.filter((call) => {
+            const [verb, target = ''] = call.split(' ');
+            const url = new URL(target, FAKE_API);
+            return (
+              verb === method &&
+              url.pathname === path &&
+              Object.entries(query).every(([key, value]) => url.searchParams.get(key) === value)
+            );
+          }).length;
+        },
+      });
+      await request.delete(`${FAKE_API}/__calls`, { params: { scope } });
+    },
+    { scope: 'test' },
   ],
 });
 
