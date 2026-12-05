@@ -324,7 +324,7 @@ export function ListingView({
             {filtered ? <span className="tabular">({appliedCount(params)})</span> : null}
           </a>
           <p
-            className="truncate text-small text-ink-soft tabular"
+            className="truncate text-small text-ink-soft tabular max-sm:sr-only"
             aria-live="polite"
             data-result-count=""
           >
