@@ -42,11 +42,16 @@ as written. Finish with the handoff it specifies.
 | 09 | [09-cart-wishlist.md](09-cart-wishlist.md): cart and wishlist | `frontend_clearwood` | **DONE** (2026-12-03): after the fix-ups (BC-21 thumbnails, BC-22 re-proved, D49); `npm run verify`, `npm run e2e`, `npm run e2e:dev` and `npm run e2e:real` green; B9 proofs restored; see `docs/PROGRESS.md` | lead |
 | 10 | [10-auth-account.md](10-auth-account.md): sign-in and the account | `frontend_clearwood` | **DONE** (2026-12-04): after the fix-ups (BC-24 `If-Match`, BC-25 `droppedCoupon`, BC-23 re-proved); `npm run verify`, `npm run e2e`, `npm run e2e:dev` and `npm run e2e:real` green; B5 proof restored; gaps BC-26–BC-29 and AG-1 (D54–D57); see `docs/PROGRESS.md` | lead |
 | 11 | [11-checkout-orders.md](11-checkout-orders.md): checkout and orders | `frontend_clearwood` | **DONE** (2026-12-05): after the fix-ups (contracts at backend `41c3394`, the D57 rulings); `npm run verify`, `npm run e2e`, `npm run e2e:dev` and `npm run e2e:real` green; B7 proofs restored (orders listed); gaps BC-30–BC-37 and AG-2 (D58–D63); see `docs/PROGRESS.md` | lead + reviewer |
-| 12 | [12-hardening-launch.md](12-hardening-launch.md): hardening and launch | `frontend_clearwood` | DRAFT (2026-12-05): scope and what Prompt 11 carries in; the lead finalises it | lead + reviewer |
+| 12A | [12a-robustness-ux.md](12a-robustness-ux.md): robustness (the redirect audit, fake counters and fidelity, e2e under load, unit gaps), the WhatsApp button, a full UX review | `frontend_clearwood` | READY (2026-12-05): fake stack only while the backend agent runs (hard limits in the prompt); D64 recorded | lead + reviewer |
+| 12B | [12b-backend-alignment.md](12b-backend-alignment.md): backend alignment and account completeness | `frontend_clearwood` | DRAFT (2026-12-05): after the backend's Phase 2 | lead |
+| 13 | [13-payments-returns.md](13-payments-returns.md): online payment, guest COD verification, returns, shipment tracking | `frontend_clearwood` | DRAFT (2026-12-05): after the backend's Phases 3 and 4 | lead + reviewer |
+| 14 | [14-hardening-launch.md](14-hardening-launch.md): hardening and launch (was 12) | `frontend_clearwood` | DRAFT (2026-12-05): the lead finalises it last | lead + reviewer |
 
-**Order**: 01 ✓ → 02A ✓ → 03 ✓ → 03B ✓ → 05 ✓ → 06 ✓ → 07 ✓ → 08 ✓ → **09** → 10 → 11 → 12, with 02B in
-a backend window any time before 09. Real photos come later from the owner, through the admin; no
-prompt waits for them. (The old Prompt 04, design system and shell, was merged into 03.)
+**Order**: 01 ✓ → 02A ✓ → 03 ✓ → 03B ✓ → 05 ✓ → 06 ✓ → 07 ✓ → 08 ✓ → 09 ✓ → 10 ✓ → 11 ✓ → **12A**
+→ 12B (after the backend's Phase 2) → 13 (after its Phases 3 and 4) → 14, with 02B in a backend
+window. Real photos come later from the owner, through the admin; no prompt waits for them. (The
+old Prompt 04, design system and shell, was merged into 03; the old 12 is now 12A, 12B, 13 and
+14: [PLAN-NEXT-PROMPTS.md](PLAN-NEXT-PROMPTS.md) §1i.)
 
 ## Before each prompt
 

@@ -186,6 +186,22 @@ next prompt after 03 is **05 (catalog)**; 02B must run before it.
   sub-categories); B9 proofs drive the **admin UI** like the owner.
 * Owner decision: no photos yet; every image slot stays in its designed empty state.
 
+## 1i. Re-plan after Prompt 11 (2026-12-05)
+
+The backend agent runs its production program (Phases 1 and 2 now, then 3 and 4) on this
+machine: it owns the local API (:7181) and runs this repo's `e2e:real` from its own worktree on
+:3101. The old Prompt 12 (hardening and launch) is split so storefront work never waits on it and
+never collides with it:
+
+| # | Prompt | When | Status |
+| --- | --- | --- | --- |
+| 12A | [12a-robustness-ux.md](12a-robustness-ux.md): backend-independent robustness (the `redirect()` / `notFound()` audit, per-test fake counters, the fake-fidelity tool, e2e under load, unit gaps), the floating WhatsApp button, a full UX and design review | now, fake stack only (hard limits: never :3101, :3301 or :7181) | READY |
+| 12B | [12b-backend-alignment.md](12b-backend-alignment.md): backend alignment and account completeness (contracts re-pinned, `fake:fidelity` against the real API, `e2e:real` and `e2e:dev`, the three-pass e2e rule, the gaps the backend closed, cancel and self-delete if they landed) | after the backend's Phase 2 | DRAFT |
+| 13 | [13-payments-returns.md](13-payments-returns.md): online payment (Razorpay), guest COD verification, returns, public shipment tracking | after the backend's Phases 3 and 4 | DRAFT |
+| 14 | [14-hardening-launch.md](14-hardening-launch.md) (was 12): hardening and launch | last | DRAFT |
+
+The lead's rulings on Prompt 11 are D64.
+
 ## 2. Facts verified while planning (2026-09-28 and 29)
 
 | # | Fact | Evidence | Consequence |
@@ -323,7 +339,10 @@ in `docs/design/IMAGE_LICENSES.md`. Reference-site images are never used (copyri
 | 09 | Hearts (guests supported), `/wishlist` with share, revoke and shared view; `/cart` with issues and autoFix, coupon, pincode, summary only from `breakdown`, CART_PROMO after BC-3, save for later, move to wishlist, `version` and 409 `CART_CONFLICT`; mini cart; badges within the request budget; recently viewed | cart e2e on the local stack | none |
 | 10 | Login and register; OTP and forgot-password gated by `/version` drivers; profile, addresses (≤ 20, pincode autofill), security, orders with `[...orderNumber]` and `%2F`; `TOKEN_REUSE`; cart merge | e2e that deletes `cw_cus_at` to hit the silent-guest trap; two-tab refresh | none |
 | 11 | Steps; `methods[]` only; idempotent place with a strict body; 409 `PRICE_CHANGED` goes to review; over the COD cap an assisted-order panel (WhatsApp, phone, bulk-order enquiry) instead of a dead end; confirmation; tracking (`/orders/track`, `/track/shipments/{awb}`) | e2e against the local stack | Razorpay only if a session ever advertises it |
-| 12 | 12-width matrix; Lighthouse and bundle budgets; a11y and SEO audits; error matrix (API down, 429, 5xx, 413/502/504 without the envelope); production-default rate limits (10/120) with the BC-5 token; security review; infra pack (PM2, nginx Option A stripping `X-CW-Internal`, standalone server at 7190; notes for B and C); launch checklist; final visual review | final report | none |
+| 12A | Backend-independent robustness: the `redirect()` / `notFound()` audit (D65), per-test fake counters, `fake:fidelity` (built, fake against fake), e2e stable under load, Prompt 11's unit gaps; the WhatsApp button; a full UX and design review (`docs/UX_AUDIT_12.md`) | no-JavaScript e2e per audit row; repeat-each=5; two 2-worker e2e runs; the overlap e2e; the audit's P1 fixes | fake stack only while the backend agent runs (§1i) |
+| 12B | Backend alignment after the backend's Phase 2: contracts re-pinned; `fake:fidelity` against the real API and wired into `e2e:real`; `e2e:real`, `e2e:dev`, three e2e passes on a free machine; the gaps the backend closed; cancel (BC-9) and self-delete (BC-29) if they landed; the audit's 12B rows | the same gates as 11 | the backend's Phase 2 contract changes |
+| 13 | Online payment (Razorpay, only when `methods[]` advertises it), guest COD verification, returns, public shipment tracking (BC-32) | e2e against the local stack; the payment failure paths | after the backend's Phases 3 and 4 |
+| 14 | 12-width matrix; Lighthouse and bundle budgets; a11y and SEO audits; error matrix (API down, 429, 5xx, 413/502/504 without the envelope); production-default rate limits (10/120) with the BC-5 token; security review; infra pack (PM2, nginx Option A stripping `X-CW-Internal`, standalone server at 7190; notes for B and C); launch checklist; final visual review; the P2 rows of `docs/UX_AUDIT_12.md` | final report | was 12 |
 
 ## 6. How the lead checks each report
 

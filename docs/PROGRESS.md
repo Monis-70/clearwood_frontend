@@ -88,7 +88,7 @@ shipments, documents and invoice (`b58f894`).
   `private, no-store`) and `/track-order` (200, noindex, never public); the four lines pass on the
   local build.
 * Gaps (D63): BC-30 to BC-37 and AG-2; BC-5, BC-9 and BC-29 referenced. Prompt 12 has a DRAFT
-  (`docs/prompts/12-hardening-launch.md`).
+  (`docs/prompts/12-hardening-launch.md`, renumbered `14-hardening-launch.md` in the re-plan).
 * Left behind (BC-29, no self-delete): customers `e2e-real-af9eafbf-654@example.com` (a first
   e2e:real attempt that reached another session's server, below; one piece in its cart),
   `e2e-real-4b5d13c2-56c`, `e2e-real-c58dc010-f81`, `e2e-real-9cc9c456-d6d`,

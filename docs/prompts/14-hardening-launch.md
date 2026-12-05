@@ -1,9 +1,16 @@
-# PROMPT 12 — Hardening and launch (DRAFT)
+# PROMPT 14 — Hardening and launch (DRAFT)
 
-> **Status: DRAFT (2026-12-05), not READY.** Written at the end of Prompt 11 from
-> [PLAN-NEXT-PROMPTS.md](PLAN-NEXT-PROMPTS.md) §5 row 12 and what Prompts 09–11 learned. The lead
-> finalises it (decisions, facts verified against the backend `main` of the day) before anyone runs
-> it. Do not start it from this draft.
+> **Status: DRAFT (2026-12-05), not READY.** Written at the end of Prompt 11 as Prompt 12 from
+> [PLAN-NEXT-PROMPTS.md](PLAN-NEXT-PROMPTS.md) §5 and what Prompts 09–11 learned; renumbered 14 in
+> the re-plan of 2026-12-05 (§1i there): 12A (backend-independent robustness and UX), 12B (backend
+> alignment) and 13 (payments and returns) run first. The lead finalises it (decisions, facts
+> verified against the backend `main` of the day) before anyone runs it. Do not start it from this
+> draft.
+>
+> **Already taken by 12A** (see [12a-robustness-ux.md](12a-robustness-ux.md) and its REPORT): item 2
+> (the `redirect()` / `notFound()` audit, D65), the counters half of item 5 and the fidelity tool,
+> item 6 under load (12B repeats it on a free machine), item 7 (the WhatsApp button) and a full UX
+> review (`docs/UX_AUDIT_12.md`: its P2 rows are inputs here).
 
 ## Scope (from the plan)
 
@@ -45,8 +52,10 @@ checklist; a final visual review.
 
 ## Open questions for the lead
 
-* Online payment: its own prompt before or after launch?
-* Shoppers' cancel (after BC-9) and returns: in or out of the launch scope?
+* Online payment: settled in the re-plan (Prompt 13, after the backend's Phases 3 and 4).
+* Shoppers' cancel (after BC-9) and returns: cancel is account completeness (12B), returns are 13;
+  which of them must be live for launch?
 * The bulk-order enquiry on the assisted-order panel (BC-35).
 * Which real-stack test data may stay after launch rehearsals (orders, invoices, customers,
   BC-29), and who clears it.
+* The P2 rows of `docs/UX_AUDIT_12.md` (12A): which are launch blockers.
