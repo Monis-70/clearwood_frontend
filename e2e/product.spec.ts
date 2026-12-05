@@ -257,9 +257,12 @@ test.describe('product page: cart, customise and the phone bar', () => {
     await expect(drawer.getByText('Walnut · Linen')).toBeVisible();
     await expect(drawer.getByText('Subtotal')).toBeVisible();
     await expect(drawer).toContainText('₹18,999');
-    // Prompt 09: the cart page is live; checkout is not (Prompt 11).
+    // Prompt 11: checkout is live; the cart page stays one step away.
     await expect(drawer.getByRole('link', { name: 'View cart' })).toBeVisible();
-    await expect(drawer.getByRole('link', { name: 'Checkout' })).toHaveCount(0);
+    await expect(drawer.getByRole('link', { name: 'Checkout' })).toHaveAttribute(
+      'href',
+      '/checkout',
+    );
     expect(await axe(page)).toEqual([]);
     await drawer.getByRole('button', { name: 'Increase quantity of Fixture lounge chair' }).click();
     await expect(drawer).toHaveAccessibleName('Your cart (2 items)');

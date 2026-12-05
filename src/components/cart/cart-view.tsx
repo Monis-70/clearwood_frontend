@@ -603,18 +603,32 @@ function Summary({ view, form, contact }: { view: View; form: FormProps; contact
 
       <div className="mt-6 border-t border-line pt-5">
         {CHECKOUT_PAGE_LIVE ? (
-          <a href={CHECKOUT_PATH} className={buttonClasses({ variant: 'primary' })}>
+          <a
+            href={CHECKOUT_PATH}
+            className={buttonClasses({ variant: 'primary', className: 'w-full' })}
+            data-cart-checkout=""
+          >
             Checkout
           </a>
-        ) : contact.whatsappHref || contact.phoneHref ? (
-          <div data-cart-order="">
-            <p className="text-body font-medium text-ink">Ready to order?</p>
-            <p className="mt-1 text-small text-ink-soft">Talk to us and we’ll take it from here.</p>
+        ) : null}
+        {contact.whatsappHref || contact.phoneHref ? (
+          // Prompt 11 (decision 10): talking to us stays, as the second way to order.
+          <div data-cart-order="" className={cn(CHECKOUT_PAGE_LIVE && 'mt-5')}>
+            <p className="text-body font-medium text-ink">
+              {CHECKOUT_PAGE_LIVE ? 'Rather talk to us?' : 'Ready to order?'}
+            </p>
+            <p className="mt-1 text-small text-ink-soft">
+              {CHECKOUT_PAGE_LIVE
+                ? 'We’ll take your order on WhatsApp or the phone.'
+                : 'Talk to us and we’ll take it from here.'}
+            </p>
             <div className="mt-3 flex flex-col gap-2">
               {contact.whatsappHref ? (
                 <a
                   href={contact.whatsappHref}
-                  className={buttonClasses({ variant: 'primary' })}
+                  className={buttonClasses({
+                    variant: CHECKOUT_PAGE_LIVE ? 'secondary' : 'primary',
+                  })}
                   rel="noopener noreferrer"
                   target="_blank"
                 >

@@ -97,7 +97,7 @@ export const PRODUCT_PAGES_LIVE = true;
  * cart and the cart page offer "Checkout" only once it is live (RULES §3.3: no dead controls).
  */
 export const CART_PAGE_LIVE = true;
-export const CHECKOUT_PAGE_LIVE = false;
+export const CHECKOUT_PAGE_LIVE = true;
 export const CART_PATH = '/cart';
 export const CHECKOUT_PATH = '/checkout';
 export const WISHLIST_PATH = '/wishlist';
