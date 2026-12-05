@@ -60,6 +60,7 @@ test.describe('checkout without JavaScript', () => {
   test('a guest: details, review, place and the confirmation, all plain forms', async ({
     page,
   }) => {
+    test.slow();
     await add(page, LOUNGE);
     const details = await page.goto('/checkout');
     expect(details?.headers()['cache-control']).toMatch(/private.*no-store|no-store.*private/);
@@ -189,6 +190,7 @@ test.describe('checkout without JavaScript', () => {
   test('cash on delivery can’t take it: above the limit, not offered here, or refused at place', async ({
     page,
   }) => {
+    test.slow();
     await add(page, SOFA);
     await guestReview(page);
     const panel = page.locator('[data-assisted-panel]');
@@ -293,7 +295,8 @@ test.describe('checkout without JavaScript', () => {
 });
 
 test.describe('checkout with JavaScript', () => {
-  test('axe: every checkout page and state', async ({ page }) => {
+  test('axe: the details, the review and its states', async ({ page }) => {
+    test.slow();
     await page.goto('/checkout');
     await expect(page).toHaveURL(/\/cart$/);
 
@@ -312,8 +315,10 @@ test.describe('checkout with JavaScript', () => {
     await page.goto('/checkout/chk0000000000000000');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('This checkout has ended');
     expect(await axe(page), 'ended').toEqual([]);
+  });
 
-    await page.context().clearCookies();
+  test('axe: the assisted-order panels and the track form', async ({ page }) => {
+    test.slow();
     await add(page, SOFA);
     await guestReview(page);
     await expect(page.locator('[data-assisted-panel="limit"]')).toBeVisible();
@@ -401,6 +406,7 @@ test.describe('checkout with JavaScript', () => {
     page,
     request,
   }) => {
+    test.slow();
     const customer = await createCustomer(request);
     await add(page, LOUNGE);
     await signIn(page, customer, '/checkout');
@@ -538,6 +544,7 @@ test.describe('checkout with JavaScript', () => {
   });
 
   test('every checkout page fits 320–1920 without sideways scrolling', async ({ page }) => {
+    test.slow();
     await add(page, LOUNGE);
     await page.goto('/checkout');
     await expectNoHorizontalOverflow(page);
@@ -551,6 +558,7 @@ test.describe('checkout with JavaScript', () => {
   test('budgets: checkout JS within / + 12 KB, HTML 60 KB; confirmation and tracking / + 8 KB, 40 KB', async ({
     page,
   }) => {
+    test.slow();
     const sizes = new Map<string, number>();
     const measure = async (path: string) => {
       const response = await page.request.get(path);

@@ -293,6 +293,42 @@ test.describe('dev console (next dev, local stack)', () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
+  /**
+   * Prompt 11, a test of its own (next dev compiles each checkout route on its first visit): a
+   * guest of the run's own fills the details and reaches the review, then stops (nothing is placed
+   * on next dev), and tracking answers a miss.
+   */
+  test('the checkout pages and tracking log nothing', async ({ page, guard }) => {
+    guard.allow(MEDIA_HINT);
+    // The browser's own tracking call is refused from this origin (not in the API's CORS list);
+    // e2e:real reaches it on :3101.
+    guard.allow(/status of 403/, /\/orders\/track$/);
+    const shopper = await seedShopper(page);
+    try {
+      await visit(page, '/checkout');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Checkout');
+      await page.getByLabel('Email', { exact: true }).fill('devika@example.com');
+      await page.getByLabel('Mobile number', { exact: true }).fill('9812345678');
+      const address = page.locator('section[aria-labelledby="delivery-title"]');
+      await address.getByLabel('Full name').fill('Devika E2E');
+      await address.getByLabel('Pincode').fill('560001');
+      await address.getByLabel('House, flat, building and street').fill('E2E House, 1 Dev Road');
+      await address.getByLabel('City').fill('Bengaluru');
+      await address.getByLabel('State').selectOption('KA');
+      await page.getByRole('button', { name: 'Continue to review' }).click();
+      await page.waitForURL(/\/checkout\/[A-Za-z0-9_-]+$/);
+      await visit(page, new URL(page.url()).pathname);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Review your order');
+    } finally {
+      await shopper.clean();
+    }
+    await visit(page, '/track-order');
+    await page.getByLabel('Order number').fill('CW/2026-27/999999');
+    await page.getByLabel('Email or mobile number').fill('devika@example.com');
+    await page.getByRole('button', { name: 'Track order' }).click();
+    await expect(page.locator('#track-problem')).toBeVisible();
+  });
+
   test('@mobile pages, the drawer and the enquiry dialog log nothing', async ({ page, guard }) => {
     guard.allow(/status of 404/);
     // The dev stack's origin (:3301) is not in the local backend's CORS allowlist (:3001 and
