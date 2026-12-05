@@ -17,6 +17,9 @@ on `bf82c0b`; not on origin yet: the backend's `origin/main` is `bf82c0b`). Base
   `schemas/fulfilment.ts` (backend `docs/CONTRACT_CHANGES.md`, `f885878`); 119 public routes, the
   route inventory identical apart from source lines; `contracts:check` green in both modes,
   `coverage:check` green.
+* 0.2: the lead's rulings on Prompt 10's deviations recorded in D57: a streaming personal page may
+  answer an unknown order with the branded not-found and 200 (noindex, private no-store; public
+  pages keep real 404s); the two re-recorded mini-cart baselines are accepted.
 
 ---
 

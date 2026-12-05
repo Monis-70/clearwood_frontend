@@ -1603,6 +1603,10 @@ The 24-card `/products` went from 60.5 KB to 54.8 KB gzip (budget 60 KB; `/` 48.
   top, otherwise "Includes ₹x GST" under the total.
   * An unknown order shows the branded not-found with status 200: the page streams (D21) and the
     proxy cannot know a customer's orders. It is noindex and never cached.
+* **The lead's rulings on Prompt 10's deviations** (Prompt 11 fix-up 0.2):
+  * (a) A personal page that streams (the account, checkout) may answer an unknown order with the
+    branded not-found and status 200, `noindex`, `private, no-store`; public pages keep real 404s.
+  * (b) The two re-recorded mini-cart baselines (`733dcdf`) are accepted.
 * **The account link** in the header goes to `/account` (`prefetch={false}`), which sends a
   guest to the login (D54).
 * **Measured** (final build).
