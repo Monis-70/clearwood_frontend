@@ -27,6 +27,13 @@ excludes the path; the shipments and documents responses differ from their share
 public AWB lookup has no item names; place ignores its `customerNote`); RULES §4's checkout bullet
 corrected (F6, F7, F10).
 
+**Prompt 11 Part A complete** (checkpoint A: `npm run verify` green, 453 tests in 60 files, 8/8
+gates; `npm run e2e` 200 passed, the one failure the account axe walk running past 30 s under the
+suite's load (it passes alone; now `test.slow()`)): A1 the personal client reaches checkout and
+tracking (`6117e7c`); A2 the payment choice, the price change, the words and the place lock
+(`34beb50`); A3 the handlers and the invoice (`e67e6d3`); A4 the fake API's checkout, tracking,
+shipments, documents and invoice (`b58f894`). Next: Part B, the pages.
+
 ---
 
 ## 2026-12-04 — Prompt 10 fix-ups and Prompt 10 (sign-in and the account)

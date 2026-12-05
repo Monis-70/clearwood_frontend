@@ -514,6 +514,8 @@ test.describe('sign-in and the account with JavaScript', () => {
     request,
     guard,
   }) => {
+    // Fourteen pages under axe, a sign-in and an address: past 30 s under the full suite's load.
+    test.slow();
     guard.allow(/status of 404/);
     guard.allow(/ERR_FAILED/);
     for (const path of [
