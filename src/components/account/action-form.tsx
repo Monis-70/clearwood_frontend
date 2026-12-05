@@ -20,6 +20,7 @@ export function ActionForm({
   name,
   message: initialMessage = null,
   field: initialField = null,
+  problem: initialProblem = null,
   customer = false,
   tight = false,
   className,
@@ -32,6 +33,11 @@ export function ActionForm({
   /** The problem a 303 brought back, in the server's words. */
   message?: string | null;
   field?: string | null;
+  /**
+   * The problem's closed code, kept on the form as `data-problem` so a page can show help that
+   * belongs to it (checkout's pincode help, Prompt 11) with or without JavaScript.
+   */
+  problem?: string | null;
   customer?: boolean;
   /** A one-button text action (make default, remove): no gap above the button. */
   tight?: boolean;
@@ -47,6 +53,7 @@ export function ActionForm({
   const [state, setState] = useState({
     message: initialMessage,
     field: initialField,
+    problem: initialProblem,
     attempt: 0,
   });
   const [busy, setBusy] = useState(false);
@@ -104,11 +111,17 @@ export function ActionForm({
       setState((previous) => ({
         message: answer.message ?? FAILED,
         field: answer.field ?? null,
+        problem: answer.problem ?? null,
         attempt: previous.attempt + 1,
       }));
     } catch (error) {
       if ((error as { name?: string })?.name === 'SignedOutError') return;
-      setState((previous) => ({ message: FAILED, field: null, attempt: previous.attempt + 1 }));
+      setState((previous) => ({
+        message: FAILED,
+        field: null,
+        problem: null,
+        attempt: previous.attempt + 1,
+      }));
     } finally {
       setBusy(false);
     }
@@ -122,6 +135,7 @@ export function ActionForm({
       onSubmit={submit}
       aria-busy={busy || undefined}
       aria-label={label}
+      data-problem={state.problem ?? undefined}
       className={clsx('flex flex-col', tight ? 'gap-0' : 'gap-5', className)}
     >
       <p

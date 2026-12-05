@@ -24,8 +24,10 @@ export function PincodeLookup({ children }: { children: ReactNode }) {
       const data = await lookupPincode(pincode);
       if (asked.current !== pincode) return;
       const form = input.form;
-      const city = form?.elements.namedItem('city');
-      const state = form?.elements.namedItem('stateCode');
+      // `billing-pincode` fills `billing-city` and `billing-stateCode` (Prompt 11 checkout).
+      const prefix = input.name.slice(0, -'pincode'.length);
+      const city = form?.elements.namedItem(`${prefix}city`);
+      const state = form?.elements.namedItem(`${prefix}stateCode`);
       if (data.city && city instanceof HTMLInputElement && (!city.value || city.dataset.filled)) {
         city.value = data.city;
         city.dataset.filled = '1';
@@ -50,7 +52,7 @@ export function PincodeLookup({ children }: { children: ReactNode }) {
 
   const onInput = (event: FormEvent<HTMLDivElement>) => {
     const target = event.target;
-    if (target instanceof HTMLInputElement && target.name === 'pincode') void lookUp(target);
+    if (target instanceof HTMLInputElement && target.name.endsWith('pincode')) void lookUp(target);
   };
 
   return (

@@ -11,6 +11,8 @@ export interface FormAnswer {
   message?: string;
   field?: string | null;
   expiresIn?: number | null;
+  /** Checkout's place (Prompt 11, decision 9): the attempt may still be running; send it again. */
+  retry?: boolean;
 }
 
 export async function postForm(action: string, form: HTMLFormElement): Promise<FormAnswer> {

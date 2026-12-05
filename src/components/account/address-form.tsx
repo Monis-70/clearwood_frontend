@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto';
 
 import type { AddressDto } from '@shared/types/cart';
-import { INDIAN_STATES } from '@shared/constants';
 
 import { buttonClasses } from '@/components/ui/button';
-import { Checkbox, Radio, Select, TextArea, TextField } from '@/components/ui/field';
+import { Checkbox, Radio, TextArea, TextField } from '@/components/ui/field';
 import { flagged, type PageResult } from '@/lib/account/page';
 
 import { ActionForm } from './action-form';
-import { PincodeLookup } from './pincode-lookup';
+import { AddressFields } from './address-fields';
 
 const TYPES = [
   { value: 'HOME', label: 'Home' },
@@ -48,98 +47,7 @@ export function AddressForm({
       ) : (
         <input type="hidden" name="key" value={randomUUID()} />
       )}
-      <TextField
-        label="Full name"
-        name="fullName"
-        autoComplete="name"
-        required
-        minLength={2}
-        maxLength={120}
-        defaultValue={address?.fullName}
-        {...flag('fullName')}
-      />
-      <TextField
-        label="Mobile number"
-        name="phone"
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel"
-        required
-        maxLength={16}
-        hint="A 10-digit Indian mobile number, for the delivery team."
-        defaultValue={address?.phone}
-        {...flag('phone')}
-      />
-      <PincodeLookup>
-        <TextField
-          label="Pincode"
-          name="pincode"
-          required
-          defaultValue={address?.pincode}
-          inputMode="numeric"
-          autoComplete="postal-code"
-          pattern="[1-9][0-9]{5}"
-          maxLength={6}
-          title="Six digits that don’t start with 0"
-          {...flag('pincode')}
-        />
-      </PincodeLookup>
-      <TextField
-        label="House, flat, building and street"
-        name="line1"
-        autoComplete="address-line1"
-        required
-        minLength={3}
-        maxLength={200}
-        defaultValue={address?.line1}
-        {...flag('line1')}
-      />
-      <TextField
-        label="Area or locality"
-        optionalLabel="(optional)"
-        name="line2"
-        autoComplete="address-line2"
-        maxLength={200}
-        defaultValue={address?.line2 ?? undefined}
-        {...flag('line2')}
-      />
-      <TextField
-        label="Landmark"
-        optionalLabel="(optional)"
-        name="landmark"
-        maxLength={120}
-        defaultValue={address?.landmark ?? undefined}
-        {...flag('landmark')}
-      />
-      <div className="grid gap-5 sm:grid-cols-2">
-        <TextField
-          label="City"
-          name="city"
-          autoComplete="address-level2"
-          required
-          minLength={2}
-          maxLength={80}
-          defaultValue={address?.city}
-          {...flag('city')}
-        />
-        <Select
-          label="State"
-          name="stateCode"
-          autoComplete="address-level1"
-          required
-          defaultValue={address?.stateCode ?? ''}
-          {...flag('stateCode')}
-        >
-          <option value="" disabled>
-            Choose a state
-          </option>
-          {INDIAN_STATES.map((state) => (
-            <option key={state.code} value={state.code}>
-              {state.name}
-            </option>
-          ))}
-        </Select>
-      </div>
+      <AddressFields defaults={address} flag={flag} />
       <TextField
         label="Alternative mobile number"
         optionalLabel="(optional)"
