@@ -1,6 +1,8 @@
 import type { CheckoutPaymentMethodDto, CheckoutSessionDto } from '@shared/types/order';
 import type { PriceBreakdown } from '@shared/types/pricing';
 
+import type { LineView } from '@/lib/cart/model';
+
 /**
  * Prompt 11 A2 (pure, unit-tested; D58–D60): what a checkout page decides from the API's facts.
  * No words here (`words.ts`), no calls.
@@ -126,4 +128,49 @@ export function orderMessage(lines: ReadonlyArray<{ name: string; qty: number }>
   const shown = lines.slice(0, 12).map((line) => `${line.qty} × ${line.name}`);
   const more = lines.length > shown.length ? `, and ${lines.length - shown.length} more` : '';
   return `Hello! I’d like to order ${shown.join(', ')}${more}.`;
+}
+
+/* ------------------------------------------------------------------ the lines */
+
+/** One line as the order will have it: the cart's name and picture, the breakdown's money. */
+export interface CheckoutLine {
+  id: string;
+  view: LineView | null;
+  qty: number;
+  totalPaise: number;
+  changed: boolean;
+}
+
+/**
+ * The order's lines: money from the breakdown, names and pictures from the cart. The API numbers a
+ * breakdown's lines (`L1`, `L2`… backend `pricing.facade.ts:47`) and pairs them with the cart's
+ * active lines by position (`cartPricing.service.ts:80-84`, the same order as `CartDto.lines`), so
+ * line k is the cart's line k when its product and variant agree; otherwise the first line of that
+ * product and variant, and a calm placeholder when none does.
+ */
+export function checkoutLines(
+  breakdown: Pick<PriceBreakdown, 'lines'>,
+  views: readonly LineView[],
+  changed: ReadonlySet<string> = new Set(),
+): CheckoutLine[] {
+  const byId = new Map(views.map((view) => [view.id, view]));
+  const same = (view: LineView | undefined, line: PriceBreakdown['lines'][number]) =>
+    view !== undefined &&
+    view.productId === line.productId &&
+    (view.variantId ?? null) === (line.variantId ?? null);
+  return breakdown.lines.map((line, index) => {
+    const positional = views[index];
+    const view =
+      byId.get(line.lineId) ??
+      (same(positional, line) ? positional : undefined) ??
+      views.find((candidate) => same(candidate, line)) ??
+      null;
+    return {
+      id: line.lineId,
+      view,
+      qty: line.qty,
+      totalPaise: line.totalPaise,
+      changed: changed.has(line.lineId),
+    };
+  });
 }

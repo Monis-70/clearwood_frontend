@@ -129,8 +129,11 @@ test.describe('checkout and orders (real stack)', () => {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Checkout');
       await expect(page.getByLabel('Email', { exact: true })).toHaveCount(0);
       await fillAddress(page, '560001');
+      // The API numbers a breakdown's lines (L1, L2…): the names must still be the cart's.
+      await expect(page.locator('[data-checkout-summary]')).toContainText(cheap.name);
       expect(await axe(page)).toEqual([]);
       await toReview(page);
+      await expect(page.locator('[data-checkout-line]').first()).toContainText(cheap.name);
       await expect(page.locator('[data-payment="cod"]')).toBeVisible();
       expect(await axe(page)).toEqual([]);
     });

@@ -164,12 +164,14 @@ function judgeCoupon(code: string, subtotal: number, retired: ReadonlySet<string
 
 export function breakdownOf(session: Session): PriceBreakdown {
   const lines = active(session);
-  const priced: LineBreakdown[] = lines.map((line) => {
+  // The real engine numbers a request's lines (backend `pricing.facade.ts:47`), and the cart pairs
+  // them with its active lines by position (`cartPricing.service.ts:80-84`): never the line's id.
+  const priced: LineBreakdown[] = lines.map((line, index) => {
     const unit = unitOf(session, line);
     const list = product(line).listPricePaise;
     const subtotal = unit * line.qty;
     return {
-      lineId: line.id,
+      lineId: `L${index + 1}`,
       productId: product(line).card.id,
       variantId: line.variantId,
       qty: line.qty,
@@ -505,7 +507,7 @@ export const activeLines = (cart: FakeCart) => active(cart).length;
 
 /** What an order keeps of each line: name, options, quantity and the API's money. */
 export function orderLinesOf(cart: FakeCart) {
-  const money = new Map(breakdownOf(cart).lines.map((line) => [line.lineId, line]));
+  const money = breakdownOf(cart).lines;
   return active(cart).map((line, index) => {
     const dto = lineDto(cart, line, index);
     return {
@@ -515,8 +517,8 @@ export function orderLinesOf(cart: FakeCart) {
       variantName: dto.variantName,
       sku: dto.sku,
       qty: line.qty,
-      unitPaise: money.get(line.id)?.unitPricePaise ?? 0,
-      totalPaise: money.get(line.id)?.totalPaise ?? 0,
+      unitPaise: money[index]?.unitPricePaise ?? 0,
+      totalPaise: money[index]?.totalPaise ?? 0,
     };
   });
 }

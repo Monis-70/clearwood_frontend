@@ -1,7 +1,8 @@
 import type { PriceBreakdown } from '@shared/types/pricing';
 
 import { ResponsiveImage } from '@/components/media/responsive-image';
-import { moneySummary, type LineView } from '@/lib/cart/model';
+import { moneySummary } from '@/lib/cart/model';
+import type { CheckoutLine } from '@/lib/checkout/model';
 import { cn } from '@/lib/cn';
 import { formatPaise, plural } from '@/lib/format/number';
 
@@ -31,30 +32,6 @@ export function CheckoutSteps({ current }: { current: 'details' | 'review' }) {
       ))}
     </ol>
   );
-}
-
-/** One line as the order will have it: the cart's name and picture, the breakdown's money. */
-export interface CheckoutLine {
-  id: string;
-  view: LineView | null;
-  qty: number;
-  totalPaise: number;
-  changed: boolean;
-}
-
-export function checkoutLines(
-  breakdown: Pick<PriceBreakdown, 'lines'>,
-  views: readonly LineView[],
-  changed: ReadonlySet<string> = new Set(),
-): CheckoutLine[] {
-  const byId = new Map(views.map((view) => [view.id, view]));
-  return breakdown.lines.map((line) => ({
-    id: line.lineId,
-    view: byId.get(line.lineId) ?? null,
-    qty: line.qty,
-    totalPaise: line.totalPaise,
-    changed: changed.has(line.lineId),
-  }));
 }
 
 export function OrderLines({

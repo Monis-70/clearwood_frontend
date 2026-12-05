@@ -21,6 +21,9 @@ export interface IssueView {
 
 export interface LineView {
   id: string;
+  /** Prompt 11: a checkout breakdown's line is paired with this one by position and these ids. */
+  productId: string;
+  variantId: string | null;
   slug: string;
   name: string;
   /** The chosen options ("Walnut · Linen"), else the variant's name. */
@@ -132,6 +135,8 @@ function lineView(line: CartLineDto, issues: CartIssueDto[]): LineView {
     null;
   return {
     id: line.id,
+    productId: line.productId,
+    variantId: line.variantId,
     slug: line.productSlug,
     name: line.name,
     details,

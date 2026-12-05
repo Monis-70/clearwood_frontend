@@ -12,7 +12,7 @@ import { AddressFields, type AddressDefaults } from '@/components/account/addres
 import { SigningInPage } from '@/components/account/states';
 import { AssistedPanel } from '@/components/checkout/assisted';
 import { BackToCart, CheckoutUnavailable, SignInFirst } from '@/components/checkout/states';
-import { CheckoutSteps, SummaryPanel, checkoutLines } from '@/components/checkout/summary';
+import { CheckoutSteps, SummaryPanel } from '@/components/checkout/summary';
 import { Container } from '@/components/layout/container';
 import { buttonClasses } from '@/components/ui/button';
 import { Checkbox, Radio, TextArea, TextField } from '@/components/ui/field';
@@ -20,7 +20,7 @@ import { loginPath } from '@/lib/account/next';
 import { resolveCustomer } from '@/lib/account/session';
 import { currentSession } from '@/lib/api/personal';
 import { toCartView } from '@/lib/cart/model';
-import { isPlaced, orderMessage, sessionIdOf } from '@/lib/checkout/model';
+import { checkoutLines, isPlaced, orderMessage, sessionIdOf } from '@/lib/checkout/model';
 import { checkoutFlag, checkoutResultOf, type CheckoutResult } from '@/lib/checkout/page';
 import { readAddresses } from '@/lib/data/account';
 import { readCart } from '@/lib/data/cart';
@@ -79,7 +79,10 @@ function SavedAddress({ address }: { address: AddressDto }) {
       <span className="font-medium text-ink">
         {address.label ?? address.fullName}
         {address.isDefaultShipping ? (
-          <span className="ml-2 text-small font-normal text-ink-soft">Default</span>
+          <>
+            {' '}
+            <span className="ml-1 text-small font-normal text-ink-soft">· Default</span>
+          </>
         ) : null}
       </span>
       <span className="text-small text-ink-soft">

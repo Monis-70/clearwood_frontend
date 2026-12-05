@@ -15,12 +15,7 @@ import {
   CheckoutUnavailable,
   SignInFirst,
 } from '@/components/checkout/states';
-import {
-  CheckoutSteps,
-  MoneySummary,
-  OrderLines,
-  checkoutLines,
-} from '@/components/checkout/summary';
+import { CheckoutSteps, MoneySummary, OrderLines } from '@/components/checkout/summary';
 import { Container } from '@/components/layout/container';
 import { buttonClasses } from '@/components/ui/button';
 import { loginPath } from '@/lib/account/next';
@@ -29,6 +24,7 @@ import { currentSession } from '@/lib/api/personal';
 import { toCartView } from '@/lib/cart/model';
 import {
   changedFrom,
+  checkoutLines,
   isPlaced,
   orderMessage,
   paymentChoice,

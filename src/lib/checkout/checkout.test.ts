@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CheckoutPaymentMethodDto } from '@shared/types/order';
+import type { PriceBreakdown } from '@shared/types/pricing';
+
+import type { LineView } from '@/lib/cart/model';
 
 import {
   changedFrom,
   changedLines,
+  checkoutLines,
   isPlaced,
   orderMessage,
   orderNumberOf,
@@ -172,6 +176,35 @@ describe('one place at a time per session (decision 9)', () => {
     });
     await expect(failing).rejects.toThrow('API down');
     await expect(oneAtATime('s3', async () => 'placed')).resolves.toBe('placed');
+  });
+});
+
+describe('the order’s lines (the API pairs a breakdown with the cart by position)', () => {
+  const view = (id: string, productId: string, variantId: string | null, name: string) =>
+    ({ id, productId, variantId, name }) as unknown as LineView;
+  const line = (lineId: string, productId: string, variantId: string | null, totalPaise: number) =>
+    ({ lineId, productId, variantId, qty: 1, totalPaise }) as PriceBreakdown['lines'][number];
+
+  it('names L1, L2… after the cart’s lines in order, when product and variant agree', () => {
+    const views = [view('c1', 'p1', 'v1', 'Sofa'), view('c2', 'p2', null, 'Shelf')];
+    const lines = checkoutLines(
+      { lines: [line('L1', 'p1', 'v1', 100), line('L2', 'p2', null, 50)] },
+      views,
+      new Set(['L2']),
+    );
+    expect(lines.map((entry) => [entry.id, entry.view?.name, entry.changed])).toEqual([
+      ['L1', 'Sofa', false],
+      ['L2', 'Shelf', true],
+    ]);
+  });
+
+  it('finds a moved piece by its product and variant, and names nothing it cannot match', () => {
+    const views = [view('c2', 'p2', null, 'Shelf'), view('c1', 'p1', 'v1', 'Sofa')];
+    const lines = checkoutLines(
+      { lines: [line('L1', 'p1', 'v1', 100), line('L2', 'p9', null, 50)] },
+      views,
+    );
+    expect(lines.map((entry) => entry.view?.name ?? null)).toEqual(['Sofa', null]);
   });
 });
 
