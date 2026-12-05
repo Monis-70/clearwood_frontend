@@ -109,7 +109,7 @@ async function SearchZero({
               <EnquiryButton
                 formKey={enquiry.formKey}
                 title={enquiry.label}
-                className={buttonClasses({ variant: 'primary', size: 'compact' })}
+                className={buttonClasses({ variant: 'secondary', size: 'compact' })}
               >
                 {enquiry.label}
               </EnquiryButton>
