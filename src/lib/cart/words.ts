@@ -99,6 +99,13 @@ export const PROBLEM_WORDS = {
   'cart-empty': 'Add something to your cart before using a coupon.',
   unavailable: 'That piece can’t be added right now.',
   failed: 'We couldn’t do that just now. Please try again.',
+  // Prompt 11: back from checkout (decisions 1 and 4).
+  'checkout-issues':
+    'Some pieces need attention before you can check out. Fix my cart sorts them out.',
+  'checkout-stock':
+    'Some pieces sold out while you were checking out. Fix my cart updates your cart to what we have.',
+  'checkout-coupon':
+    'Your coupon has been fully claimed, so it no longer applies. Your cart shows the new total.',
 } as const;
 export type ProblemCode = keyof typeof PROBLEM_WORDS | `coupon-${CouponRejectionCode}`;
 

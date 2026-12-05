@@ -1,4 +1,5 @@
 import type { CartDto, CartIssueDto, CartLineDto } from '@shared/types/cart';
+import type { PriceBreakdown } from '@shared/types/pricing';
 
 import { resolveImage, type ResolvedImage } from '@/lib/media/resolve';
 
@@ -155,7 +156,14 @@ function lineView(line: CartLineDto, issues: CartIssueDto[]): LineView {
 
 function summaryOf(cart: CartDto): CartView['summary'] {
   if (cart.lines.length === 0) return null;
-  const money = cart.breakdown;
+  return moneySummary(cart.breakdown);
+}
+
+/**
+ * D53's money rows from one breakdown: the cart's, or a checkout session's (Prompt 11). Every
+ * amount is a breakdown field; nothing is added up here.
+ */
+export function moneySummary(money: PriceBreakdown): NonNullable<CartView['summary']> {
   const rows: SummaryRow[] = [
     { key: 'subtotal', label: 'Subtotal', amountPaise: money.subtotalPaise, sign: '' },
   ];

@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest';
+
+import type { CheckoutPaymentMethodDto } from '@shared/types/order';
+
+import {
+  changedFrom,
+  changedLines,
+  isPlaced,
+  orderMessage,
+  orderNumberOf,
+  paymentChoice,
+  priceChange,
+  tenDigitMobile,
+} from './model';
+import { oneAtATime } from './place-lock';
+import { checkoutProblemText, etaWords, panelWords, priceChangeWords } from './words';
+
+const method = (provider: 'RAZORPAY' | 'COD', isAvailable: boolean): CheckoutPaymentMethodDto => ({
+  provider,
+  label: provider,
+  isAvailable,
+  unavailableReason: isAvailable ? null : 'raw API words',
+});
+
+describe('the payment choice (decisions 3 and 5)', () => {
+  it('offers cash on delivery only, never an online method the API advertises', () => {
+    const online = [method('RAZORPAY', true), method('COD', false)];
+    expect(paymentChoice({ methods: online, codAvailable: true })).toEqual({
+      kind: 'panel',
+      reason: 'limit',
+      maxPaise: null,
+    });
+    const cod = paymentChoice({
+      methods: [method('RAZORPAY', true), method('COD', true)],
+      codAvailable: true,
+    });
+    expect(cod.kind).toBe('cod');
+  });
+
+  it('says why from facts: the address when codAvailable is false, else the limit', () => {
+    const off = [method('RAZORPAY', false), method('COD', false)];
+    expect(paymentChoice({ methods: off, codAvailable: false })).toMatchObject({
+      reason: 'address',
+    });
+    expect(paymentChoice({ methods: off, codAvailable: true })).toMatchObject({ reason: 'limit' });
+  });
+
+  it('takes what place answered as authoritative, with the limit only from the error', () => {
+    const on = [method('COD', true)];
+    expect(
+      paymentChoice(
+        { methods: on, codAvailable: true },
+        { code: 'COD_LIMIT_EXCEEDED', maxPaise: 5_000_000 },
+      ),
+    ).toEqual({ kind: 'panel', reason: 'limit', maxPaise: 5_000_000 });
+    expect(
+      paymentChoice({ methods: on, codAvailable: true }, { code: 'COD_UNAVAILABLE' }),
+    ).toMatchObject({ reason: 'unavailable' });
+    expect(
+      paymentChoice({ methods: on, codAvailable: false }, { code: 'COD_UNAVAILABLE' }),
+    ).toMatchObject({ reason: 'address' });
+  });
+});
+
+describe('contact and identifiers', () => {
+  it('sends a mobile as ten digits, whatever prefix was typed (tracking compares exactly)', () => {
+    expect(tenDigitMobile('+91 98765-43210')).toBe('9876543210');
+    expect(tenDigitMobile('919876543210')).toBe('9876543210');
+    expect(tenDigitMobile('09876543210')).toBe('9876543210');
+    expect(tenDigitMobile('(987) 654 3210')).toBe('9876543210');
+    expect(tenDigitMobile('5876543210')).toBeNull();
+    expect(tenDigitMobile('98765')).toBeNull();
+  });
+
+  it('reads an order number from an address, upper-cased, or nothing', () => {
+    expect(orderNumberOf(' cw/2026-27/000123 ')).toBe('CW/2026-27/000123');
+    expect(orderNumberOf('CW/2026-27/000123<script>')).toBeNull();
+    expect(orderNumberOf(undefined)).toBeNull();
+  });
+
+  it('knows a placed session by its status or its order', () => {
+    expect(isPlaced({ status: 'COMPLETED', orderId: null })).toBe(true);
+    expect(isPlaced({ status: 'ACTIVE', orderId: 'o1' })).toBe(true);
+    expect(isPlaced({ status: 'ACTIVE', orderId: null })).toBe(false);
+  });
+});
+
+describe('the price change (decision 4)', () => {
+  const lines = [
+    { lineId: 'l1', totalPaise: 100 },
+    { lineId: 'l2', totalPaise: 250 },
+    { lineId: 'l3', totalPaise: 50 },
+  ];
+  it('names the lines whose totals differ from what the page showed, and new ones', () => {
+    expect(changedLines('l1:100,l2:200', { lines } as never)).toEqual(['l2', 'l3']);
+    expect(changedLines('l1:100,l2:250,l3:50', { lines } as never)).toEqual([]);
+    expect(changedLines('garbage', { lines } as never)).toEqual(['l1', 'l2', 'l3']);
+  });
+
+  it('marks only the session’s own lines from an address', () => {
+    expect([...changedFrom('l2.nope.l3', { lines } as never)]).toEqual(['l2', 'l3']);
+  });
+
+  it('says the change in the API’s numbers, or that prices moved when the total did not', () => {
+    const session = {
+      priceChanged: true,
+      quotedTotalPaise: 1_899_900,
+      breakdown: { grandTotalPaise: 2_099_900 },
+    };
+    expect(priceChange(session as never)).toEqual({ fromPaise: 1_899_900, toPaise: 2_099_900 });
+    expect(priceChange({ ...session, priceChanged: false } as never)).toBeNull();
+    expect(priceChangeWords(1_899_900, 2_099_900)).toBe(
+      'The total changed from ₹18,999 to ₹20,999.',
+    );
+    expect(priceChangeWords(100, 100)).toMatch(/^Some prices in your order changed/);
+  });
+});
+
+describe('words', () => {
+  it('shows the COD limit only from the API’s own number', () => {
+    expect(checkoutProblemText('cod-limit', 5_000_000)).toBe(
+      'This order is above the cash-on-delivery limit of ₹50,000.',
+    );
+    expect(checkoutProblemText('cod-limit')).toBe(
+      'This order is above the cash-on-delivery limit.',
+    );
+    expect(panelWords('limit', null).heading).toBe(
+      'This order is above the cash-on-delivery limit',
+    );
+  });
+
+  it('writes the assisted-order message from names and quantities only', () => {
+    expect(orderMessage([{ name: 'Walnut chair', qty: 2 }])).toBe(
+      'Hello! I’d like to order 2 × Walnut chair.',
+    );
+    const many = Array.from({ length: 14 }, (_, index) => ({ name: `P${index}`, qty: 1 }));
+    expect(orderMessage(many)).toMatch(/, and 2 more\.$/);
+  });
+
+  it('says the delivery estimate in days', () => {
+    expect(etaWords(3, 6)).toBe('Delivery in 3–6 days');
+    expect(etaWords(null, null)).toBeNull();
+    expect(etaWords(1, 1)).toBe('Delivery in 1 day');
+  });
+});
+
+describe('one place at a time per session (decision 9)', () => {
+  it('never runs two places for one session together; other sessions do not wait', async () => {
+    const log: string[] = [];
+    const task = (name: string, ms: number) => async () => {
+      log.push(`${name}:start`);
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      log.push(`${name}:end`);
+      return name;
+    };
+    const results = await Promise.all([
+      oneAtATime('s1', task('a', 30)),
+      oneAtATime('s1', task('b', 5)),
+      oneAtATime('s2', task('c', 5)),
+    ]);
+    expect(results).toEqual(['a', 'b', 'c']);
+    expect(log.indexOf('a:end')).toBeLessThan(log.indexOf('b:start'));
+    expect(log.indexOf('c:end')).toBeLessThan(log.indexOf('a:end'));
+  });
+
+  it('lets the next place run after a failed one', async () => {
+    const failing = oneAtATime('s3', async () => {
+      throw new Error('API down');
+    });
+    await expect(failing).rejects.toThrow('API down');
+    await expect(oneAtATime('s3', async () => 'placed')).resolves.toBe('placed');
+  });
+});

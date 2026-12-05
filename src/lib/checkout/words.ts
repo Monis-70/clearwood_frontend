@@ -1,0 +1,75 @@
+import { formatPaise } from '@/lib/format/number';
+
+import type { PanelReason } from './model';
+
+/**
+ * Prompt 11 (D58–D60): every checkout result and problem in our words, by closed codes only
+ * (never text from an address or the API). Server-side: the island gets the words with the
+ * handler's answer (`message`), as the account forms do (D55).
+ */
+export const CHECKOUT_PROBLEM = {
+  invalid: 'Please check the details below and try again.',
+  contact:
+    'Please give an email address and a 10-digit mobile number, so we can reach you about your order.',
+  'not-serviceable': 'We don’t deliver to this pincode yet. Talk to us and we’ll find a way.',
+  'address-missing': 'That address is no longer in your address book. Please choose another.',
+  'address-limit':
+    'Your address book is full. Please choose a saved address, or remove one in your account.',
+  'session-ended': 'This checkout has ended. Please start again from your details.',
+  'price-changed': 'The total changed. Please check it before you place your order.',
+  placing: 'Still placing your order… This can take a moment. Please keep this page open.',
+  'cod-limit': 'This order is above the cash-on-delivery limit.',
+  'cod-unavailable': 'Cash on delivery isn’t available for this order.',
+  'rate-limited': 'That was a lot of tries in a minute. Please wait a moment and try again.',
+  failed: 'We couldn’t do that just now. Please try again.',
+} as const;
+export type CheckoutProblem = keyof typeof CHECKOUT_PROBLEM;
+
+export const isCheckoutProblem = (value: unknown): value is CheckoutProblem =>
+  typeof value === 'string' && Object.hasOwn(CHECKOUT_PROBLEM, value);
+
+/** A problem in words; the COD limit with the API's own number, when an error gave one. */
+export function checkoutProblemText(problem: CheckoutProblem, maxPaise?: number | null): string {
+  if (problem === 'cod-limit' && maxPaise) {
+    return `This order is above the cash-on-delivery limit of ${formatPaise(maxPaise)}.`;
+  }
+  return CHECKOUT_PROBLEM[problem];
+}
+
+/** The assisted-order panel (decision 5): what stands in the way, from facts only. */
+export function panelWords(
+  reason: PanelReason | 'not-serviceable',
+  maxPaise: number | null,
+): { heading: string; body: string } {
+  const help = 'Talk to us and we’ll complete your order with you.';
+  switch (reason) {
+    case 'address':
+      return { heading: 'Cash on delivery isn’t offered for this address', body: help };
+    case 'limit':
+      return {
+        heading: maxPaise
+          ? `This order is above the cash-on-delivery limit of ${formatPaise(maxPaise)}`
+          : 'This order is above the cash-on-delivery limit',
+        body: help,
+      };
+    case 'not-serviceable':
+      return { heading: 'We don’t deliver to this pincode yet', body: help };
+    default:
+      return { heading: 'We can’t take this order by cash on delivery right now', body: help };
+  }
+}
+
+/** Decision 4: the change in the API's numbers; equal totals still say that prices moved. */
+export function priceChangeWords(fromPaise: number, toPaise: number): string {
+  return fromPaise === toPaise
+    ? 'Some prices in your order changed since you started. Please check them before you place your order.'
+    : `The total changed from ${formatPaise(fromPaise)} to ${formatPaise(toPaise)}.`;
+}
+
+/** The delivery estimate in days, when the API gave one. */
+export function etaWords(min: number | null, max: number | null): string | null {
+  if (!min && !max) return null;
+  if (min && max && min !== max) return `Delivery in ${min}–${max} days`;
+  const days = max ?? min ?? 0;
+  return `Delivery in ${days} ${days === 1 ? 'day' : 'days'}`;
+}
