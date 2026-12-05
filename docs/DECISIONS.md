@@ -1850,3 +1850,14 @@ COMPATIBILITY and TESTS):
   order's units (A-039). RESPONSE CHANGE: none for the UI words; the backend fix returns the units.
   BACKWARD COMPATIBILITY: unchanged. TESTS: cancel an order of one unit → the variant's stock goes
   back up by one, and the dialog says what happens.
+
+## D64 — The lead's rulings on Prompt 11 (Prompt 12A, 0.1, 2026-12-05)
+
+* (a) The 0-second refresh (`CheckoutMessage refresh`) in place of a page `redirect()` under Cache
+  Components is accepted (D58).
+* (b) Tracking without JavaScript by a 303 plus a two-minute in-process answer is accepted, as long
+  as the storefront runs as **one** process (until Prompt 14 decides otherwise; D61, DEPLOY.md).
+* (c) The re-recorded cart, cart-with-issues and mini-cart baselines (`68a3ef0`) are accepted.
+* (d) The three capture states taken on the fake stack (Prompt 11 B8) are accepted.
+* (e) The line-pairing fix (`2b185d6`) is the model for every breakdown read: by position with an
+  id guard, never by `lineId`.
