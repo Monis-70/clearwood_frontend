@@ -120,14 +120,33 @@ export function FooterColumn({ column }: { column: Column }) {
   );
 }
 
-function ContactRow({ icon, children }: { icon: typeof Phone; children: ReactNode }) {
+/**
+ * One contact line. A link's line is a 44 px touch target below 1024 px (12A C, D68): the lines
+ * stack, so only real height keeps neighbouring targets apart; from 1024 it is as before.
+ */
+function ContactRow({
+  icon,
+  link = false,
+  children,
+}: {
+  icon: typeof Phone;
+  link?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <li className="flex items-start gap-3 text-small text-ink-soft">
-      <Icon icon={icon} size={16} className="mt-1 shrink-0" />
+    <li
+      className={cn(
+        'flex gap-3 text-small text-ink-soft',
+        link ? 'max-lg:items-center lg:items-start' : 'items-start',
+      )}
+    >
+      <Icon icon={icon} size={16} className={cn('shrink-0', link ? 'lg:mt-1' : 'mt-1')} />
       <span>{children}</span>
     </li>
   );
 }
+
+const CONTACT_LINK = 'max-lg:inline-flex max-lg:min-h-11 max-lg:items-center hover:text-ink';
 
 /**
  * The FOOTER banner above the columns (§5.6 as amended, DECISIONS D23): the 3:2 image, then its
@@ -361,29 +380,29 @@ export async function SiteFooter({
           <h2 className="mb-3 text-small font-semibold tracking-[0.06em] text-ink uppercase">
             Contact
           </h2>
-          <ul className="flex flex-col gap-2.5">
+          <ul className="flex flex-col gap-1 lg:gap-2.5">
             {settings.phone ? (
-              <ContactRow icon={Phone}>
-                <a href={telHref(settings.phone)} className="tabular hover:text-ink">
+              <ContactRow icon={Phone} link>
+                <a href={telHref(settings.phone)} className={cn(CONTACT_LINK, 'tabular')}>
                   {settings.phone}
                 </a>
               </ContactRow>
             ) : null}
             {settings.whatsapp ? (
-              <ContactRow icon={MessageCircle}>
+              <ContactRow icon={MessageCircle} link>
                 <a
                   href={whatsappHref(settings.whatsapp)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-ink"
+                  className={CONTACT_LINK}
                 >
                   WhatsApp
                 </a>
               </ContactRow>
             ) : null}
             {settings.email ? (
-              <ContactRow icon={Mail}>
-                <a href={`mailto:${settings.email}`} className="break-all hover:text-ink">
+              <ContactRow icon={Mail} link>
+                <a href={`mailto:${settings.email}`} className={cn(CONTACT_LINK, 'break-all')}>
                   {settings.email}
                 </a>
               </ContactRow>

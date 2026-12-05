@@ -33,8 +33,8 @@ export function UtilityBar({
                   prefetch={false}
                   className={
                     item.highlighted
-                      ? 'inline-flex h-10 items-center text-walnut hover:text-ink'
-                      : 'inline-flex h-10 items-center hover:text-ink'
+                      ? 'cw-hit inline-flex h-10 items-center text-walnut hover:text-ink'
+                      : 'cw-hit inline-flex h-10 items-center hover:text-ink'
                   }
                 >
                   {item.label}
@@ -51,7 +51,7 @@ export function UtilityBar({
             <li>
               <a
                 href={telHref(phone)}
-                className="inline-flex h-10 items-center gap-2 tabular hover:text-ink"
+                className="cw-hit inline-flex h-10 items-center gap-2 tabular hover:text-ink"
               >
                 <Icon icon={Phone} size={16} />
                 {phone}
@@ -64,7 +64,7 @@ export function UtilityBar({
                 href={whatsappHref(whatsapp)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-10 items-center gap-2 hover:text-ink"
+                className="cw-hit inline-flex h-10 items-center gap-2 hover:text-ink"
               >
                 <Icon icon={MessageCircle} size={16} />
                 WhatsApp
@@ -75,7 +75,7 @@ export function UtilityBar({
             <Link
               href="/track-order"
               prefetch={false}
-              className="inline-flex h-10 items-center hover:text-ink"
+              className="cw-hit inline-flex h-10 items-center hover:text-ink"
             >
               Track order
             </Link>

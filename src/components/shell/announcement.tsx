@@ -37,7 +37,10 @@ export function AnnouncementBar({ announcement }: { announcement: Announcement |
         <p className="flex max-w-full min-w-0 items-baseline gap-1.5 whitespace-nowrap">
           <span className="min-w-0 truncate">{announcement.message}</span>
           {href && announcement.linkLabel ? (
-            <AdminLink href={href} className="shrink-0 font-medium underline underline-offset-4">
+            <AdminLink
+              href={href}
+              className="cw-hit shrink-0 font-medium underline underline-offset-4"
+            >
               {announcement.linkLabel}
             </AdminLink>
           ) : null}

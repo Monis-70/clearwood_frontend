@@ -36,7 +36,8 @@ const ON_PANEL: Partial<Record<ButtonVariant, string>> = {
 const SIZE: Record<ButtonSize, string> = {
   default: 'min-h-13 px-6 text-body',
   compact: 'min-h-11 px-5 text-body',
-  chip: 'min-h-9 px-3.5 text-small',
+  // 36 px to the eye, a 44 px touch target (`cw-hit`, 12A C): chips wrap 8 px apart.
+  chip: 'cw-hit min-h-9 px-3.5 text-small',
 };
 
 /** §5.11 classes, for links that look like buttons. */

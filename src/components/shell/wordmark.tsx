@@ -13,7 +13,7 @@ export function Wordmark({ name, className }: { name: string | null; className?:
       href="/"
       aria-label={name ? `${name}, home` : 'Home'}
       className={cn(
-        'inline-flex shrink-0 flex-col items-start justify-center leading-none text-ink',
+        'cw-hit inline-flex shrink-0 flex-col items-start justify-center leading-none text-ink',
         className,
       )}
     >

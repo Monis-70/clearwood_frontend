@@ -701,7 +701,26 @@ html[data-header-condensed] [data-listing-toolbar] {
 }
 
 @utility cw-foot-link {
-  @apply inline-flex min-h-11 items-center text-small text-ink-soft transition-colors duration-(--d-1) hover:text-ink md:min-h-9;
+  @apply inline-flex min-h-11 items-center text-small text-ink-soft transition-colors duration-(--d-1) hover:text-ink lg:min-h-9;
+}
+
+/*
+ * 12A C (D68): a control drawn smaller than 44 px keeps a 44 × 44 px touch target. A transparent
+ * ::after grows its hit area around it; neither its look nor the layout changes. Used only where
+ * the grown areas of neighbouring controls never overlap (stacked lists get real height instead).
+ */
+@utility cw-hit {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
 }
 
 /*

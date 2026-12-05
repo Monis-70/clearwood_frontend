@@ -43,7 +43,7 @@ export const ACCOUNT_SECTIONS: ReadonlyArray<{
 ];
 
 export const quietLink =
-  'min-h-11 inline-flex items-center text-small font-medium text-ink underline underline-offset-4 hover:text-ink-soft';
+  'cw-hit min-h-11 inline-flex items-center text-small font-medium text-ink underline underline-offset-4 hover:text-ink-soft';
 
 /**
  * Prompt 10 B3 (PAGE_BLUEPRINTS §9): the account's frame. From 1024 px a sidebar (sections, sign

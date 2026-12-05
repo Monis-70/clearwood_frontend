@@ -260,7 +260,7 @@ export function CartView({
                           <Link
                             href={productPath(line.slug)}
                             prefetch={false}
-                            className="text-body font-medium text-ink hover:underline"
+                            className="cw-hit text-body font-medium text-ink hover:underline"
                           >
                             {line.name}
                           </Link>
@@ -357,7 +357,7 @@ function Line({
             <Link
               href={productPath(line.slug)}
               prefetch={false}
-              className="text-body font-medium text-ink hover:underline"
+              className="cw-hit text-body font-medium text-ink hover:underline"
             >
               {line.name}
             </Link>

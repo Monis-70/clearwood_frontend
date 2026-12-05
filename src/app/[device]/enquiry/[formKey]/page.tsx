@@ -82,10 +82,13 @@ export default async function EnquiryPage({ params }: PageProps<'/[device]/enqui
             <h2 id="enquiry-contact" className="font-display text-h4 text-ink">
               Other ways to reach us
             </h2>
-            <ul className="mt-4 flex flex-col gap-2 text-body">
+            <ul className="mt-4 flex flex-col gap-1 text-body">
               {settings.phone ? (
                 <li>
-                  <a href={telHref(settings.phone)} className={`${textLinkClasses} tabular`}>
+                  <a
+                    href={telHref(settings.phone)}
+                    className={`${textLinkClasses} inline-flex min-h-11 items-center tabular`}
+                  >
                     Call {settings.phone}
                   </a>
                 </li>
@@ -96,7 +99,7 @@ export default async function EnquiryPage({ params }: PageProps<'/[device]/enqui
                     href={whatsappHref(settings.whatsapp, form.title)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={textLinkClasses}
+                    className={`${textLinkClasses} inline-flex min-h-11 items-center`}
                   >
                     WhatsApp us<span className="sr-only"> (opens in a new tab)</span>
                   </a>

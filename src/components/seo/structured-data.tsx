@@ -37,7 +37,7 @@ export function Breadcrumbs({ trail }: { trail: Crumb[] }) {
                   </span>
                 ) : (
                   <>
-                    <Link href={crumb.path} prefetch={false} className="hover:text-ink">
+                    <Link href={crumb.path} prefetch={false} className="cw-hit hover:text-ink">
                       {crumb.name}
                     </Link>
                     <span aria-hidden="true">/</span>
