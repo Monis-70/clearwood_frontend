@@ -11,6 +11,7 @@ import {
   isAccountProblem,
   mergeCodes,
   parseMergeCodes,
+  problemText,
   welcomeWords,
 } from './words';
 
@@ -96,6 +97,23 @@ describe('account words (lead decisions 6 and 7)', () => {
     expect(accountProblemOf({ status: 0, code: 'CAPABILITY_OFF' })).toBe('unavailable');
     expect(accountProblemOf(new Error('boom'))).toBe('failed');
     expect(isAccountProblem('toString')).toBe(false);
+  });
+
+  it('says the code limits of A-002 in our words, before any other limit', () => {
+    expect(accountProblemOf({ status: 429, code: 'OTP_ATTEMPTS_EXCEEDED' }, 'otp-verify')).toBe(
+      'otp-attempts',
+    );
+    expect(problemText('otp-attempts')).toBe('Too many wrong codes. Please ask for a new code.');
+    expect(accountProblemOf({ status: 429, code: 'OTP_RATE_LIMITED' }, 'otp-request')).toBe(
+      'otp-requests',
+    );
+    expect(problemText('otp-requests')).toBe(
+      'You’ve asked for several codes already. Please wait a few minutes and try again.',
+    );
+    // A wrong code is 400 OTP_INVALID now (it was 401 INVALID_CREDENTIALS), wherever it is checked.
+    const wrong = { status: 400, code: 'OTP_INVALID', details: { attemptsRemaining: 4 } };
+    expect(accountProblemOf(wrong, 'otp-verify')).toBe('otp-code');
+    expect(accountProblemOf(wrong, 'contact')).toBe('otp-code');
   });
 
   it('turns a merge report into codes, never numbers', () => {

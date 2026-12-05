@@ -38,6 +38,10 @@ export const ACCOUNT_PROBLEM = {
   invalid: 'Please check the details below and try again.',
   'reset-token': 'This link has expired or was already used. Please ask for a new one.',
   'otp-code': 'That code isn’t right or has expired. Please try again, or ask for a new code.',
+  // A-002 (backend `dcd74fa`): the API gives no words for these two (12B-1, D70).
+  'otp-attempts': 'Too many wrong codes. Please ask for a new code.',
+  'otp-requests':
+    'You’ve asked for several codes already. Please wait a few minutes and try again.',
   'address-limit': 'You have the most addresses an account can keep. Remove one to add another.',
   'address-conflict': 'This address changed in another tab. Here it is as it is now.',
   invoice: 'We couldn’t open your invoice just now. Please try again in a moment.',
@@ -74,6 +78,11 @@ export function accountProblemOf(error: unknown, action?: string): AccountProble
     details?: unknown;
   };
   if (code === 'CAPABILITY_OFF') return 'unavailable';
+  // A-002: a code is burnt after its last wrong guess, and codes are rationed per hour; a wrong
+  // one is 400 OTP_INVALID wherever a code is checked (sign-in, a new email or phone).
+  if (code === 'OTP_ATTEMPTS_EXCEEDED') return 'otp-attempts';
+  if (code === 'OTP_RATE_LIMITED') return 'otp-requests';
+  if (code === 'OTP_INVALID') return 'otp-code';
   if (status === 429 || code === 'RATE_LIMITED' || code === 'RATE_LIMITED_PROXY') {
     return 'rate-limited';
   }
