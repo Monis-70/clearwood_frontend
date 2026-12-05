@@ -1908,3 +1908,35 @@ whose real 404 is the proxy's). No page under `src/app/[device]` throws `redirec
 when reached; only the proxy's decisions are real 404s. A new page-level decision follows the same
 rule: path or cookies → the proxy; anything else → `PageMessage` (refresh when it moves the
 shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
+
+## D67 — The floating WhatsApp button (Prompt 12A, B)
+
+* **Where it never shows**: one list, `NO_WHATSAPP_ROUTES` in `src/lib/shell/whatsapp.ts`:
+  `/checkout`, `/account` and `/track-order`, each with everything under it. The future cancel
+  (BC-9) and close-account (BC-29) pages live under `/account/…`. A shopper there is giving an
+  address, signing in, placing or tracking an order, and the page has its own way to the shop.
+* **How, with no JavaScript in the shell** (the product page stays at its 149.6 KB): each listed
+  route's layout renders `NoWhatsApp` (`<span hidden data-no-fab>`) and
+  `[data-fab]:has([data-no-fab]:not([style*='none'])) .cw-fab { display: none }` hides the button;
+  `src/lib/shell/whatsapp.test.ts` holds the list and the layouts to each other. Found while
+  testing: Next 16 keeps a route the shopper left mounted in a hidden React `<Activity>`, its
+  marker marked `display: none !important` (and `style=""` when shown again), so a plain
+  `:has([data-no-fab])` kept the button hidden on the next page after a soft navigation; the
+  selector ignores a hidden marker.
+* **Elsewhere**: 1 rem clear of the safe areas, added to the inset
+  (`calc(1rem + env(safe-area-inset-bottom))`, so it sits above a phone's home indicator, where
+  `max()` let it touch it); lifted above the product page's sticky bar by its `--cw-fab-lift`
+  (76 px, above the bar's 69 px plus the same inset); below 1024 px it steps aside
+  (`visibility: hidden`) while a text field has focus (`:has(:is(input…, textarea,
+  [contenteditable]):focus)`), never for a button or a checkbox.
+* **Proved** (`e2e/whatsapp-button.spec.ts`, a phone's user agent): no control covered on the
+  home, a category, a product, the cart (with a line) and a CMS page at 320 × 568, 390 × 844 and
+  768 × 1024: every visible control is brought to the middle of the screen, which pins the first
+  and the last screens where they are, and checked against the button (a planted control under
+  it is caught; 49 controls on the phone home, none in its lane); 16 px from the edges and at
+  least 8 px above the shown sticky bar; hidden while the cart's pincode field has focus, back on
+  blur, kept for a focused button; hidden on `/checkout`, `/account/login`, `/account/register`
+  and `/track-order` with and without JavaScript, back after leaving, hidden again on going back.
+* **Baselines**: the account and checkout baselines were recorded with the button; they still
+  pass (`maxDiffPixelRatio: 0.01`, the 56 px circle is far below it), so none was re-recorded;
+  the spec above guards the rule.

@@ -372,6 +372,40 @@
 }
 
 /*
+ * 12A B (D67): the routes in src/lib/shell/whatsapp.ts render [data-no-fab] from their layouts,
+ * and there is no floating button there. Next 16 keeps a route the shopper left mounted in a
+ * hidden React <Activity> (its marker then carries `display: none !important`), so only a marker
+ * that is not hidden counts. On phones and tablets the button steps aside while a text field has
+ * focus: the keyboard is up, and the field may run under its corner.
+ */
+[data-fab]:has([data-no-fab]:not([style*='none'])) .cw-fab {
+  display: none;
+}
+
+@media (max-width: 1023.98px) {
+  [data-fab]:has(
+      :is(
+        input:not(
+          [type='checkbox'],
+          [type='radio'],
+          [type='range'],
+          [type='color'],
+          [type='file'],
+          [type='submit'],
+          [type='button'],
+          [type='reset'],
+          [type='image']
+        ),
+        textarea,
+        [contenteditable='true']
+      ):focus
+    )
+    .cw-fab {
+    visibility: hidden;
+  }
+}
+
+/*
  * Prompt 05 B5: ONE filter form, two presentations. Below 1024 it is a bottom sheet, opened by
  * its id without JavaScript (:target) or by the listing enhancer (data-open); from 1024 it
  * is a sticky 264 px rail and its Apply button is only for keyboard and no-JavaScript users.
