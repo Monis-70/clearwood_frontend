@@ -5,7 +5,14 @@ import type { PriceBreakdown } from '@shared/types/pricing';
 
 import { outcomeOf, planCartAction, planWishlistAction, problemOf } from './actions';
 import { EMPTY_CART, describeChanges, isCartDto, toCartView } from './model';
-import { DONE_WORDS, couponProblem, isDoneCode, issueWords, problemWords } from './words';
+import {
+  DONE_WORDS,
+  buyerCouponWords,
+  couponProblem,
+  isDoneCode,
+  issueWords,
+  problemWords,
+} from './words';
 
 const breakdown = (overrides: Partial<PriceBreakdown> = {}): PriceBreakdown => ({
   currency: 'INR',
@@ -352,6 +359,32 @@ describe('actions', () => {
     expect(problemWords('options')).toBe(
       'That option isn’t available for this piece. Please choose again.',
     );
+  });
+
+  it('names a coupon this buyer can’t use by its own reason (A-005)', () => {
+    expect(problemWords('checkout-coupon-ineligible')).toBe(
+      'This coupon can’t be used on this order. Please remove it and place your order again.',
+    );
+    const issue = (rejectionCode: unknown) => ({
+      code: 'COUPON_INVALID' as const,
+      meta: { code: 'WELCOME10', rejectionCode },
+    });
+    expect(issueWords(issue('FIRST_ORDER_ONLY'))).toBe('That coupon is for a first order only.');
+    expect(issueWords(issue('CUSTOMER_LIMIT_REACHED'))).toBe(
+      'You have already used that coupon as many times as it allows.',
+    );
+    expect(buyerCouponWords(issue('FIRST_ORDER_ONLY'))).toBe(
+      'That coupon is for a first order only.',
+    );
+    // Any other reason keeps the cart's own words, and the review says nothing of it.
+    expect(issueWords(issue('EXPIRED'))).toBe(
+      'Your coupon no longer applies. Fix your cart to remove it.',
+    );
+    expect(buyerCouponWords(issue('EXPIRED'))).toBeNull();
+    expect(buyerCouponWords(issue(['FIRST_ORDER_ONLY']))).toBeNull();
+    expect(
+      buyerCouponWords({ code: 'OUT_OF_STOCK', meta: { rejectionCode: 'FIRST_ORDER_ONLY' } }),
+    ).toBeNull();
   });
 
   it('"Fix my cart" says it fixed something when a line changed or the API dropped the coupon (BC-25)', () => {

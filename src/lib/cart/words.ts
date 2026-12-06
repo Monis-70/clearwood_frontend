@@ -44,7 +44,7 @@ export function issueWords(issue: Pick<CartIssueDto, 'code' | 'meta'>): string |
       ? `Orders start at ${formatPaise(minimum)}. Add a little more to place this order.`
       : ISSUE_WORDS.BELOW_MIN_ORDER_VALUE;
   }
-  return ISSUE_WORDS[issue.code] ?? null;
+  return buyerCouponWords(issue) ?? ISSUE_WORDS[issue.code] ?? null;
 }
 
 const COUPON_WORDS: Record<CouponRejectionCode, string> = {
@@ -63,6 +63,21 @@ const COUPON_WORDS: Record<CouponRejectionCode, string> = {
 
 export function couponWords(code: string | null | undefined): string {
   return (code && COUPON_WORDS[code as CouponRejectionCode]) || 'That coupon can’t be used.';
+}
+
+/** A-005 (backend `dcd74fa`): the reasons a quote knows only once it knows the buyer. */
+const BUYER_REJECTIONS: ReadonlySet<string> = new Set([
+  'FIRST_ORDER_ONLY',
+  'CUSTOMER_LIMIT_REACHED',
+]);
+
+/**
+ * A-005: a COUPON_INVALID issue naming this buyer's reason (a returning guest, a once-per-customer
+ * coupon already used) in the coupon's own rejection words; `null` for any other issue.
+ */
+export function buyerCouponWords(issue: Pick<CartIssueDto, 'code' | 'meta'>): string | null {
+  const reason = issue.code === 'COUPON_INVALID' ? issue.meta?.rejectionCode : undefined;
+  return typeof reason === 'string' && BUYER_REJECTIONS.has(reason) ? couponWords(reason) : null;
 }
 
 /** A refused coupon as a problem code; a rejection code we do not know is just "invalid". */
@@ -108,6 +123,9 @@ export const PROBLEM_WORDS = {
     'Some pieces sold out while you were checking out. Fix my cart updates your cart to what we have.',
   'checkout-coupon':
     'Your coupon has been fully claimed, so it no longer applies. Your cart shows the new total.',
+  // A-005 (backend `dcd74fa`): placement found the coupon isn't this buyer's; removed here.
+  'checkout-coupon-ineligible':
+    'This coupon can’t be used on this order. Please remove it and place your order again.',
 } as const;
 export type ProblemCode = keyof typeof PROBLEM_WORDS | `coupon-${CouponRejectionCode}`;
 

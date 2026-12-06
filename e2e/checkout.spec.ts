@@ -255,6 +255,31 @@ test.describe('checkout without JavaScript', () => {
     expect((await steerCheckout(page.request, session)).orders).toBe(1);
   });
 
+  test('a coupon that isn’t this buyer’s: its reason on the review, the cart at placement (A-005)', async ({
+    page,
+  }) => {
+    await add(page, LOUNGE);
+    const session = await guestReview(page);
+    // A returning guest: the session names why its quote left the coupon out.
+    await steerCheckout(page.request, session, {
+      couponIssue: 'FIRST_ORDER_ONLY',
+      failPlace: 'COUPON_NOT_ELIGIBLE',
+    });
+    await page.goto(`/checkout/${session}`);
+    await expect(page.locator('[data-review-coupon]')).toHaveText(
+      'That coupon is for a first order only.',
+    );
+    // Two placements raced for it: placement refuses it, and the cart is where it is removed.
+    await placeButton(page).click();
+    await expect(page).toHaveURL(/\/cart\?problem=checkout-coupon-ineligible$/);
+    await expect(
+      page.getByText(
+        'This coupon can’t be used on this order. Please remove it and place your order again.',
+      ),
+    ).toBeVisible();
+    expect((await steerCheckout(page.request, session)).orders).toBe(0);
+  });
+
   test('tracking: found, missed or limited, said on the page; nothing typed reaches an address', async ({
     page,
   }) => {

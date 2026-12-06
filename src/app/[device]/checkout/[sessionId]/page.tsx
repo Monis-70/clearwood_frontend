@@ -18,6 +18,7 @@ import { loginPath } from '@/lib/account/next';
 import { resolveCustomer } from '@/lib/account/session';
 import { currentSession } from '@/lib/api/personal';
 import { toCartView } from '@/lib/cart/model';
+import { buyerCouponWords } from '@/lib/cart/words';
 import {
   changedFrom,
   checkoutLines,
@@ -141,6 +142,8 @@ export default async function ReviewPage({
   const eta = etaWords(checkout.etaMinDays, checkout.etaMaxDays);
   const total = checkout.breakdown.grandTotalPaise;
   const notice = result.message && !OWN_PLACE.has(result.problem ?? '') ? result : null;
+  // A-005: why the quote left this buyer's coupon out (its row is simply absent from the total).
+  const couponNote = checkout.issues.map(buyerCouponWords).find((text) => text !== null) ?? null;
   const changeHref = `${CHECKOUT_PATH}?session=${encodeURIComponent(id)}`;
   const message = orderMessage(
     lines.map((line) => ({ name: line.view?.name ?? 'a piece', qty: line.qty })),
@@ -238,6 +241,11 @@ export default async function ReviewPage({
           <div className="mt-4">
             <MoneySummary breakdown={checkout.breakdown} />
           </div>
+          {couponNote ? (
+            <p className="mt-3 text-small text-ink" data-review-coupon="">
+              {couponNote}
+            </p>
+          ) : null}
           <div className="mt-6 border-t border-line pt-5">
             {choice.kind === 'cod' ? (
               <>

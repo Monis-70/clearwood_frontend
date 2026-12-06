@@ -428,6 +428,10 @@ describe('place: every answer has its way on', () => {
     [fail(422, 'COD_UNAVAILABLE'), '/checkout/sess_1?problem=cod-unavailable'],
     [fail(409, 'COUPON_EXHAUSTED'), '/cart?problem=checkout-coupon'],
     [
+      fail(409, 'COUPON_NOT_ELIGIBLE', { couponId: 'c1', rejectionCode: 'FIRST_ORDER_ONLY' }),
+      '/cart?problem=checkout-coupon-ineligible',
+    ],
+    [
       fail(409, 'COUPON_NOT_ACTIVE', { couponId: 'c1' }),
       '/checkout/sess_1?problem=coupon-inactive',
     ],

@@ -261,6 +261,14 @@ function placeFailure(error: unknown, sessionId: string, key: string, shown: unk
   if (code === 'COUPON_EXHAUSTED') {
     return { location: withQuery(CART_PATH, { problem: 'checkout-coupon' }), setCookies: [] };
   }
+  // A-005: placement rechecked the coupon for this buyer (a race, a returning guest); the cart
+  // is where it is removed.
+  if (code === 'COUPON_NOT_ELIGIBLE') {
+    return {
+      location: withQuery(CART_PATH, { problem: 'checkout-coupon-ineligible' }),
+      setCookies: [],
+    };
+  }
   if (code === 'CART_NOT_CHECKOUT_READY') {
     return { location: withQuery(CART_PATH, { problem: 'checkout-issues' }), setCookies: [] };
   }
