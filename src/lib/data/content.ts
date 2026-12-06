@@ -15,9 +15,15 @@ import { apiDevice, type Device } from '@/lib/device';
 
 export type { Announcement, Banner, Store };
 
-/** The backend picks the announcement by the user agent's device class (cached per device). */
+/**
+ * The announcement for a device class. BC-8 (backend `97a75cd`): named in the query, so the API's
+ * answer (and its own cache) stops varying on the User-Agent; still one entry per device here.
+ */
 export async function getAnnouncement(device: Device): Promise<Announcement | null> {
-  const data = await serverGetOrNull<unknown>(contentRoutes.announcement, { device });
+  const data = await serverGetOrNull<unknown>(contentRoutes.announcement, {
+    query: { device: apiDevice(device) },
+    device,
+  });
   return parsed(announcementSchema, data, 'announcement');
 }
 

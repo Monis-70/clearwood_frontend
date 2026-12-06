@@ -2215,3 +2215,13 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   at 2x on a 1440 screen it needs 644 px and was offered MEDIUM (640). Two slots, `subTile` and
   `gridTile`, now carry those widths, and `CategoryTile` takes the layout's slot. The image
   checks on real renditions are D76 (UX_AUDIT_12 finding 26).
+* **BC-8** (backend `97a75cd`, optional).
+  * **The announcement** now names its device in the query (`device=DESKTOP|MOBILE`), as the
+    home, the pages and the banners already did. Its answer, and the API's own cache, stop
+    varying on the User-Agent (unit test).
+  * **`device=ALL` is not adopted for the home and the pages**, because it removes no cache
+    variant here. Every page is rendered once per device class (the proxy's `/{device}/…`
+    rewrite, D14), so two page variants exist either way. A single `ALL` answer would only merge
+    two small data-cache entries, and every page's HTML would then carry both devices' blocks:
+    the hidden ones are still sent, and a hidden hero's priority image is still fetched. The
+    per-device requests stay.
