@@ -34,6 +34,7 @@ export default async function CollectionsPage() {
             {collections.map((collection) => (
               <li key={collection.id}>
                 <CategoryTile
+                  slot="gridTile"
                   category={{
                     slug: collection.slug,
                     name: collection.name,

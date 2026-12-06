@@ -7,6 +7,7 @@ import { ResponsiveImage } from '@/components/media/responsive-image';
 import { Icon } from '@/components/ui/icon';
 import { plural } from '@/lib/format';
 import { resolveImage, type MediaInput } from '@/lib/media/resolve';
+import type { ImageSlot } from '@/lib/media/sizes';
 import { categoryPath } from '@/lib/urls';
 
 /**
@@ -54,14 +55,17 @@ export interface TileSubject {
  * A 4:5 category tile (§3.1): the category's icon image (cropped to 4:5 when it was uploaded at
  * another ratio, D22), otherwise the typographic tile — the name in Fraunces on oat with a walnut
  * hairline (§8, D10). `hideName` keeps the name for screen readers only (an image tile whose
- * picture already says it, CATEGORY_CIRCLES `showLabels: false`).
+ * picture already says it, CATEGORY_CIRCLES `showLabels: false`). `slot` names the layout the
+ * tile is drawn in, so the browser picks the rendition its real width needs (BC-11).
  */
 export function CategoryTile({
   category,
   hideName = false,
+  slot = 'tile',
 }: {
   category: TileSubject;
   hideName?: boolean;
+  slot?: Extract<ImageSlot, 'tile' | 'subTile' | 'gridTile'>;
 }) {
   const image = resolveImage(category.iconMedia, {
     frame: 4 / 5,
@@ -82,7 +86,7 @@ export function CategoryTile({
         <span className="relative block aspect-[4/5] overflow-hidden rounded-md bg-bg-media">
           <ResponsiveImage
             image={image}
-            slot="tile"
+            slot={slot}
             alt=""
             className="absolute inset-0 size-full transition-transform duration-(--d-4) ease-out group-hover:scale-[1.03] motion-reduce:transition-none"
           />

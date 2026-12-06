@@ -108,6 +108,7 @@ function SubcategoryTiles({ items }: { items: Child[] }) {
             className="w-[30%] shrink-0 snap-start lg:w-[calc((100%-4*var(--cw-grid-gap))/5.5)]"
           >
             <CategoryTile
+              slot="subTile"
               category={{
                 slug: child.slug,
                 name: child.name,

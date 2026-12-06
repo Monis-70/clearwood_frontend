@@ -2206,3 +2206,12 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   read `listingCount`. The landing's header count stays `productCount` (the listing total the
   landing sends; BC-12 names menus and cards). A unit test tells the two counts apart; the fake's
   tree keeps 3 for both, so no baseline moves.
+* **BC-11** (backend `5a78af0`): tree nodes carry `treeTile` (SMALL 320, MEDIUM 640, LARGE 1024
+  wide on the local stack; THUMB is gone from them), landing children `categoryTile` with LARGE.
+  The resolver already offers every source the API sends, by width, so LARGE reaches the
+  `srcset` by itself. What "correct sizes" needed: the one `tile` value fitted the home and CMS
+  rails (checked at 390, 768, 1024, 1280, 1440). The landing's sub-category rail (5.5 visible
+  from 1024) is about 25 % narrower, and the `/collections` grid (4 columns) about 11 % wider:
+  at 2x on a 1440 screen it needs 644 px and was offered MEDIUM (640). Two slots, `subTile` and
+  `gridTile`, now carry those widths, and `CategoryTile` takes the layout's slot. The image
+  checks on real renditions are D76 (UX_AUDIT_12 finding 26).

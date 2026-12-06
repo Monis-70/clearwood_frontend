@@ -66,15 +66,30 @@ describe('CategoryTile image sharpness', () => {
     expect(img).toHaveAttribute('sizes', SIZES.tile);
   });
 
-  it('offers what the category tree sends today (THUMB and SMALL) and never the original', () => {
+  it('offers what the category tree sends since BC-11 (SMALL to LARGE) and never the original', () => {
     const media = tileImage([
-      ['THUMB', 160],
       ['SMALL', 320],
+      ['MEDIUM', 640],
+      ['LARGE', 1024],
     ]);
     const { container } = render(<CategoryTile category={category(media)} />);
     const srcset = container.querySelector('img')?.getAttribute('srcset') ?? '';
-    expect(widthsOf(srcset)).toEqual([160, 320]);
+    expect(widthsOf(srcset)).toEqual([320, 640, 1024]);
     expect(srcset).not.toContain(media.url);
+  });
+
+  it('gives each layout the sizes of its real width: the landing rail and the collections grid', () => {
+    const media = tileImage([
+      ['SMALL', 320],
+      ['LARGE', 1024],
+    ]);
+    for (const slot of ['subTile', 'gridTile'] as const) {
+      const { container, unmount } = render(
+        <CategoryTile category={category(media)} slot={slot} />,
+      );
+      expect(container.querySelector('img')).toHaveAttribute('sizes', SIZES[slot]);
+      unmount();
+    }
   });
 });
 

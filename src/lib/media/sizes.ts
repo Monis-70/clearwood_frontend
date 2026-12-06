@@ -13,6 +13,15 @@ export const SIZES = {
    * 4.5 visible from 1024 (`(100 % − 3 gaps) / 4.5`), 286 px at the 1360 px container.
    */
   tile: '(min-width: 1440px) 287px, (min-width: 1024px) calc(22.3vw - 30px), (min-width: 640px) 30vw, 44vw',
+  /**
+   * BC-11: a landing's sub-category tile (4:5), drawn from 768 (chips below): 30 % of the wide
+   * container to 1023, 5.5 visible from 1024 (`(100 % − 4 gaps) / 5.5`), 230 px at the 1360 px
+   * container.
+   */
+  subTile: '(min-width: 1440px) 230px, (min-width: 1024px) calc(18.2vw - 30px), calc(30vw - 14px)',
+  /** BC-11: a 4:5 tile in the 2 / 3 / 4-column grid of `/collections`, 322 px at 1360 px. */
+  gridTile:
+    '(min-width: 1440px) 322px, (min-width: 1024px) calc(25vw - 36px), (min-width: 768px) calc(33.3vw - 29px), calc(50vw - 26px)',
   /** Hero and full-bleed banners. */
   hero: '100vw',
   /** PDP hero image (58 % column from 1024). */
