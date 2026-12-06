@@ -41,6 +41,14 @@ test.describe('smoke (real local stack)', () => {
     await expect(
       page.getByRole('banner').getByRole('link', { name: `${name}, home` }),
     ).toBeVisible();
+    // BC-4 (12B): the API's menu links a category at `/{slug}`; nothing relies on `/c/` (kept
+    // only as a 301 for old links).
+    const hrefs = await page
+      .getByRole('banner')
+      .locator('a[href^="/"]')
+      .evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''));
+    expect(hrefs.length).toBeGreaterThan(0);
+    expect(hrefs.filter((href) => href.startsWith('/c/'))).toEqual([]);
   });
 
   test('no horizontal overflow at the 12 target widths', async ({ page }) => {

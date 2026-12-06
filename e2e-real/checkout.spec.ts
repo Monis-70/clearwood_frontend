@@ -5,16 +5,20 @@ import type { APIRequestContext, Page } from '@playwright/test';
 
 import type { PincodeLookupDto } from '../src/contracts/shared/types/cart';
 import type { CheckoutSessionDto, OrderSummaryDto } from '../src/contracts/shared/types/order';
-import type { ProductCardDto } from '../src/contracts/shared/types/storefront';
+import type {
+  ProductCardDto,
+  StorefrontVariantDto,
+} from '../src/contracts/shared/types/storefront';
 import { expect, test } from '../e2e/support/guard';
 
 /**
  * Prompt 11 decision 12 on the real local stack (production build on :3101 against the local
- * API). One customer of its own (left behind: no self-delete, BC-29), a product picked at run
- * time (in stock, under the cash-on-delivery cap), delivered to 560001: one COD order however
- * often Place order is pressed or submitted, found in the account, then cancelled through the
- * API. Cancel returns no stock (A-039), so the run prints the order and the unit it used. The
- * assisted-order panel is reached twice without placing: above the cap, and at 751001.
+ * API). One customer of its own, a product picked at run time (in stock, under the
+ * cash-on-delivery cap), delivered to 560001: one COD order however often Place order is pressed
+ * or submitted, found in the account, then cancelled from its own page (BC-9), and its unit is
+ * back on sale (A-039, backend `3fab82c`). On the way the details are changed once from the
+ * review: the same session is patched and the note comes back (BC-33, BC-36). The assisted-order
+ * panel is reached twice without placing: above the cap, and at 751001.
  */
 const SITE = 'http://localhost:3101';
 const COD_CAP_PAISE = 5_000_000;
@@ -35,7 +39,7 @@ async function registerCustomer(request: APIRequestContext) {
     data: { name: 'Rohan E2E', email, password },
   });
   expect(response.status(), 'register').toBe(201);
-  console.log(`e2e:real customer left behind (no self-delete, BC-29): ${email}`);
+  console.log(`e2e:real customer left behind: ${email}`);
   return { email, password };
 }
 
@@ -89,6 +93,15 @@ async function toReview(page: Page) {
   return REVIEW.exec(new URL(page.url()).pathname)?.[1] ?? '';
 }
 
+/** A-039: the default variant's units on sale, as the API's product page says. */
+async function stockOf(request: APIRequestContext, slug: string): Promise<number | null> {
+  const response = await request.get(`/api/v1/catalog/products/${slug}`);
+  const variants =
+    ((await response.json()) as { data?: { variants?: StorefrontVariantDto[] } }).data?.variants ??
+    [];
+  return (variants.find((variant) => variant.isDefault) ?? variants[0])?.stockQty ?? null;
+}
+
 test.describe('checkout and orders (real stack)', () => {
   test('without cookies /checkout is a 307 to the cart; /track-order is noindex and never public', async ({
     page,
@@ -108,7 +121,7 @@ test.describe('checkout and orders (real stack)', () => {
     page,
     request,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(240_000);
     const customer = await registerCustomer(request);
     const listed = await page.request.get('/api/v1/catalog/products?limit=100');
     expect(listed.ok()).toBe(true);
@@ -121,6 +134,8 @@ test.describe('checkout and orders (real stack)', () => {
         card.pricePaise <= COD_CAP_PAISE - 1_000_000,
     );
     if (!cheap) throw new Error('No in-stock product under the cash-on-delivery cap.');
+    const stockBefore = await stockOf(page.request, cheap.slug);
+    expect(stockBefore, `${cheap.slug} has stock to sell`).toBeGreaterThan(0);
 
     let number = '';
     await test.step('details: a new address joins the book; the review offers cash on delivery', async () => {
@@ -129,13 +144,23 @@ test.describe('checkout and orders (real stack)', () => {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Checkout');
       await expect(page.getByLabel('Email', { exact: true })).toHaveCount(0);
       await fillAddress(page, '560001');
+      await page.getByLabel('Order note (optional)').fill('E2E: please call before delivery');
       // The API numbers a breakdown's lines (L1, L2…): the names must still be the cart's.
       await expect(page.locator('[data-checkout-summary]')).toContainText(cheap.name);
       expect(await axe(page)).toEqual([]);
-      await toReview(page);
+      const first = await toReview(page);
       await expect(page.locator('[data-checkout-line]').first()).toContainText(cheap.name);
       await expect(page.locator('[data-payment="cod"]')).toBeVisible();
+      await expect(page.locator('[data-review-note]')).toContainText(
+        'E2E: please call before delivery',
+      );
       expect(await axe(page)).toEqual([]);
+      // BC-33, BC-36: "Change" brings the note back, and the same session is patched.
+      await page.getByRole('link', { name: 'Change address' }).click();
+      await expect(page.getByLabel('Order note (optional)')).toHaveValue(
+        'E2E: please call before delivery',
+      );
+      expect(await toReview(page)).toBe(first);
     });
 
     const session = REVIEW.exec(new URL(page.url()).pathname)?.[1] ?? '';
@@ -183,18 +208,31 @@ test.describe('checkout and orders (real stack)', () => {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your order was placed');
     });
 
-    await test.step('the account lists it; cancel it through the API', async () => {
+    await test.step('the account lists it; cancelled from its own page; its unit back on sale', async () => {
       await page.goto('/account/orders');
       await expect(page.locator(`[data-order="${number}"]`)).toBeVisible();
-      const cancelled = await page.request.post(
+      await page.goto(`/account/orders/${encodeURIComponent(number)}`);
+      // BC-9: the API says a confirmed order can be cancelled, so the page offers it.
+      await page.getByRole('link', { name: 'Cancel order', exact: true }).click();
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Cancel order ${number}`);
+      expect(await axe(page)).toEqual([]);
+      await page.getByLabel('Type CANCEL to confirm').fill('cancel');
+      await page.getByRole('button', { name: 'Cancel order', exact: true }).click();
+      await expect(page.locator('[data-page-notice]')).toHaveText('Your order is cancelled.');
+      await expect(page.locator('[data-order-status]')).toHaveText('Cancelled');
+      await expect(page.getByRole('link', { name: 'Cancel order', exact: true })).toHaveCount(0);
+      // A second cancel is refused by the API's one rule (409 ORDER_NOT_CANCELLABLE).
+      const again = await page.request.post(
         `/api/v1/me/orders/${encodeURIComponent(number)}/cancel`,
         { headers: { 'x-csrf-token': await csrfOf(page) }, data: {} },
       );
-      expect(cancelled.ok(), `cancel ${number}`).toBe(true);
-      await page.goto(`/account/orders/${encodeURIComponent(number)}`);
-      await expect(page.locator('[data-order-status]')).toHaveText('Cancelled');
+      expect(again.status()).toBe(409);
+      // A-039 (backend `3fab82c`): the unit the order sold is back on sale, exactly once.
+      await expect
+        .poll(() => stockOf(page.request, cheap.slug), { timeout: 60_000 })
+        .toBe(stockBefore);
       console.log(
-        `e2e:real order cancelled: ${number}; its unit of ${cheap.slug} is not returned (A-039)`,
+        `e2e:real order cancelled from its page: ${number}; ${cheap.slug} back to ${stockBefore} on sale (A-039)`,
       );
     });
 

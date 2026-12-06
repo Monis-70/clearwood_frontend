@@ -162,6 +162,25 @@ test.describe('what only a message can prove (real stack, the development outbox
     await expect(problem).toHaveText('Too many wrong codes. Please ask for a new code.');
   });
 
+  test('asking for more codes than the hour allows: said in our words (A-002)', async ({
+    page,
+  }) => {
+    const email = fresh('limit');
+    const code = page.getByLabel('Code', { exact: true });
+    const refused = page.locator('#otp-problem[data-form-problem]');
+    // The API sends OTP_MAX_PER_HOUR (5 by default) codes to one destination; the next is refused.
+    for (let asked = 0; asked < 8; asked += 1) {
+      await page.goto('/account/otp');
+      await page.getByLabel('Email or mobile number', { exact: true }).fill(email);
+      await page.getByRole('button', { name: 'Send the code' }).click();
+      await expect(code.or(refused)).toBeVisible();
+      if (await refused.isVisible()) break;
+    }
+    await expect(refused).toHaveText(
+      'You’ve asked for several codes already. Please wait a few minutes and try again.',
+    );
+  });
+
   test('a new email is saved only with the code sent to it (A-001)', async ({ page, request }) => {
     const shopper = await register(request, fresh('owner'));
     await signIn(page, shopper, '/account/profile');

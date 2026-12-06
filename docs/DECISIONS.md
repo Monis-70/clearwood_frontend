@@ -2552,3 +2552,42 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     * an account closed with a code (BC-29).
 
     Every address is a fresh one: the API allows 5 codes an hour per destination.
+* **Phase 1 on the real API** (12B-1's items, D70):
+  * **Proved**:
+    * A-001: the claimed sign-in and the contact-change code step (outbox, :3102), and the refusal
+      with codes off (:3101);
+    * A-002: OTP_ATTEMPTS_EXCEEDED and OTP_RATE_LIMITED, each in the storefront's words (outbox).
+  * **Not reproducible locally**, each said by the fake e2e and unit tests:
+    * A-001 PASSWORD_REQUIRED: the register form always sends a password;
+    * A-003 CHECKOUT_PLACEMENT_IN_PROGRESS and PLACING: needs a second key racing the API's
+      placement lock; the storefront sends one key per form, and the triple submit in e2e:real
+      proves it gets one order;
+    * A-004 COUPON_NOT_ACTIVE and A-005 COUPON_NOT_ELIGIBLE: need the admin to change a coupon
+      between review and place;
+    * A-006 VARIANT_OPTIONS_MISMATCH: needs option ids that do not belong to the variant, which
+      the product page never sends;
+    * A-016 ORDER_CHANGED on a cancel: needs an online payment landing during the cancel (Prompt 13).
+  * **A-039** (backend `3fab82c`): e2e:real's checkout cancels its COD order from the cancel page
+    (BC-9). The product's stock, read from its product page, comes back to what it was before the
+    order (first run: "arjun-wingback-lounge-chair back to 6 on sale"). This replaces the run's
+    old "is not returned" line.
+* **Phase 2 on the real API** (e2e:real; :3101 unless marked):
+  * BC-4: no header link relies on `/c/`.
+  * BC-9: the cancel page, then a second cancel answered 409.
+  * BC-26: the merge said once, from the sign-in's own report.
+  * BC-27: the API recorded "Edge on Windows" for the storefront's sign-in and "Chrome on Android"
+    for a phone's; one signed out, then every other.
+  * BC-29: closed by password; closed by code on :3102.
+  * BC-30: the confirmation shows the session's order.
+  * BC-33 and BC-36: "Change" patches the same session and brings the note back.
+  * BC-37: the panel's `limit` and `address` codes.
+  * D65: `/account/otp` is a 404 with codes off.
+  * Not checked on the real API:
+    * BC-35 and BC-38: their settings are absent on the local stack, and the storefront rightly
+      shows nothing (the fake's `shop-settings` project proves both on);
+    * BC-31 CONTACT_REQUIRED: the form always sends both, so it is unreachable;
+    * BC-34 with content: needs FIDELITY_REAL_FIXTURE, and there is no shipped, invoiced order
+      locally.
+  * **e2e:real**: 49 tests on the first run (41 at Prompt 11; 12A could not run it), then 50 with
+    the A-002 code-limit test; the customers a run leaves are printed, and the BC-29 tests close
+    theirs.

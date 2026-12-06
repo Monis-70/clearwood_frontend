@@ -8,10 +8,10 @@ import { expect, test } from '../e2e/support/guard';
 
 /**
  * Prompt 10 B8 on the real local stack (production build on :3101 against the local API). Each
- * test registers a customer of its own through the API (a unique address, `e2e-real-…`); the API
- * has no self-delete (BC-29), so these accounts stay and the REPORT lists them. The seed's
- * blocked customer proves the sign-in refusal without its password (the API refuses a blocked
- * account before it checks one, fact 3).
+ * test registers a customer of its own through the API (a unique address, `e2e-real-…`); the
+ * REPORT lists the ones left behind, and the BC-29 test closes its own through the page. The
+ * seed's blocked customer proves the sign-in refusal without its password (the API refuses a
+ * blocked account before it checks one, fact 3).
  */
 const SITE = 'http://localhost:3101';
 
@@ -22,7 +22,7 @@ async function registerCustomer(request: APIRequestContext) {
     data: { name: 'Rohan E2E', email, password },
   });
   expect(response.status(), 'register').toBe(201);
-  console.log(`e2e:real customer left behind (no self-delete, BC-29): ${email}`);
+  console.log(`e2e:real customer left behind: ${email}`);
   return { email, password };
 }
 
@@ -88,6 +88,15 @@ test.describe('sign-in and the account (real stack)', () => {
       data: { customer: { name: string } };
     };
     expect(me.data.customer.name).toBe('Rohan Mehra');
+    // A-001 (12B-1): a new email needs a code sent to it; codes are off here, so it is said.
+    await page
+      .getByLabel('Email', { exact: true })
+      .fill(`e2e-real-new-${randomUUID().slice(0, 10)}@example.com`);
+    await page.getByRole('button', { name: 'Save my details' }).click();
+    await expect(page.locator('#profile-problem')).toHaveText(
+      'Changing your email or mobile number isn’t available online right now. Please contact us and we’ll help.',
+    );
+    await expect(page.locator('[data-contact-step]')).toHaveCount(0);
 
     const lookup = (
       (await (await page.request.get('/api/v1/addresses/pincode/560001')).json()) as {
@@ -146,7 +155,7 @@ test.describe('sign-in and the account (real stack)', () => {
     expect((await page.request.get('/account', { maxRedirects: 0 })).status()).toBe(307);
   });
 
-  test('a guest cart merges on sign-in through the API’s explicit merge, said once on /cart (BC-26)', async ({
+  test('a guest cart merges on sign-in, said once on /cart from the sign-in’s own report (BC-26)', async ({
     page,
     request,
   }) => {
@@ -204,5 +213,62 @@ test.describe('sign-in and the account (real stack)', () => {
     await expect(page.locator('#login-problem')).toHaveText(
       'That email and password don’t match. Please try again.',
     );
+  });
+
+  test('where you’re signed in, by device; then the account closed with its password (BC-27, BC-29)', async ({
+    page,
+    request,
+    browser,
+  }) => {
+    const customer = await registerCustomer(request);
+    // A phone signs in through the storefront's form: the API records the phone's browser.
+    const phone = await browser.newContext({
+      userAgent:
+        'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+    });
+    await signIn(await phone.newPage(), customer);
+    await signIn(page, customer, '/account/security');
+    const sessions = page.locator('[data-sessions]');
+    const here = sessions.locator('[data-session="current"]');
+    await expect(here).toContainText('Edge on Windows');
+    await expect(here).toContainText('This device');
+    await expect(here).toContainText(/Signed in \d{1,2} [A-Z][a-z]{2} \d{4}/);
+    expect(await axe(page)).toEqual([]);
+    await sessions.getByRole('button', { name: 'Sign out Chrome on Android' }).click();
+    await expect(page.locator('[data-page-notice]')).toHaveText('That device is signed out.');
+    await expect(sessions.getByText('Chrome on Android')).toHaveCount(0);
+    // The registration's own session is the last other one.
+    await sessions.getByRole('button', { name: 'Sign out everywhere else' }).click();
+    await expect(page.locator('[data-page-notice]')).toHaveText(
+      'You’re signed out on your other devices.',
+    );
+    await expect(sessions.locator('[data-session="other"]')).toHaveCount(0);
+    await phone.close();
+
+    // BC-29: codes are off here, so the password is the only way, and the page offers no other.
+    await page
+      .locator('[data-close-section]')
+      .getByRole('link', { name: 'Close my account' })
+      .click();
+    await expect(page).toHaveURL(/\/account\/security\/close$/);
+    await expect(page.locator('[data-close-code]')).toHaveCount(0);
+    expect(await axe(page)).toEqual([]);
+    await page.getByLabel('Type CLOSE MY ACCOUNT to confirm').fill('close my account');
+    await page.getByLabel('Your password', { exact: true }).fill('not-the-password-1');
+    await page.getByRole('button', { name: 'Close my account' }).click();
+    await expect(page.locator('#close-problem')).toHaveText(
+      'Your current password isn’t right. Please try again.',
+    );
+    await page.getByLabel('Your password', { exact: true }).fill(customer.password);
+    await page.getByRole('button', { name: 'Close my account' }).click();
+    await page.waitForURL((url) => url.pathname === '/account/closed');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your account is closed');
+    expect(await axe(page)).toEqual([]);
+    expect((await page.request.get('/api/v1/auth/me')).status()).toBe(401);
+    const again = await request.post(`${SITE}/api/v1/auth/login`, {
+      data: { identifier: customer.email, password: customer.password },
+    });
+    expect(again.status()).toBe(401);
+    console.log(`e2e:real customer closed through the page (BC-29): ${customer.email}`);
   });
 });
