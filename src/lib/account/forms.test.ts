@@ -293,6 +293,68 @@ describe('the account forms', () => {
     const ended = await handleAccountForm(post(fields), 'account', 'password');
     expect(ended.headers.get('location')).toBe('/account/security');
   });
+
+  it('cancels with the typed confirmation; the API’s refusal reloads the cancel page (BC-9)', async () => {
+    jar = [
+      { name: 'cw_cus_at', value: 'a.b.c' },
+      { name: 'cw_cus_csrf', value: 'tok' },
+    ];
+    const bodies: unknown[] = [];
+    const answers = [
+      ok({ orderNumber: 'CW/2026-27/000777', status: 'CANCELLED' }),
+      fail(409, 'ORDER_NOT_CANCELLABLE', { status: 'SHIPPED', reason: 'DISPATCHED' }),
+      fail(409, 'ORDER_CHANGED', { actual: 'CONFIRMED' }),
+      fail(429, 'RATE_LIMITED'),
+      ok({ orderNumber: 'CW/2026-27/000777', status: 'CANCELLED' }),
+    ];
+    const paths: string[] = [];
+    server.use(
+      http.post(`${API}/me/orders/:number/cancel`, async ({ request }) => {
+        paths.push(new URL(request.url).pathname);
+        bodies.push(await request.json());
+        return answers.shift();
+      }),
+    );
+    const page = '/account/orders/CW%2F2026-27%2F000777/cancel';
+    const fields = { order: 'CW/2026-27/000777', confirm: '  cancel ', note: 'Bought twice' };
+    // Nothing reaches the API without the word, or with a note longer than the API takes.
+    const untyped = await handleAccountForm(
+      post({ ...fields, confirm: 'yes' }),
+      'account',
+      'cancel',
+    );
+    expect(untyped.headers.get('location')).toBe(`${page}?problem=cancel-confirm&field=confirm`);
+    const long = await handleAccountForm(
+      post({ ...fields, note: 'x'.repeat(501) }),
+      'account',
+      'cancel',
+    );
+    expect(long.headers.get('location')).toBe(`${page}?problem=invalid&field=note`);
+    expect(bodies).toEqual([]);
+
+    const cancelled = await handleAccountForm(post(fields), 'account', 'cancel');
+    expect(cancelled.headers.get('location')).toBe(
+      '/account/orders/CW%2F2026-27%2F000777?done=cancelled',
+    );
+    expect(paths).toEqual(['/api/v1/me/orders/CW%2F2026-27%2F000777/cancel']);
+    expect(bodies).toEqual([{ reason: 'CUSTOMER_REQUEST', note: 'Bought twice' }]);
+    // A refusal, or a payment that came first, is an address to follow, with JavaScript too.
+    const refused = await handleAccountForm(post(fields, { json: true }), 'account', 'cancel');
+    expect(await refused.json()).toEqual({
+      ok: true,
+      location: `${page}?problem=not-cancellable`,
+      expiresIn: null,
+    });
+    const paid = await handleAccountForm(post(fields), 'account', 'cancel');
+    expect(paid.headers.get('location')).toBe(`${page}?problem=payment-arrived`);
+    const limited = await handleAccountForm(post(fields, { json: true }), 'account', 'cancel');
+    expect(await limited.json()).toMatchObject({ ok: false, problem: 'rate-limited' });
+    // No note: none is sent.
+    await handleAccountForm(post({ ...fields, note: '   ' }), 'account', 'cancel');
+    expect(bodies.at(-1)).toEqual({ reason: 'CUSTOMER_REQUEST' });
+    const unknown = await handleAccountForm(post({ ...fields, order: 'x' }), 'account', 'cancel');
+    expect(unknown.headers.get('location')).toBe('/account/orders?problem=not-found');
+  });
 });
 
 describe('the backend’s Phase 1 answers (Prompt 12B-1: A-001, A-002)', () => {

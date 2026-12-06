@@ -322,6 +322,7 @@ describe('proxy', () => {
       '/account/addresses/bad!id',
       '/account/orders/ab',
       '/account/orders/%E0%A4',
+      '/account/orders/ab/cancel',
     ]) {
       expect(rewrittenTo(await signedIn(path)), path).toBe(`/desktop/-${path}`);
       expect(rewrittenTo(await run(path)), path).toBe(`/desktop/-${path}`);
@@ -336,6 +337,8 @@ describe('proxy', () => {
     for (const path of [
       '/account/orders/CW%2F2026-27%2F000123',
       '/account/orders/cw/2026-27/000123',
+      // BC-9: an order's cancel page.
+      '/account/orders/CW%2F2026-27%2F000123/cancel',
     ]) {
       expect(rewrittenTo(await signedIn(path)), path).toBe(`/desktop${path}`);
     }

@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { buildPaginationMeta } from '../../src/contracts/shared/types/api';
+import { orderCancelSchema } from '../../src/contracts/shared/schemas/order';
 import type { CustomerDto } from '../../src/contracts/shared/types/auth';
 import type { AddressDto, PincodeLookupDto } from '../../src/contracts/shared/types/cart';
 import type { ShipmentTrackingDto } from '../../src/contracts/shared/types/fulfilment';
@@ -240,6 +241,8 @@ interface FixtureOrder {
   shipments: ShipmentTrackingDto[];
   /** A TAX_INVOICE was issued (`GET /me/orders/{n}/documents`, `/invoice`). */
   invoice: string | null;
+  /** A-016: the next cancel crosses a payment that just came through (test control). */
+  payNextCancel?: boolean;
 }
 const orders = new Map<string, FixtureOrder>();
 
@@ -272,6 +275,80 @@ export function cancelFlags(
     return { cancellable: false, cancelBlockedReason: 'DISPATCHED' };
   }
   return { cancellable: true, cancelBlockedReason: null };
+}
+
+/** An order's move to a new status, with its timeline row and the cancel rule asked again. */
+function moveOrder(
+  order: FixtureOrder,
+  status: OrderDto['status'],
+  actorType: OrderTimelineEntryDto['actorType'] = 'ADMIN_USER',
+  note: string | null = null,
+) {
+  order.timeline.push({
+    id: `tl-${order.dto.id}-${order.timeline.length + 1}`,
+    fromStatus: order.dto.status,
+    toStatus: status,
+    note,
+    actorType,
+    actorName: null,
+    isCustomerVisible: true,
+    createdAt: NOW,
+  });
+  order.dto.status = status;
+  order.dto.version += 1;
+  Object.assign(order.dto, cancelFlags(status, order.dto.fulfillmentStatus));
+}
+
+/**
+ * BC-9 (backend `order.service.ts:327-375`): the shopper's cancel. The body is validated first
+ * (`orderCancelSchema`, strict); somebody else's order is 404; the one rule refuses with 409
+ * ORDER_NOT_CANCELLABLE `{status, reason, cancellable}` (the list of cancellable statuses). A-016:
+ * a payment that came through as the shopper cancelled (the fixture's `payNextCancel`) answers
+ * 409 ORDER_CHANGED, and the order is CONFIRMED.
+ */
+function cancelOrder(customer: Customer, raw: string, body: Record<string, unknown>): Reply {
+  const parsed = orderCancelSchema.safeParse(body);
+  if (!parsed.success) {
+    return fail(
+      422,
+      'VALIDATION_ERROR',
+      'Request validation failed',
+      parsed.error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })),
+    );
+  }
+  const number = decodeURIComponent(raw).toUpperCase();
+  const order = orders.get(number);
+  if (!order || order.customerId !== customer.dto.id) {
+    return fail(404, 'NOT_FOUND', 'Order not found', { orderNumber: number });
+  }
+  if (order.payNextCancel) {
+    order.payNextCancel = false;
+    order.dto.paymentStatus = 'CAPTURED';
+    moveOrder(order, 'CONFIRMED', 'SYSTEM');
+    return fail(
+      409,
+      'ORDER_CHANGED',
+      'This order changed while you were working on it — reload and try again',
+      { from: 'PENDING_PAYMENT', to: 'CANCELLED', actual: 'CONFIRMED' },
+    );
+  }
+  const { cancellable, cancelBlockedReason } = cancelFlags(
+    order.dto.status,
+    order.dto.fulfillmentStatus,
+  );
+  if (!cancellable) {
+    return fail(409, 'ORDER_NOT_CANCELLABLE', 'This order can no longer be cancelled online', {
+      status: order.dto.status,
+      reason: cancelBlockedReason,
+      cancellable: Object.keys(CANCEL_BLOCKED).filter(
+        (status) => CANCEL_BLOCKED[status as OrderDto['status']] === null,
+      ),
+    });
+  }
+  moveOrder(order, 'CANCELLED', 'CUSTOMER', parsed.data.note ?? parsed.data.reason);
+  order.dto.cancelledAt = NOW;
+  order.dto.cancelReason = parsed.data.reason;
+  return ok(order.dto);
 }
 
 function addOrder(
@@ -758,6 +835,8 @@ function send(response: ServerResponse, reply: Reply) {
 }
 
 const string = (value: unknown) => (typeof value === 'string' ? value : '');
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function control(body: Record<string, unknown>): Reply {
   if (typeof body.outbox === 'string') {
@@ -782,20 +861,44 @@ function control(body: Record<string, unknown>): Reply {
   if (typeof body.order === 'string' && typeof body.status === 'string') {
     const order = orders.get(body.order);
     if (!order) return fail(404, 'NOT_FOUND', 'No such fixture order');
-    order.timeline.push({
-      id: `tl-${order.timeline.length + 1}`,
-      fromStatus: order.dto.status,
-      toStatus: body.status as OrderDto['status'],
-      note: null,
-      actorType: 'ADMIN_USER',
-      actorName: null,
-      isCustomerVisible: true,
-      createdAt: NOW,
-    });
-    order.dto.status = body.status as OrderDto['status'];
+    moveOrder(order, body.status as OrderDto['status']);
     return ok({ order: body.order, status: body.status });
   }
+  if (typeof body.order === 'string' && body.payNextCancel === true) {
+    const order = orders.get(body.order);
+    if (!order) return fail(404, 'NOT_FOUND', 'No such fixture order');
+    order.payNextCancel = true;
+    return ok({ order: body.order });
+  }
   if (!customer) return fail(404, 'NOT_FOUND', 'No such fixture customer');
+  if (isRecord(body.addOrder)) {
+    // BC-9: an order of this test's own customer, in the status the test needs.
+    const { number, status } = body.addOrder;
+    if (typeof number !== 'string' || typeof status !== 'string' || orders.has(number)) {
+      return fail(409, 'CONFLICT', 'That fixture order exists already, or is not one');
+    }
+    addOrder(
+      number,
+      status as OrderDto['status'],
+      NOW,
+      [item(1, 'Fixture lounge chair', 18_999_00, 1)],
+      customer,
+    );
+    const added = orders.get(number) as FixtureOrder;
+    if (status === 'PENDING_PAYMENT') {
+      // Placed and not yet paid: nothing confirmed it.
+      Object.assign(added.dto, {
+        paymentStatus: 'PENDING',
+        paidPaise: 0,
+        duePaise: added.dto.grandTotalPaise,
+        confirmedAt: null,
+      });
+      added.timeline = added.timeline
+        .slice(0, 1)
+        .map((entry) => ({ ...entry, toStatus: 'PENDING_PAYMENT' as const }));
+    }
+    return ok({ order: number });
+  }
   if (typeof body.block === 'boolean') customer.dto.status = body.block ? 'BLOCKED' : 'ACTIVE';
   if (typeof body.addressMax === 'number') customer.addressMax = body.addressMax;
   if (body.expireAccess) {
@@ -1210,6 +1313,8 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
         return ok(order.dto);
     }
   }
+  const cancelMatch = /^\/api\/v1\/me\/orders\/([^/]+)\/cancel$/.exec(pathname);
+  if (cancelMatch && method === 'POST') return cancelOrder(customer, cancelMatch[1] ?? '', body);
   return fail(405, 'METHOD_NOT_ALLOWED', 'The fake API does not take this request');
 }
 

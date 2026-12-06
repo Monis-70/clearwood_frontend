@@ -132,6 +132,8 @@ export const ACCOUNT_PATHS = {
 export const addressPath = (id: string) => `/account/addresses/${segment(id)}`;
 /** One path segment: a `/` inside an order number becomes `%2F` (backend `schemas/order.ts`). */
 export const orderPath = (orderNumber: string) => `/account/orders/${segment(orderNumber)}`;
+/** BC-9: an order's cancel page. */
+export const orderCancelPath = (orderNumber: string) => `${orderPath(orderNumber)}/cancel`;
 
 /** A wishlist shared by its owner (Prompt 09: the API's public share token). */
 export const sharedWishlistPath = (token: string) => `/wishlist/shared/${segment(token)}`;

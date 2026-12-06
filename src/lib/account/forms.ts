@@ -16,12 +16,17 @@ import {
 } from '@/lib/api/personal';
 import { isSameOrigin } from '@/lib/cart/forms';
 import { isLive } from '@/lib/data/capabilities';
+import { orderCancelPath, orderPath } from '@/lib/urls';
 
 import { contactEmail, contactPhone, contactStepPath, type ContactStep } from './contact';
 import { isPersonalPath, safeNext } from './next';
+import { accountOrderNumber } from './paths';
 import {
   accountProblemOf,
+  CANCEL_CONFIRMATION,
+  CANCEL_NOTE_MAX,
   mergeCodes,
+  NOT_CANCELLABLE,
   problemText,
   type AccountDone,
   type AccountProblem,
@@ -56,6 +61,7 @@ export const ACCOUNT_ACTIONS = [
   'address-update',
   'address-delete',
   'address-default',
+  'cancel',
 ] as const;
 
 interface Outcome {
@@ -76,6 +82,7 @@ const PAGE = {
   profile: '/account/profile',
   security: '/account/security',
   addresses: '/account/addresses',
+  orders: '/account/orders',
 } as const;
 
 function withQuery(path: string, params: Record<string, string | undefined>): string {
@@ -659,6 +666,37 @@ async function accountOutcome(action: string, fields: Fields): Promise<Outcome> 
           }),
         'address-default',
       );
+    }
+    case 'cancel': {
+      // BC-9: the order's own number, the typed confirmation (ours), and an optional note.
+      const number = accountOrderNumber([fields.order ?? '']);
+      if (!number) return fail(PAGE.orders, 'not-found');
+      const back = orderCancelPath(number);
+      const typed = (fields.confirm ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
+      if (typed !== CANCEL_CONFIRMATION) {
+        return { ...fail(back, 'cancel-confirm'), field: 'confirm' };
+      }
+      const note = (fields.note ?? '').trim();
+      if (note.length > CANCEL_NOTE_MAX) return { ...fail(back, 'invalid'), field: 'note' };
+      try {
+        await personalRequest(accountRoutes.cancel, session, {
+          params: { orderNumber: number },
+          body: { reason: 'CUSTOMER_REQUEST', ...(note ? { note } : {}) },
+        });
+        return { location: done(orderPath(number), 'cancelled'), setCookies: [] };
+      } catch (error) {
+        // `cancellable` is only a hint; the API's answer is the truth. A refused cancel, or a
+        // payment that came through first (A-016), reloads the cancel page, which reads the order
+        // again and says why: an address to follow, with JavaScript too, not a problem in place.
+        if (errorCode(error) === 'ORDER_NOT_CANCELLABLE') {
+          return { location: withQuery(back, { problem: NOT_CANCELLABLE }), setCookies: [] };
+        }
+        const problem = accountProblemOf(error, 'cancel');
+        if (problem === 'payment-arrived') {
+          return { location: withQuery(back, { problem }), setCookies: [] };
+        }
+        return problem === 'session-ended' ? ended(back) : fail(back, problem);
+      }
     }
     default:
       return fail(PAGE.profile, 'failed');

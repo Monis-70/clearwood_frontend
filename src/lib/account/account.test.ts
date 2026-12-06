@@ -7,9 +7,11 @@ import { server } from '@/tests/msw';
 import { contactStepOf, contactStepPath, contactStepTitle } from './contact';
 import { isPersonalPath, loginPath, safeNext } from './next';
 import { resultOf } from './page';
+import { accountOrderTarget } from './paths';
 import { resolveCustomer } from './session';
 import {
   accountProblemOf,
+  cancelBlockedWords,
   isAccountProblem,
   mergeCodes,
   parseMergeCodes,
@@ -159,6 +161,47 @@ describe('account words (lead decisions 6 and 7)', () => {
     expect(problemText('payment-arrived')).toBe(
       'Your payment has just come through, so the order is confirmed. You can still cancel it.',
     );
+  });
+
+  it('says why an order cannot be cancelled in the handoff’s words, beside its status only where it helps (BC-9)', () => {
+    expect(cancelBlockedWords('DISPATCHED')).toBe(
+      'This order is already with our courier, or about to be, so it can’t be cancelled online. Please contact us and we’ll help.',
+    );
+    expect(cancelBlockedWords('DELIVERED')).toBe(
+      'This order has been delivered. If something isn’t right, please contact us about a return.',
+    );
+    expect(cancelBlockedWords('PAYMENT_FAILED')).toBe(
+      'This order is waiting for payment and will close by itself if none arrives.',
+    );
+    expect(cancelBlockedWords('CANCELLED')).toBe('This order is already cancelled.');
+    expect(cancelBlockedWords('REFUNDED')).toBe('This order has been refunded.');
+    expect(cancelBlockedWords('EXPIRED')).toBe('This order expired before it was paid.');
+    expect(cancelBlockedWords(null)).toBeNull();
+    // The order page's status line already says these three.
+    for (const reason of ['CANCELLED', 'REFUNDED', 'EXPIRED', 'NOT_PLACED'] as const) {
+      expect(cancelBlockedWords(reason, 'order'), reason).toBeNull();
+    }
+    expect(cancelBlockedWords('DELIVERED', 'order')).toBe(cancelBlockedWords('DELIVERED'));
+    expect(problemText('cancel-confirm')).toBe('Please type CANCEL to confirm.');
+  });
+
+  it('finds an order’s cancel page in the address, whichever way its number is written (BC-9)', () => {
+    expect(accountOrderTarget(['CW%2F2026-27%2F000123', 'cancel'])).toEqual({
+      number: 'CW/2026-27/000123',
+      view: 'cancel',
+    });
+    expect(accountOrderTarget(['cw', '2026-27', '000123', 'cancel'])).toEqual({
+      number: 'CW/2026-27/000123',
+      view: 'cancel',
+    });
+    expect(accountOrderTarget(['CW%2F2026-27%2F000123'])).toEqual({
+      number: 'CW/2026-27/000123',
+      view: 'order',
+    });
+    // Only the lower-case word the storefront links is the page; a lone `cancel` is a number.
+    expect(accountOrderTarget(['CW%2F2026-27%2F000123', 'CANCEL'])?.view).toBe('order');
+    expect(accountOrderTarget(['cancel'])).toEqual({ number: 'CANCEL', view: 'order' });
+    expect(accountOrderTarget(['ab', 'cancel'])).toBeNull();
   });
 
   it('opens the contact step only for well-formed details named in the address', () => {

@@ -2332,3 +2332,51 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   * The fake answers `mergeReport` and clears the guest cookie only when it merged. Unit tests
     (the cookie that travels, no merge call, a null report), and the e2e merge walk is unchanged
     and green.
+* **BC-9** (backend `3fab82c`): the shopper's own cancel, at `/account/orders/{n}/cancel`.
+  * **Where.** Inside the order's catch-all route: a number carries `/`, so no folder can follow
+    it. `accountOrderTarget` reads a last segment `cancel` as the cancel page. It is lower case,
+    as the storefront links it, and an order number is upper case, so a typed number never ends
+    in it. The proxy's D65 404 rule reads the same. The WhatsApp button already avoids
+    `/account/…` (D67).
+  * **The order page** offers "Cancel order" only when `cancellable`. When it is not, the handoff's
+    sentence stands beside the status only for DISPATCHED, DELIVERED and PAYMENT_FAILED, where it
+    says what to do or why the order will close. CANCELLED, REFUNDED and EXPIRED repeat the status
+    line, so only the cancel page says them. NOT_PLACED never reaches a shopper; it has words only
+    so every reason has some. The prompt's "`cancelReason`" is the API's `cancelBlockedReason`
+    (`cancelReason` is why an order *was* cancelled).
+  * **The cancel page** shows the order's status, pieces and total. Then:
+    * a typed confirmation, "Type CANCEL to confirm". It is ours: the API asks for none. Any case
+      is accepted, with spaces trimmed; anything else says "Please type CANCEL to confirm.";
+    * an optional note (at most 500 characters, `orderCancelSchema`);
+    * "Cancel order" (the destructive button) and "Keep my order".
+
+    The reason sent is the schema's default, CUSTOMER_REQUEST; there is no list of reasons.
+  * **Without JavaScript** the form is a POST to `/_cw/account/cancel` with a 303 back (PRG).
+    Success lands on the order with "Your order is cancelled." With JavaScript the same
+    `ActionForm` says a wrong word in place.
+  * **`cancellable` is a hint.** 409 ORDER_NOT_CANCELLABLE and 409 ORDER_CHANGED (A-016) are
+    addresses to follow, with JavaScript too: the JSON answer is `ok` with the cancel page's
+    address. The page reads the order again.
+    * After a refusal, the notice is the sentence for the order's reason (the same rule as
+      `details.reason`), and there is no form.
+    * After a payment that came through first, `payment-arrived` stands above the form: the order
+      is confirmed and can still be cancelled.
+  * **No words about money**: cash on delivery is the only method, so nothing was paid. With online
+    payment (Prompt 13) the page must say the refund; the API already records it
+    (`requestRefundFor`).
+  * **Apostrophes**: the handoff's straight ones are written as the site's typographic ones (’), as
+    everywhere else.
+  * **The order page's notice** now also shows the one-time result (`done`), and the sign-in
+    welcome when the order was the `next`, as every other account page does.
+  * **Fake**: `POST /me/orders/{n}/cancel` answers as the backend does. The schema is checked
+    first; then 404; then 409 with `{status, reason, cancellable}`; otherwise the order is
+    CANCELLED with its timeline row. Test controls can add an order for a test's own customer and
+    make the next cancel cross a payment, and a status change asks the cancel rule again.
+  * **Tests**:
+    * unit: the handler (the word, the note, the body sent, a refusal, the race, the rate limit),
+      the words and the path;
+    * e2e: the no-JS walk, the keyboard path through an API refusal, the A-016 race, and axe on an
+      order, its cancel page and a refused one;
+    * visual: `account-order` (1440 and 390) changed only by the DELIVERED sentence. Each was
+      compared with its old image first. The old desktop image still showed the WhatsApp button
+      that 12A removed from `/account` (D67).

@@ -25,6 +25,22 @@ export function accountOrderNumber(segments: readonly string[]): string | null {
   return ORDER_NUMBER.test(value) ? value : null;
 }
 
+/** The last segment of an order's cancel page (BC-9): `/account/orders/{…}/cancel`. */
+export const CANCEL_SEGMENT = 'cancel';
+
+/**
+ * BC-9: what `/account/orders/{…}` shows: the order, or its cancel page when the last segment is
+ * `cancel` (lower case, as the storefront links it; an order number is upper case, so a number
+ * typed in any case never ends in it).
+ */
+export function accountOrderTarget(
+  segments: readonly string[],
+): { number: string; view: 'order' | 'cancel' } | null {
+  const cancel = segments.length > 1 && segments.at(-1) === CANCEL_SEGMENT;
+  const number = accountOrderNumber(cancel ? segments.slice(0, -1) : segments);
+  return number ? { number, view: cancel ? 'cancel' : 'order' } : null;
+}
+
 /** `/account/addresses/{id}` or `/account/orders/{…}` naming something the API never accepts. */
 export function malformedAccountPath(segments: readonly string[]): boolean {
   const [root, section, ...rest] = segments;
@@ -33,6 +49,6 @@ export function malformedAccountPath(segments: readonly string[]): boolean {
     const [id = ''] = rest;
     return id !== 'new' && !ADDRESS_ID.test(id);
   }
-  if (section === 'orders' && rest.length > 0) return accountOrderNumber(rest) === null;
+  if (section === 'orders' && rest.length > 0) return accountOrderTarget(rest) === null;
   return false;
 }

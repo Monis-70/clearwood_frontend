@@ -8,6 +8,7 @@ import {
   FIXTURE_ORDER,
   NEW_PASSWORD,
   addAddressByApi,
+  addOrder,
   cookie,
   createCustomer,
   outbox,
@@ -281,6 +282,39 @@ test.describe('sign-in and the account without JavaScript', () => {
     await expect(page.getByLabel('Email', { exact: true })).toHaveValue(fresh);
     await expect(page.locator('[data-contact-step]')).toHaveCount(0);
   });
+
+  test('cancel an order with the typed word: a 303 back to the order, which says it (BC-9)', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await createCustomer(request);
+    const number = await addOrder(request, shopper.email, 'CONFIRMED');
+    const order = `/account/orders/${encodeURIComponent(number)}`;
+    await signIn(page, shopper, order);
+    await page.getByRole('link', { name: 'Cancel order', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${order.replace(/[/.]/g, '\\$&')}/cancel$`));
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Cancel order ${number}`);
+    const word = page.getByLabel('Type CANCEL to confirm', { exact: true });
+    await word.fill('yes');
+    await page.getByRole('button', { name: 'Cancel order', exact: true }).click();
+    await expect(problem(page, 'cancel')).toHaveText('Please type CANCEL to confirm.');
+    await expect(word).toHaveAttribute('aria-invalid', 'true');
+    await word.fill('cancel');
+    await page.getByLabel('Anything you’d like us to know?').fill('Ordered the wrong size');
+    await page.getByRole('button', { name: 'Cancel order', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${order.replace(/[/.]/g, '\\$&')}\\?done=cancelled$`));
+    await expect(notice(page)).toHaveText('Your order is cancelled.');
+    await expect(page.locator('[data-order-status]')).toHaveText('Cancelled');
+    // The status says it: no link, and no sentence repeating it.
+    await expect(page.getByRole('link', { name: 'Cancel order', exact: true })).toHaveCount(0);
+    await expect(page.locator('[data-order-detail] [data-cancel-blocked]')).toHaveCount(0);
+    // Its cancel page, opened again, says why not and offers no form.
+    await page.goto(`${order}/cancel`);
+    await expect(page.locator('[data-cancel-blocked]')).toHaveText(
+      'This order is already cancelled.',
+    );
+    await expect(page.getByRole('button', { name: 'Cancel order', exact: true })).toHaveCount(0);
+  });
 });
 
 test.describe('sign-in and the account with JavaScript', () => {
@@ -544,6 +578,66 @@ test.describe('sign-in and the account with JavaScript', () => {
     await expect(page.getByRole('link', { name: 'See your orders', exact: true })).toBeVisible();
   });
 
+  test('keyboard: cancel an order; a refusal by the API reloads it with the reason (BC-9)', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await createCustomer(request);
+    const number = await addOrder(request, shopper.email, 'CONFIRMED');
+    await signInByApi(page, shopper);
+    await page.goto(`/account/orders/${encodeURIComponent(number)}`);
+    await page.getByRole('link', { name: 'Cancel order', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForURL((url) => url.pathname.endsWith('/cancel'));
+    const word = page.getByLabel('Type CANCEL to confirm', { exact: true });
+    const button = page.getByRole('button', { name: 'Cancel order', exact: true });
+    // A wrong word is said in place and the field takes the focus.
+    await word.focus();
+    await page.keyboard.type('stop');
+    await page.keyboard.press('Enter');
+    await expect(problem(page, 'cancel')).toHaveText('Please type CANCEL to confirm.');
+    await expect(word).toBeFocused();
+    // Meanwhile the order left with the courier: the API's rule is the truth.
+    await steerAccount(request, { order: number, status: 'SHIPPED' });
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('Cancel');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(notice(page)).toHaveText(
+      'This order is already with our courier, or about to be, so it can’t be cancelled online. Please contact us and we’ll help.',
+    );
+    await expect(button).toHaveCount(0);
+    await expect(page.locator('[data-cancel-summary]')).toContainText('Shipped');
+    await page.getByRole('link', { name: 'Back to the order', exact: true }).click();
+    await expect(page.locator('[data-order-detail] [data-cancel-blocked]')).toHaveText(
+      'This order is already with our courier, or about to be, so it can’t be cancelled online. Please contact us and we’ll help.',
+    );
+  });
+
+  test('a payment that came through as the shopper cancelled is said, and the cancel still works (A-016)', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await createCustomer(request);
+    const number = await addOrder(request, shopper.email, 'PENDING_PAYMENT');
+    await steerAccount(request, { order: number, payNextCancel: true });
+    await signInByApi(page, shopper);
+    await page.goto(`/account/orders/${encodeURIComponent(number)}/cancel`);
+    await expect(page.locator('[data-cancel-summary]')).toContainText('Waiting for payment');
+    await page.getByLabel('Type CANCEL to confirm', { exact: true }).fill('CANCEL');
+    await page.getByRole('button', { name: 'Cancel order', exact: true }).click();
+    await expect(notice(page)).toHaveText(
+      'Your payment has just come through, so the order is confirmed. You can still cancel it.',
+    );
+    await expect(page.locator('[data-cancel-summary]')).toContainText('Confirmed');
+    await page.getByLabel('Type CANCEL to confirm', { exact: true }).fill('CANCEL');
+    await page.getByRole('button', { name: 'Cancel order', exact: true }).click();
+    await expect(notice(page)).toHaveText('Your order is cancelled.');
+    await expect(page.locator('[data-order-status]')).toHaveText('Cancelled');
+  });
+
   test('axe is clean on every sign-in page; nothing overflows', async ({ page, guard }) => {
     guard.allow(/status of 404/);
     guard.allow(/ERR_FAILED/);
@@ -564,7 +658,9 @@ test.describe('sign-in and the account with JavaScript', () => {
   // 12A A4: one walk of fourteen pages, two UI sign-ins and a UI address form used only as setup
   // ran past 30 s under load; now three tests that run side by side, set up through the API.
   test('axe is clean on every account page; nothing overflows', async ({ page, request }) => {
-    await signInByApi(page, await createCustomer(request));
+    const shopper = await createCustomer(request);
+    const order = encodeURIComponent(await addOrder(request, shopper.email, 'CONFIRMED'));
+    await signInByApi(page, shopper);
     const address = await addAddressByApi(page);
     for (const path of [
       '/account',
@@ -574,6 +670,8 @@ test.describe('sign-in and the account with JavaScript', () => {
       `/account/addresses/${address}`,
       '/account/security',
       '/account/orders',
+      `/account/orders/${order}`,
+      `/account/orders/${order}/cancel`,
     ]) {
       await page.goto(path);
       expect(await axe(page), path).toEqual([]);
@@ -586,6 +684,12 @@ test.describe('sign-in and the account with JavaScript', () => {
     await signInByApi(page, ASHA);
     await page.goto(`/account/orders/${encodeURIComponent(FIXTURE_ORDER)}`);
     expect(await axe(page), 'order detail').toEqual([]);
+    // BC-9: a delivered order's cancel page says why not.
+    await page.goto(`/account/orders/${encodeURIComponent(FIXTURE_ORDER)}/cancel`);
+    await expect(page.locator('[data-cancel-blocked]')).toHaveText(
+      'This order has been delivered. If something isn’t right, please contact us about a return.',
+    );
+    expect(await axe(page), 'cancel, refused').toEqual([]);
     await page.context().clearCookies({ name: 'cw_cus_at' });
     await page.route('**/api/v1/auth/refresh', (route) => route.abort());
     await page.goto('/account');

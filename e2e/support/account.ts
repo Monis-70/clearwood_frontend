@@ -84,3 +84,14 @@ export async function addAddressByApi(page: Page): Promise<string> {
 export async function cookie(context: BrowserContext, name: string): Promise<string | null> {
   return (await context.cookies()).find((entry) => entry.name === name)?.value ?? null;
 }
+
+/** BC-9: an order of this test's own customer, in the status it needs (the fake's control). */
+export async function addOrder(
+  request: APIRequestContext,
+  email: string,
+  status: 'CONFIRMED' | 'PENDING_PAYMENT' | 'SHIPPED',
+): Promise<string> {
+  const number = `CW/E2E/${randomUUID().slice(0, 8).toUpperCase()}`;
+  await steerAccount(request, { email, addOrder: { number, status } });
+  return number;
+}

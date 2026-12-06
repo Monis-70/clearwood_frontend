@@ -3,13 +3,19 @@ import type { Metadata } from 'next';
 import type { OrderAddressDto, OrderDto } from '@shared/types/order';
 
 import { AccountShell, quietLink } from '@/components/account/account-shell';
+import { CancelOrder } from '@/components/account/cancel-order';
 import { formatDate } from '@/components/account/order-card';
 import { PageNotice } from '@/components/account/page-notice';
 import { AccountMissing, AccountUnavailable, SigningInPage } from '@/components/account/states';
 import { SignInFirst } from '@/components/layout/page-message';
 import { accountState, resultOf } from '@/lib/account/page';
-import { accountOrderNumber } from '@/lib/account/paths';
-import { orderStatusWords, shipmentStatusWords } from '@/lib/account/words';
+import { accountOrderTarget } from '@/lib/account/paths';
+import {
+  cancelBlockedWords,
+  NOT_CANCELLABLE,
+  orderStatusWords,
+  shipmentStatusWords,
+} from '@/lib/account/words';
 import {
   hasTaxInvoice,
   readOrder,
@@ -18,16 +24,21 @@ import {
   type OrderShipment,
 } from '@/lib/data/account';
 import { formatPaise } from '@/lib/format/number';
-import { ACCOUNT_PATHS, orderPath } from '@/lib/urls';
+import { ACCOUNT_PATHS, orderCancelPath, orderPath } from '@/lib/urls';
 
 import Link from 'next/link';
 
 export const instant = false;
 
-export const metadata: Metadata = {
-  title: 'Order',
-  robots: { index: false, follow: false },
-};
+const ROBOTS = { index: false, follow: false } as const;
+
+/** The order, or its cancel page (BC-9): one catch-all, because a number carries `/`. */
+export async function generateMetadata({
+  params,
+}: PageProps<'/[device]/account/orders/[...orderNumber]'>): Promise<Metadata> {
+  const target = accountOrderTarget((await params).orderNumber);
+  return { title: target?.view === 'cancel' ? 'Cancel order' : 'Order', robots: ROBOTS };
+}
 
 const missing = (
   <AccountMissing
@@ -153,15 +164,33 @@ export default async function OrderPage({
   searchParams,
 }: PageProps<'/[device]/account/orders/[...orderNumber]'>) {
   const [{ orderNumber: segments }, search] = await Promise.all([params, searchParams]);
-  const number = accountOrderNumber(segments);
+  const target = accountOrderTarget(segments);
   // The proxy answers a malformed number with a real 404 (D65); this only guards the reads below.
-  if (!number) return missing;
-  const path = orderPath(number);
+  if (!target) return missing;
+  const { number } = target;
+  const cancelling = target.view === 'cancel';
+  const path = cancelling ? orderCancelPath(number) : orderPath(number);
   const state = await accountState(path);
   if (state.kind === 'refresh') return <SigningInPage next={path} />;
   if (state.kind === 'sign-in') return <SignInFirst href={state.href} />;
   if (state.kind === 'failed')
     return <AccountUnavailable retry={path} heading={`Order ${number}`} />;
+  const result = resultOf(search);
+  if (cancelling) {
+    // BC-9: the cancel page reads the order alone (its timeline, shipments and invoice are not
+    // shown there).
+    const order = await readOrder(state.session, number);
+    if (order.status === 'missing') return missing;
+    if (order.status === 'failed')
+      return <AccountUnavailable retry={path} heading={`Order ${number}`} />;
+    return (
+      <CancelOrder
+        order={order.data}
+        result={result}
+        refused={search.problem === NOT_CANCELLABLE}
+      />
+    );
+  }
   // Prompt 11 decision 8 (D62): its shipments, and whether an invoice is there to download.
   const [order, timeline, shipments, invoice] = await Promise.all([
     readOrder(state.session, number),
@@ -177,7 +206,9 @@ export default async function OrderPage({
   const steps =
     timeline.status === 'ok' ? timeline.data.filter((entry) => entry.isCustomerVisible) : [];
   const sent = shipments.status === 'ok' ? shipments.data : [];
-  const result = resultOf(search);
+  // BC-9: "Cancel order" only while the API says it can be; otherwise why not, where it helps.
+  const blocked = data.cancellable ? null : cancelBlockedWords(data.cancelBlockedReason, 'order');
+  const invoiceProblem = result.problem === 'invoice';
   return (
     <AccountShell
       current="orders"
@@ -188,8 +219,9 @@ export default async function OrderPage({
       }
       notice={
         <PageNotice
-          text={result.problem === 'invoice' ? result.message : null}
-          tone={result.problem === 'invoice' ? 'problem' : 'done'}
+          text={invoiceProblem ? result.message : result.text}
+          tone={invoiceProblem ? 'problem' : 'done'}
+          signedIn={result.signedIn}
         />
       }
     >
@@ -202,6 +234,25 @@ export default async function OrderPage({
             {orderStatusWords(data.status)}
           </p>
           {placed ? <p className="text-small text-ink-soft">Placed {placed}</p> : null}
+          {data.cancellable ? (
+            <p className="mt-3">
+              <Link
+                href={orderCancelPath(data.orderNumber)}
+                prefetch={false}
+                className={quietLink}
+                data-cancel-link=""
+              >
+                Cancel order
+              </Link>
+            </p>
+          ) : blocked ? (
+            <p
+              className="mt-3 max-w-xl text-body text-ink-soft"
+              data-cancel-blocked={data.cancelBlockedReason}
+            >
+              {blocked}
+            </p>
+          ) : null}
           {steps.length > 0 ? (
             <ol
               className="mt-4 flex flex-col gap-2 border-l border-line pl-4"

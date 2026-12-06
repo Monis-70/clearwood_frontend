@@ -1,3 +1,4 @@
+import type { CancelBlockedReason } from '@shared/enums';
 import type { CartMergeReportDto } from '@shared/types/cart';
 
 import { plural } from '@/lib/format/number';
@@ -22,6 +23,8 @@ export const ACCOUNT_DONE = {
   'otp-sent': 'We’ve sent you a code. Enter it below to sign in.',
   // A-001: the code step of a new email or mobile number (12B-1).
   'contact-code-sent': 'We’ve sent you a new code. Enter it below.',
+  // BC-9 (backend `3fab82c`): the shopper's own cancel.
+  cancelled: 'Your order is cancelled.',
 } as const;
 export type AccountDone = keyof typeof ACCOUNT_DONE;
 
@@ -56,6 +59,8 @@ export const ACCOUNT_PROBLEM = {
   // A-016 (backend `dcd74fa`): a cancel crossed a payment that had just come through.
   'payment-arrived':
     'Your payment has just come through, so the order is confirmed. You can still cancel it.',
+  // BC-9: the cancel page's typed confirmation (ours: the API asks for none).
+  'cancel-confirm': 'Please type CANCEL to confirm.',
   invoice: 'We couldn’t open your invoice just now. Please try again in a moment.',
   'not-found': 'We couldn’t find that. It may have been removed.',
   'session-ended': 'Your session has ended. Please sign in again.',
@@ -208,6 +213,54 @@ export const ORDER_STATUS_WORDS: Record<string, string> = {
 
 export const orderStatusWords = (status: string): string =>
   ORDER_STATUS_WORDS[status] ?? 'In progress';
+
+/** BC-9: what the shopper types to cancel an order (any case, spaces trimmed). */
+export const CANCEL_CONFIRMATION = 'CANCEL';
+/** BC-9: the note a cancel may carry (`orderCancelSchema`: at most 500 characters). */
+export const CANCEL_NOTE_MAX = 500;
+/**
+ * BC-9: the cancel page's address after the API refused (409 ORDER_NOT_CANCELLABLE): not one of
+ * our problem codes, because its words depend on the reason the page reads from the order again.
+ */
+export const NOT_CANCELLABLE = 'not-cancellable';
+
+/**
+ * BC-9 (backend `3fab82c`): why an order cannot be cancelled online, by `cancelBlockedReason`,
+ * in the handoff's words. NOT_PLACED never reaches a shopper (drafts are not listed); it has
+ * words only so every reason has some.
+ */
+export const CANCEL_BLOCKED_WORDS: Record<CancelBlockedReason, string> = {
+  NOT_PLACED: 'This order was never placed, so there is nothing to cancel.',
+  PAYMENT_FAILED: 'This order is waiting for payment and will close by itself if none arrives.',
+  DISPATCHED:
+    'This order is already with our courier, or about to be, so it can’t be cancelled online. Please contact us and we’ll help.',
+  DELIVERED:
+    'This order has been delivered. If something isn’t right, please contact us about a return.',
+  REFUNDED: 'This order has been refunded.',
+  CANCELLED: 'This order is already cancelled.',
+  EXPIRED: 'This order expired before it was paid.',
+};
+
+/**
+ * The reasons the order page says beside its status: the ones that add to it (what to do, or why
+ * it will close). CANCELLED, REFUNDED and EXPIRED repeat the status line, so only the cancel page
+ * says them (where a refused cancel lands).
+ */
+const SAID_ON_THE_ORDER: ReadonlySet<CancelBlockedReason> = new Set([
+  'DISPATCHED',
+  'DELIVERED',
+  'PAYMENT_FAILED',
+]);
+
+/** The words for a reason, on the order page (`order`) or on the cancel page. */
+export function cancelBlockedWords(
+  reason: CancelBlockedReason | null,
+  where: 'order' | 'cancel' = 'cancel',
+): string | null {
+  if (!reason) return null;
+  if (where === 'order' && !SAID_ON_THE_ORDER.has(reason)) return null;
+  return CANCEL_BLOCKED_WORDS[reason] ?? null;
+}
 
 /** Prompt 11 decision 8: a shipment's status (`SHIPMENT_STATUSES`) as the shopper reads it. */
 export const SHIPMENT_STATUS_WORDS: Record<string, string> = {
