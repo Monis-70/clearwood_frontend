@@ -40,13 +40,13 @@ export default defineConfig({
       name: 'desktop',
       use: { ...devices['Desktop Edge'], channel, viewport: { width: 1440, height: 900 } },
       grepInvert: /@mobile/,
-      testIgnore: /cms-home\.spec\.ts/,
+      testIgnore: /(cms-home|otp-off)\.spec\.ts/,
     },
     {
       name: 'mobile',
       use: { ...devices['Pixel 7'], channel, defaultBrowserType: 'chromium' },
       grep: /@mobile/,
-      testIgnore: /cms-home\.spec\.ts/,
+      testIgnore: /(cms-home|otp-off)\.spec\.ts/,
     },
     {
       // Prompt 07: switches the fake API to its CMS home (and stores, and the cancellation page),
@@ -54,6 +54,14 @@ export default defineConfig({
       name: 'cms',
       dependencies: ['desktop', 'mobile'],
       testMatch: /cms-home\.spec\.ts/,
+      use: { ...devices['Desktop Edge'], channel, viewport: { width: 1440, height: 900 } },
+    },
+    {
+      // 12B-1 (A-001): `/version` reports the log OTP driver (one-time codes off) for every page,
+      // so it runs last, after the `cms` project, and switches back at the end.
+      name: 'otp-off',
+      dependencies: ['cms'],
+      testMatch: /otp-off\.spec\.ts/,
       use: { ...devices['Desktop Edge'], channel, viewport: { width: 1440, height: 900 } },
     },
   ],

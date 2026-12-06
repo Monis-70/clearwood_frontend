@@ -11,6 +11,7 @@ import {
   helpCategory,
   helpOverview,
   resolvePage,
+  scenario,
   stores,
 } from './cms';
 import {
@@ -62,7 +63,8 @@ const ok = (data: unknown) => ({ status: 200, data });
 const routes: Record<string, Route> = {
   '/health': () => ok({ status: 'ok' }),
   '/ready': () => ok({ status: 'ready', dependencies: {} }),
-  [`${API}/version`]: () => ok(version),
+  // 12B-1 (A-001): the `otp-off` project switches the OTP driver to `log` (`POST /__control`).
+  [`${API}/version`]: () => ok({ ...version, drivers: { ...version.drivers, otp: scenario.otp } }),
   [`${API}/settings/public`]: () => ok(settings),
   [`${API}/catalog/categories/tree`]: () => ok(tree),
   [`${API}/content/announcement`]: () => ok(announcement),
@@ -312,7 +314,8 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
     }
     return answer();
   }
-  // Prompt 07: the CMS scenario and the fake clock (used by the `cms` Playwright project only).
+  // Prompt 07: the CMS scenario and the fake clock (the `cms` Playwright project); 12B-1: the OTP
+  // driver `/version` reports (the `otp-off` project).
   if (url.pathname === '/__control' && request.method === 'POST') {
     void readJson(request).then((body) => send(response, 200, control(body)));
     return;

@@ -8,14 +8,21 @@ import { cards, collections, home as fallbackHome, tree } from './fixtures';
  * only. The CMS home, the stores and the cancellation page sit behind a scenario switch
  * (`POST /__control`), used by the `cms` Playwright project after every other project has run,
  * so the existing baselines (the fallback home, the footer, the made-to-order product) never
- * change. A fake clock offset moves "now" for block windows.
+ * change. A fake clock offset moves "now" for block windows. 12B-1 (A-001): the same switch sets
+ * the OTP driver `/version` reports (`log`, as a stack without SMS), for the `otp-off` project,
+ * which runs after the `cms` one.
  */
 
-export const scenario = { home: 'fallback' as 'fallback' | 'cms', clockOffsetMs: 0 };
+export const scenario = {
+  home: 'fallback' as 'fallback' | 'cms',
+  clockOffsetMs: 0,
+  otp: 'sms' as 'sms' | 'log',
+};
 
 export function control(body: Record<string, unknown>) {
   if (body.home === 'fallback' || body.home === 'cms') scenario.home = body.home;
   if (typeof body.clockOffsetMs === 'number') scenario.clockOffsetMs = body.clockOffsetMs;
+  if (body.otp === 'sms' || body.otp === 'log') scenario.otp = body.otp;
   return { ...scenario };
 }
 
