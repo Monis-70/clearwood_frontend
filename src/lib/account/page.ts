@@ -41,6 +41,7 @@ export function flagged(result: PageResult, form: string, field: string) {
 export function resultOf(search: Search): PageResult {
   const welcome = one(search.welcome);
   const codes = parseMergeCodes(welcome);
+  const tokens = (welcome ?? '').split('.');
   const done = one(search.done);
   const problem = one(search.problem);
   const field = one(search.field);
@@ -48,7 +49,7 @@ export function resultOf(search: Search): PageResult {
   const limit = Number.isInteger(max) && max > 0 && max < 10_000 ? max : null;
   return {
     text: codes
-      ? welcomeWords(codes, (welcome ?? '').split('.').includes('new'))
+      ? welcomeWords(codes, tokens.includes('new'), tokens.includes('claimed'))
       : isAccountDone(done)
         ? ACCOUNT_DONE[done]
         : null,

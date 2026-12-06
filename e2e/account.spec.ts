@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 
 import type { Page } from '@playwright/test';
@@ -248,6 +249,37 @@ test.describe('sign-in and the account without JavaScript', () => {
         `/account/login?next=${encodeURIComponent(path)}`,
       );
     }
+  });
+
+  test('a new email is saved only with the code sent to it (A-001)', async ({ page, request }) => {
+    const shopper = await createCustomer(request);
+    await signInByApi(page, shopper);
+    await page.goto('/account/profile');
+    const fresh = `e2e-new-${randomUUID().slice(0, 12)}@example.com`;
+    await page.getByLabel('Email', { exact: true }).fill(fresh);
+    await page.getByRole('button', { name: 'Save my details' }).click();
+    await page.waitForURL(
+      (url) => url.pathname === '/account/profile' && url.searchParams.get('confirm') === 'email',
+    );
+    expect(new URL(page.url()).searchParams.get('email')).toBe(fresh);
+    const step = page.locator('[data-contact-step]');
+    await expect(step.getByRole('heading', { level: 2 })).toHaveText('Confirm your new email');
+    await expect(step).toContainText(
+      'To change your email or mobile number, we need to confirm it’s yours with a code sent to the new one.',
+    );
+    const code = step.getByLabel(`Code sent to ${fresh}`);
+    await code.fill('000000');
+    await step.getByRole('button', { name: 'Confirm' }).click();
+    await expect(problem(page, 'contact')).toHaveText(
+      'That code isn’t right or has expired. Please try again, or ask for a new code.',
+    );
+    await expect(code).toHaveAttribute('aria-invalid', 'true');
+    await code.fill(await outbox(request, fresh));
+    await step.getByRole('button', { name: 'Confirm' }).click();
+    await expect(page).toHaveURL(/\/account\/profile\?done=profile$/);
+    await expect(notice(page)).toHaveText('Your details are saved.');
+    await expect(page.getByLabel('Email', { exact: true })).toHaveValue(fresh);
+    await expect(page.locator('[data-contact-step]')).toHaveCount(0);
   });
 });
 
@@ -608,5 +640,29 @@ test.describe('sign-in and the account with JavaScript', () => {
       expect(cache ?? '', path).not.toMatch(/public|s-maxage/);
       expect(cache ?? '', path).toMatch(/no-store|private/);
     }
+  });
+
+  test('a code sign-in that claims an account nobody proved says what it did (A-001)', async ({
+    page,
+    request,
+  }) => {
+    const email = `e2e-claim-${randomUUID().slice(0, 12)}@example.com`;
+    await steerAccount(request, { unproven: email });
+    await page.goto('/account/otp');
+    await page.getByLabel('Email or mobile number', { exact: true }).fill(email);
+    await page.getByRole('button', { name: 'Send the code' }).click();
+    await expect(page.getByLabel('Code', { exact: true })).toBeVisible();
+    await page.getByLabel('Code', { exact: true }).fill(await outbox(request, email));
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    // With JavaScript the notice drops `?welcome=claimed` from the address once shown (D55).
+    await page.waitForURL((url) => url.pathname === '/account');
+    await expect(notice(page)).toHaveText(
+      'You’re signed in. For your safety we signed you out everywhere else and removed the old password. You can choose a new one in Security.',
+    );
+    // The password set before the claim no longer signs in.
+    const old = await request.post(`${FAKE_API}/api/v1/auth/login`, {
+      data: { identifier: email, password: ASHA.password },
+    });
+    expect(old.status()).toBe(401);
   });
 });

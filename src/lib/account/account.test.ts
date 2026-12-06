@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { sessionFrom } from '@/lib/api/personal';
 import { server } from '@/tests/msw';
 
+import { contactStepOf, contactStepPath, contactStepTitle } from './contact';
 import { isPersonalPath, loginPath, safeNext } from './next';
+import { resultOf } from './page';
 import { resolveCustomer } from './session';
 import {
   accountProblemOf,
@@ -114,6 +116,60 @@ describe('account words (lead decisions 6 and 7)', () => {
     const wrong = { status: 400, code: 'OTP_INVALID', details: { attemptsRemaining: 4 } };
     expect(accountProblemOf(wrong, 'otp-verify')).toBe('otp-code');
     expect(accountProblemOf(wrong, 'contact')).toBe('otp-code');
+  });
+
+  it('says A-001’s answers: a claimed sign-in, a password left out, a new email or number', () => {
+    const claimed =
+      'You’re signed in. For your safety we signed you out everywhere else and removed the old password. You can choose a new one in Security.';
+    expect(welcomeWords([], false, true)).toBe(claimed);
+    expect(resultOf({ welcome: 'claimed' }).text).toBe(claimed);
+    expect(resultOf({ welcome: 'claimed.saved' }).text).toBe(
+      `${claimed} The pieces you saved are in your wishlist.`,
+    );
+    // A new account is never "claimed": its own welcome wins.
+    expect(welcomeWords([], true, true)).toBe('Welcome to ClearWood. Your account is ready.');
+    expect(accountProblemOf({ status: 422, code: 'PASSWORD_REQUIRED' }, 'register')).toBe(
+      'password-required',
+    );
+    expect(problemText('password-required')).toBe(
+      'Please choose a password to create your account.',
+    );
+    const verify = {
+      status: 422,
+      code: 'CONTACT_VERIFICATION_REQUIRED',
+      details: { field: 'email', purpose: 'CONTACT_CHANGE' },
+    };
+    expect(accountProblemOf(verify, 'profile')).toBe('contact-verify');
+    expect(problemText('contact-verify')).toBe(
+      'To change your email or mobile number, we need to confirm it’s yours with a code sent to the new one.',
+    );
+    expect(problemText('contact-change-off')).toBe(
+      'Changing your email or mobile number isn’t available online right now. Please contact us and we’ll help.',
+    );
+    expect(accountProblemOf({ status: 409, code: 'CONFLICT' }, 'contact')).toBe('contact-taken');
+  });
+
+  it('opens the contact step only for well-formed details named in the address', () => {
+    expect(contactStepOf({ confirm: 'email', email: 'New@Example.com' })).toEqual({
+      email: 'new@example.com',
+      phone: null,
+    });
+    expect(
+      contactStepOf({ confirm: 'email.phone', email: 'new@example.com', phone: '919812345678' }),
+    ).toEqual({ email: 'new@example.com', phone: '919812345678' });
+    expect(contactStepOf({ email: 'new@example.com' })).toBeNull();
+    expect(contactStepOf({ confirm: 'email', email: '<b>@x' })).toBeNull();
+    expect(contactStepOf({ confirm: 'phone', phone: '0123' })).toBeNull();
+    expect(contactStepOf({ confirm: 'phone', phone: ['919812345678'] })).toBeNull();
+    expect(contactStepPath({ email: 'new@example.com', phone: '919812345678' })).toBe(
+      '/account/profile?confirm=email.phone&email=new%40example.com&phone=919812345678',
+    );
+    expect(contactStepTitle({ email: 'new@example.com', phone: null })).toBe(
+      'Confirm your new email',
+    );
+    expect(contactStepTitle({ email: null, phone: '919812345678' })).toBe(
+      'Confirm your new mobile number',
+    );
   });
 
   it('turns a merge report into codes, never numbers', () => {

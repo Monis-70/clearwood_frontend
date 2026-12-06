@@ -20,6 +20,8 @@ export const ACCOUNT_DONE = {
     'If an account uses that email, we’ve sent it a link to choose a new password. The link works for a limited time.',
   reset: 'Your password is reset. Please sign in with the new one.',
   'otp-sent': 'We’ve sent you a code. Enter it below to sign in.',
+  // A-001: the code step of a new email or mobile number (12B-1).
+  'contact-code-sent': 'We’ve sent you a new code. Enter it below.',
 } as const;
 export type AccountDone = keyof typeof ACCOUNT_DONE;
 
@@ -34,6 +36,13 @@ export const ACCOUNT_PROBLEM = {
   'contact-taken': 'We couldn’t save that email or phone number. Please check it, or use another.',
   'password-weak':
     'Please choose a stronger password: at least 10 characters, not a common password, and not your email or phone number.',
+  // A-001 (backend `dcd74fa`): the register form always sends a password; said if it ever doesn't.
+  'password-required': 'Please choose a password to create your account.',
+  // A-001: a new email or mobile number needs a code sent to it (12B-1).
+  'contact-verify':
+    'To change your email or mobile number, we need to confirm it’s yours with a code sent to the new one.',
+  'contact-change-off':
+    'Changing your email or mobile number isn’t available online right now. Please contact us and we’ll help.',
   'current-password': 'Your current password isn’t right. Please try again.',
   invalid: 'Please check the details below and try again.',
   'reset-token': 'This link has expired or was already used. Please ask for a new one.',
@@ -83,6 +92,9 @@ export function accountProblemOf(error: unknown, action?: string): AccountProble
   if (code === 'OTP_ATTEMPTS_EXCEEDED') return 'otp-attempts';
   if (code === 'OTP_RATE_LIMITED') return 'otp-requests';
   if (code === 'OTP_INVALID') return 'otp-code';
+  // A-001: a register without a password; a new email or phone number without its code.
+  if (code === 'PASSWORD_REQUIRED') return 'password-required';
+  if (code === 'CONTACT_VERIFICATION_REQUIRED') return 'contact-verify';
   if (status === 429 || code === 'RATE_LIMITED' || code === 'RATE_LIMITED_PROXY') {
     return 'rate-limited';
   }
@@ -96,7 +108,9 @@ export function accountProblemOf(error: unknown, action?: string): AccountProble
   if (code === 'STALE_RESOURCE' || (status === 409 && action?.startsWith('address'))) {
     return 'address-conflict';
   }
-  if (status === 409) return action === 'profile' ? 'contact-taken' : 'exists';
+  if (status === 409) {
+    return action === 'profile' || action === 'contact' ? 'contact-taken' : 'exists';
+  }
   if (code === 'TOKEN_REUSE') return 'signed-out-safety';
   if (
     status === 401 &&
@@ -151,9 +165,17 @@ export function parseMergeCodes(value: unknown): MergeCode[] | null {
   return MERGE_ORDER.filter((code) => asked.has(code));
 }
 
-export function welcomeWords(codes: readonly MergeCode[], isNew = false): string {
+/**
+ * A-001 (backend `dcd74fa`): a one-time code that was the first proof of anything on its account
+ * claims it (`claimed: true`): every other session is signed out, and the password and any
+ * unproven contact detail are removed. Said instead of "Welcome back".
+ */
+export const CLAIMED_WORDS =
+  'You’re signed in. For your safety we signed you out everywhere else and removed the old password. You can choose a new one in Security.';
+
+export function welcomeWords(codes: readonly MergeCode[], isNew = false, claimed = false): string {
   return [
-    isNew ? ACCOUNT_DONE.registered : ACCOUNT_DONE['signed-in'],
+    isNew ? ACCOUNT_DONE.registered : claimed ? CLAIMED_WORDS : ACCOUNT_DONE['signed-in'],
     ...codes.map((code) => MERGE_WORDS[code]),
   ].join(' ');
 }

@@ -34,13 +34,13 @@ const SIGNED_IN = [
   'cw_cus_rt=new-refresh; Path=/never; Expires=Sat, 02 Jan 2100 00:00:00 GMT; HttpOnly; SameSite=Lax',
   'cw_cus_csrf=new-csrf; Path=/never; Expires=Sat, 02 Jan 2100 00:00:00 GMT; SameSite=Lax',
 ];
-const loginAnswer = () => {
+const loginAnswer = (extra: Record<string, unknown> = {}) => {
   const headers = new Headers();
   for (const cookie of SIGNED_IN) headers.append('set-cookie', cookie);
   return HttpResponse.json(
     {
       success: true,
-      data: { customer: { id: 'c1' }, tokens: { accessToken: 'x', expiresIn: 900 } },
+      data: { customer: { id: 'c1' }, tokens: { accessToken: 'x', expiresIn: 900 }, ...extra },
       meta: null,
     },
     { headers },
@@ -283,5 +283,168 @@ describe('the account forms', () => {
     );
     const ended = await handleAccountForm(post(fields), 'account', 'password');
     expect(ended.headers.get('location')).toBe('/account/security');
+  });
+});
+
+describe('the backend’s Phase 1 answers (Prompt 12B-1: A-001, A-002)', () => {
+  const live = () => ok({ drivers: { mail: 'log', otp: 'sms' } });
+  const signedInJar = () => [
+    { name: 'cw_cus_at', value: 'a.b.c' },
+    { name: 'cw_cus_csrf', value: 'tok' },
+  ];
+  const current = {
+    id: 'c1',
+    name: 'Asha Rao',
+    email: 'asha@example.com',
+    phone: '919876543210',
+    marketingOptIn: false,
+    acceptsWhatsapp: true,
+  };
+  const profile = { name: 'Asha R', phone: '919876543210', acceptsWhatsapp: 'on' };
+  const step = '/account/profile?confirm=email&email=new%40example.com';
+
+  it('a code sign-in that claimed its account says so; one that made an account welcomes it', async () => {
+    const answers = [
+      loginAnswer({ claimed: true, isNewAccount: false }),
+      loginAnswer({ claimed: false, isNewAccount: true }),
+    ];
+    server.use(
+      http.get(`${API}/version`, live),
+      http.post(`${API}/auth/otp/verify`, () => answers.shift()),
+    );
+    const fields = { destination: 'meera@example.com', code: '246810' };
+    const claimed = await handleAccountForm(post(fields), 'auth', 'otp-verify');
+    expect(claimed.headers.get('location')).toBe('/account?welcome=claimed');
+    const made = await handleAccountForm(post(fields), 'auth', 'otp-verify');
+    expect(made.headers.get('location')).toBe('/account?welcome=new');
+  });
+
+  it('register without a password (never from our form) names the password', async () => {
+    server.use(http.post(`${API}/auth/register`, () => fail(422, 'PASSWORD_REQUIRED')));
+    const response = await handleAccountForm(
+      post({ name: 'Asha Rao', email: 'asha@example.com', password: SECRET }),
+      'auth',
+      'register',
+    );
+    expect(response.headers.get('location')).toBe(
+      '/account/register?problem=password-required&field=password',
+    );
+  });
+
+  it('a new email: the rest is saved, a code goes to the new address, the page asks for it', async () => {
+    jar = signedInJar();
+    const patches: unknown[] = [];
+    const requests: Array<{ body: unknown; cookie: string | null }> = [];
+    server.use(
+      http.get(`${API}/version`, live),
+      http.get(`${API}/auth/me`, () => ok({ customer: current })),
+      http.patch(`${API}/auth/me`, async ({ request }) => {
+        patches.push(await request.json());
+        return patches.length === 1
+          ? fail(422, 'CONTACT_VERIFICATION_REQUIRED', {
+              field: 'email',
+              purpose: 'CONTACT_CHANGE',
+            })
+          : ok({ customer: current });
+      }),
+      http.post(`${API}/auth/otp/request`, async ({ request }) => {
+        requests.push({ body: await request.json(), cookie: request.headers.get('cookie') });
+        return ok({ destination: 'ne•••om', channel: 'EMAIL', expiresInSeconds: 300 });
+      }),
+    );
+    const response = await handleAccountForm(
+      post({ ...profile, email: 'New@Example.com' }, { json: true }),
+      'account',
+      'profile',
+    );
+    expect(await response.json()).toEqual({ ok: true, location: step, expiresIn: null });
+    expect(patches).toEqual([
+      {
+        name: 'Asha R',
+        email: 'new@example.com',
+        phone: '919876543210',
+        marketingOptIn: false,
+        acceptsWhatsapp: true,
+      },
+      { name: 'Asha R', marketingOptIn: false, acceptsWhatsapp: true },
+    ]);
+    expect(requests).toEqual([
+      { body: { email: 'new@example.com', purpose: 'CONTACT_CHANGE' }, cookie: null },
+    ]);
+  });
+
+  it('while one-time codes are off, a new email is refused in words and nothing is asked', async () => {
+    jar = signedInJar();
+    let patches = 0;
+    server.use(
+      http.get(`${API}/version`, () => ok({ drivers: { mail: 'log', otp: 'log' } })),
+      http.get(`${API}/auth/me`, () => ok({ customer: { ...current, name: 'Asha R' } })),
+      http.patch(`${API}/auth/me`, () => {
+        patches += 1;
+        return fail(422, 'CONTACT_VERIFICATION_REQUIRED', { field: 'email' });
+      }),
+    );
+    const response = await handleAccountForm(
+      post({ ...profile, email: 'new@example.com' }),
+      'account',
+      'profile',
+    );
+    expect(response.headers.get('location')).toBe(
+      '/account/profile?problem=contact-change-off&field=email',
+    );
+    // Nothing else changed, so nothing else was saved; no code was asked for (no handler).
+    expect(patches).toBe(1);
+  });
+
+  it('the code step: a missing or wrong code names its field, the last guess is said, the right one saves', async () => {
+    jar = signedInJar();
+    const bodies: unknown[] = [];
+    const answers = [
+      fail(400, 'OTP_INVALID', { attemptsRemaining: 4 }),
+      fail(429, 'OTP_ATTEMPTS_EXCEEDED'),
+      ok({ customer: current }),
+    ];
+    server.use(
+      http.patch(`${API}/auth/me`, async ({ request }) => {
+        bodies.push(await request.json());
+        return answers.shift();
+      }),
+    );
+    const send = (code: string) =>
+      handleAccountForm(post({ email: 'new@example.com', emailCode: code }), 'account', 'contact');
+    expect((await send('')).headers.get('location')).toBe(
+      `${step}&problem=otp-code&field=emailCode`,
+    );
+    expect((await send('000000')).headers.get('location')).toBe(
+      `${step}&problem=otp-code&field=emailCode`,
+    );
+    expect((await send('111111')).headers.get('location')).toBe(`${step}&problem=otp-attempts`);
+    expect((await send('246810')).headers.get('location')).toBe('/account/profile?done=profile');
+    expect(bodies).toHaveLength(3);
+    expect(bodies[2]).toEqual({ email: 'new@example.com', emailCode: '246810' });
+    const forged = await handleAccountForm(
+      post({ email: 'not an email', emailCode: '246810' }),
+      'account',
+      'contact',
+    );
+    expect(forged.headers.get('location')).toBe('/account/profile?problem=invalid');
+  });
+
+  it('sends a new code; one sent a moment ago still stands; too many codes are said', async () => {
+    jar = signedInJar();
+    const answers = [
+      ok({ destination: 'ne•••om', channel: 'EMAIL' }),
+      fail(429, 'OTP_RESEND_TOO_SOON', { resendAfterSeconds: 30 }),
+      fail(429, 'OTP_RATE_LIMITED'),
+    ];
+    server.use(
+      http.get(`${API}/version`, live),
+      http.post(`${API}/auth/otp/request`, () => answers.shift()),
+    );
+    const resend = () =>
+      handleAccountForm(post({ email: 'new@example.com' }), 'account', 'contact-code');
+    expect((await resend()).headers.get('location')).toBe(`${step}&done=contact-code-sent`);
+    expect((await resend()).headers.get('location')).toBe(`${step}&done=contact-code-sent`);
+    expect((await resend()).headers.get('location')).toBe(`${step}&problem=otp-requests`);
   });
 });

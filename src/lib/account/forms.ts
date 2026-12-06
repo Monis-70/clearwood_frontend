@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 
 import { findIndianState, INDIAN_PHONE_PATTERN, INDIAN_PINCODE_PATTERN } from '@shared/constants';
 import type { CartMergeReportDto } from '@shared/types/cart';
-import type { CustomerLoginResponse } from '@shared/types/auth';
+import type { CustomerDto, CustomerLoginResponse } from '@shared/types/auth';
 
 import type { EndpointDef } from '@/lib/api/endpoint';
 import { accountRoutes, authRoutes, cartRoutes } from '@/lib/api/endpoints';
@@ -17,7 +17,9 @@ import {
   type PersonalSession,
 } from '@/lib/api/personal';
 import { isSameOrigin } from '@/lib/cart/forms';
+import { isLive } from '@/lib/data/capabilities';
 
+import { contactEmail, contactPhone, contactStepPath, type ContactStep } from './contact';
 import { isPersonalPath, safeNext } from './next';
 import {
   accountProblemOf,
@@ -49,6 +51,8 @@ export const AUTH_ACTIONS = [
 ] as const;
 export const ACCOUNT_ACTIONS = [
   'profile',
+  'contact',
+  'contact-code',
   'password',
   'address-create',
   'address-update',
@@ -146,7 +150,11 @@ async function signIn(
     }
   }
   const target = safeNext(next);
-  const welcome = [isNew ? 'new' : null, ...codes].filter(Boolean).join('.') || '1';
+  // A-001: an OTP sign-in can make an account (`isNewAccount`) or claim one (`claimed`).
+  const created = isNew || signed.data?.isNewAccount === true;
+  const claimed = !created && signed.data?.claimed === true;
+  const welcome =
+    [created ? 'new' : null, claimed ? 'claimed' : null, ...codes].filter(Boolean).join('.') || '1';
   return {
     location: isPersonalPath(target) ? withQuery(target, { welcome }) : target,
     setCookies,
@@ -209,7 +217,8 @@ async function authOutcome(action: string, fields: Fields): Promise<Outcome> {
         const problem = accountProblemOf(error, 'register');
         return {
           ...fail(PAGE.register, problem),
-          field: problem === 'password-weak' ? 'password' : undefined,
+          field:
+            problem === 'password-weak' || problem === 'password-required' ? 'password' : undefined,
         };
       }
     }
@@ -304,6 +313,117 @@ async function authOutcome(action: string, fields: Fields): Promise<Outcome> {
     default:
       return fail(PAGE.login, 'failed');
   }
+}
+
+/* ------------------------------------------------------------------ a new email or phone (A-001) */
+
+interface ProfileBody {
+  name: string;
+  email?: string;
+  phone?: string;
+  marketingOptIn: boolean;
+  acceptsWhatsapp: boolean;
+}
+
+const errorCode = (error: unknown) => (error as { code?: unknown } | null)?.code;
+const failAt = (path: string, problem: AccountProblem): Outcome => ({
+  location: withQuery(path, { problem }),
+  setCookies: [],
+  problem,
+});
+/** An ended session goes back to its page, which signs in again in the browser (D54). */
+const ended = (path: string): Outcome => ({
+  location: path,
+  setCookies: [],
+  problem: 'session-ended',
+});
+
+/** The new details a code-step form names (hidden fields), checked like the address. */
+function contactOf(fields: Fields): ContactStep | null {
+  const step = { email: contactEmail(fields.email), phone: contactPhone(fields.phone) };
+  return step.email || step.phone ? step : null;
+}
+
+/**
+ * Sends a CONTACT_CHANGE code to each new detail. A code sent a moment ago still stands
+ * (`OTP_RESEND_TOO_SOON`), so that is no failure. `null` once every code is out.
+ */
+async function sendContactCodes(
+  session: PersonalSession,
+  step: ContactStep,
+  back: string,
+): Promise<Outcome | null> {
+  const destinations: Array<{ email: string } | { phone: string }> = [];
+  if (step.email) destinations.push({ email: step.email });
+  if (step.phone) destinations.push({ phone: step.phone });
+  for (const destination of destinations) {
+    try {
+      await personalRequest<unknown>(authRoutes.otpRequest, anonymousSession(session), {
+        body: { ...destination, purpose: 'CONTACT_CHANGE' },
+      });
+    } catch (error) {
+      if (errorCode(error) === 'OTP_RESEND_TOO_SOON') continue;
+      const problem = accountProblemOf(error, 'contact-code');
+      return failAt(back, problem === 'unavailable' ? 'contact-change-off' : problem);
+    }
+  }
+  return null;
+}
+
+/**
+ * The profile was refused for a new email or phone without its code (A-001). Whatever needs no
+ * proof is saved now. With one-time codes live, a code goes to each new detail and the page asks
+ * for them (`?confirm=`); without, nothing can prove a new detail, and the page says so.
+ */
+async function contactChange(
+  session: PersonalSession,
+  body: ProfileBody,
+  error: unknown,
+): Promise<Outcome> {
+  const field =
+    (error as { details?: { field?: unknown } | null }).details?.field === 'phone'
+      ? 'phone'
+      : 'email';
+  const refused = (failure: unknown) => {
+    const problem = accountProblemOf(failure, 'profile');
+    return problem === 'session-ended' ? ended(PAGE.profile) : failAt(PAGE.profile, problem);
+  };
+  let current: CustomerDto;
+  try {
+    current = (await personalRequest<{ customer: CustomerDto }>(authRoutes.me, session)).data
+      .customer;
+  } catch (failure) {
+    return refused(failure);
+  }
+  const step: ContactStep = {
+    email: body.email && body.email !== (current.email ?? '').toLowerCase() ? body.email : null,
+    phone: body.phone && body.phone !== current.phone ? body.phone : null,
+  };
+  if (
+    body.name !== current.name ||
+    body.marketingOptIn !== current.marketingOptIn ||
+    body.acceptsWhatsapp !== current.acceptsWhatsapp
+  ) {
+    try {
+      await personalRequest(authRoutes.updateMe, session, {
+        body: {
+          name: body.name,
+          marketingOptIn: body.marketingOptIn,
+          acceptsWhatsapp: body.acceptsWhatsapp,
+        },
+      });
+    } catch (failure) {
+      return refused(failure);
+    }
+  }
+  if (!(await isLive('otp'))) return { ...failAt(PAGE.profile, 'contact-change-off'), field };
+  if (!step.email && !step.phone) return { ...failAt(PAGE.profile, 'contact-verify'), field };
+  return (
+    (await sendContactCodes(session, step, PAGE.profile)) ?? {
+      location: contactStepPath(step),
+      setCookies: [],
+    }
+  );
 }
 
 /* ------------------------------------------------------------------ the account */
@@ -408,20 +528,63 @@ async function accountOutcome(action: string, fields: Fields): Promise<Outcome> 
           field: !name ? 'name' : address === null ? 'email' : 'phone',
         };
       }
-      return call(
-        PAGE.profile,
-        'profile',
-        () =>
-          personalRequest(authRoutes.updateMe, session, {
-            body: {
-              name,
-              ...(address ? { email: address } : {}),
-              ...(mobile ? { phone: mobile } : {}),
-              marketingOptIn: checked(fields.marketingOptIn),
-              acceptsWhatsapp: checked(fields.acceptsWhatsapp),
-            },
-          }),
-        'profile',
+      const body: ProfileBody = {
+        name,
+        ...(address ? { email: address } : {}),
+        ...(mobile ? { phone: mobile } : {}),
+        marketingOptIn: checked(fields.marketingOptIn),
+        acceptsWhatsapp: checked(fields.acceptsWhatsapp),
+      };
+      try {
+        await personalRequest(authRoutes.updateMe, session, { body });
+        return { location: done(PAGE.profile, 'profile'), setCookies: [] };
+      } catch (error) {
+        if (errorCode(error) === 'CONTACT_VERIFICATION_REQUIRED') {
+          return contactChange(session, body, error);
+        }
+        const problem = accountProblemOf(error, 'profile');
+        return problem === 'session-ended' ? ended(PAGE.profile) : fail(PAGE.profile, problem);
+      }
+    }
+    case 'contact': {
+      // A-001: the codes sent to the new details, checked by the API as it saves them.
+      const step = contactOf(fields);
+      if (!step) return fail(PAGE.profile, 'invalid');
+      const back = contactStepPath(step);
+      const codeOf = (value: string | undefined) =>
+        /^[0-9]{4,8}$/.test((value ?? '').trim()) ? (value ?? '').trim() : null;
+      const emailCode = step.email ? codeOf(fields.emailCode) : null;
+      const phoneCode = step.phone ? codeOf(fields.phoneCode) : null;
+      if (step.email && !emailCode) return { ...failAt(back, 'otp-code'), field: 'emailCode' };
+      if (step.phone && !phoneCode) return { ...failAt(back, 'otp-code'), field: 'phoneCode' };
+      try {
+        await personalRequest(authRoutes.updateMe, session, {
+          body: {
+            ...(step.email ? { email: step.email, emailCode } : {}),
+            ...(step.phone ? { phone: step.phone, phoneCode } : {}),
+          },
+        });
+        return { location: done(PAGE.profile, 'profile'), setCookies: [] };
+      } catch (error) {
+        const problem = accountProblemOf(error, 'contact');
+        if (problem === 'session-ended') return ended(back);
+        // Which of two codes was wrong the API does not say; with one, it is that one.
+        const only = step.email && step.phone ? undefined : step.email ? 'emailCode' : 'phoneCode';
+        return {
+          ...failAt(back, problem === 'unavailable' ? 'contact-change-off' : problem),
+          field: problem === 'otp-code' ? only : undefined,
+        };
+      }
+    }
+    case 'contact-code': {
+      const step = contactOf(fields);
+      if (!step) return fail(PAGE.profile, 'invalid');
+      const back = contactStepPath(step);
+      return (
+        (await sendContactCodes(session, step, back)) ?? {
+          location: done(back, 'contact-code-sent'),
+          setCookies: [],
+        }
       );
     }
     case 'password': {
