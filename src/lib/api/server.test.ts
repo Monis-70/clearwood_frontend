@@ -167,7 +167,7 @@ describe('server client', () => {
 describe('internal token', () => {
   it('is sent only when configured', async () => {
     vi.resetModules();
-    vi.stubEnv('CLEARWOOD_INTERNAL_TOKEN', 'internal-token-123456');
+    vi.stubEnv('CLEARWOOD_INTERNAL_TOKEN', 'internal-token-1234567890-abcdefghij');
     const fresh = await import('./server');
     let token: string | null = null;
     server.use(
@@ -177,6 +177,6 @@ describe('internal token', () => {
       }),
     );
     await fresh.sendFromServer(systemRoutes.settings);
-    expect(token).toBe('internal-token-123456');
+    expect(token).toBe('internal-token-1234567890-abcdefghij');
   });
 });

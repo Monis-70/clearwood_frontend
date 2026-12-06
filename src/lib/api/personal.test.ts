@@ -135,6 +135,27 @@ describe('personalRequest', () => {
     expect(seen[0]?.get('x-csrf-token')).toBeNull();
   });
 
+  it('never presents the SSR token: a shopper’s call counts against their own limit (BC-5)', async () => {
+    vi.resetModules();
+    vi.stubEnv('CLEARWOOD_INTERNAL_TOKEN', 'internal-token-1234567890-abcdefghij');
+    const fresh = await import('./personal');
+    let seen: Headers | null = null;
+    server.use(
+      http.get(`${API}/wishlists`, ({ request }) => {
+        seen = request.headers;
+        return HttpResponse.json({ success: true, data: [], meta: null });
+      }),
+    );
+    await fresh.personalRequest(
+      wishlistRoutes.list,
+      fresh.sessionFrom(jar({ cw_cart: GUEST }), '203.0.113.9'),
+    );
+    const headers = seen as unknown as Headers;
+    expect(headers.get('x-forwarded-for')).toBe('203.0.113.9');
+    expect(headers.get('x-cw-internal')).toBeNull();
+    vi.unstubAllEnvs();
+  });
+
   it('refuses what is not the shopper’s own: the catalog, and refresh (the server never refreshes)', async () => {
     await expect(
       personalRequest(catalogRoutes.product, sessionFrom([]), { params: { slug: 'x' } }),

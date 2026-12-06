@@ -44,7 +44,8 @@ const serverEnvSchema = z
       .pipe(z.array(origin)),
     NEXT_PUBLIC_SITE_URL: origin,
     CLEARWOOD_REVALIDATE_SECRET: z.string().min(32).optional(),
-    CLEARWOOD_INTERNAL_TOKEN: z.string().min(16).optional(),
+    // BC-5: the API's INTERNAL_SSR_TOKEN (it refuses one shorter than 32), server side only.
+    CLEARWOOD_INTERNAL_TOKEN: z.string().min(32).optional(),
     CLEARWOOD_PREVIEW_TOOLS: flag,
     CLEARWOOD_ALLOW_REMOTE_API: flag,
   })

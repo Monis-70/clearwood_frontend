@@ -38,6 +38,16 @@ test.describe('smoke (fake API)', () => {
     await expect(page.getByText(`${version.name} ${version.version}`)).toBeVisible();
   });
 
+  test('a request that brings the SSR token header is never forwarded to the API (BC-5)', async ({
+    request,
+  }) => {
+    expect((await request.get('/api/v1/version')).status()).toBe(200);
+    expect((await request.get('/health')).status()).toBe(200);
+    const forged = { 'x-cw-internal': 'f'.repeat(48) };
+    expect((await request.get('/api/v1/version', { headers: forged })).status()).toBe(404);
+    expect((await request.get('/health', { headers: forged })).status()).toBe(404);
+  });
+
   test('@mobile the home page renders on a phone', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(home.seo.description);

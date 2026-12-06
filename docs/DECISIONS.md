@@ -2164,3 +2164,26 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     (or `backend-e2e`) that sets `DEV_OUTBOX_ENABLED=true` and `INTERNAL_SSR_TOKEN` from the
     storefront's `.env.local` `CLEARWOOD_INTERNAL_TOKEN`, as it already reads
     `CLEARWOOD_REVALIDATE_SECRET` there. BACKWARD COMPATIBILITY: additive.
+
+## D72 — The API client: the SSR token and private answers (Prompt 12B, BC-5, BC-7)
+
+* **BC-5** (backend `bf6e12c`; SYSTEM_DESIGN §4): the API lets a call past its global per-IP
+  limit only when `x-cw-internal` equals its `INTERNAL_SSR_TOKEN` and the socket peer is
+  loopback; named limits always apply.
+  * **Who sends it**: the storefront's anonymous server reads (`serverGet`, `sendFromServer`)
+    and its proxy (`proxyGet`), from `CLEARWOOD_INTERNAL_TOKEN` (wired since Prompt 03, D3; now
+    32+ characters, as the API requires). They all come from this one machine and would
+    otherwise share one address's budget.
+  * **Who never sends it**: the personal client (`personalRequest`). A shopper's own calls
+    forward the shopper's address (`x-forwarded-for`) and must count against it; a unit test
+    holds that, with the token configured. The browser never sees the token (`server-only`
+    config, no `NEXT_PUBLIC_`).
+  * **A request that brings it from outside is not forwarded.** The API trusts loopback, and
+    both the storefront's `/api` rewrites and nginx reach it over loopback. So
+    `next.config.ts`'s API rewrites (`/api/*`, robots, the sitemaps, `/health`, `/ready`) match
+    only when the header is **missing** (a request that has it gets the 404 page, and never
+    reaches the API). nginx drops it on every location that proxies
+    (`proxy_set_header X-CW-Internal "";`). The fake e2e proves the 404; DEPLOY.md step 4 and
+    `deploy/env.production.example` say how to set both values.
+  * The local proof (a burst of renders above the limit is not refused; the header from outside
+    is) is in D76.

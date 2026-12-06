@@ -60,7 +60,8 @@ server {
     gzip_types text/plain text/css application/javascript application/json image/svg+xml;
 
     # Same-origin API (DECISIONS D4/D11): the browser only ever calls /api/v1 on this host, so
-    # cookies stay first-party and no CORS is involved.
+    # cookies stay first-party and no CORS is involved. BC-5 (D72): the API trusts
+    # X-CW-Internal from loopback, and nginx is loopback, so every public location drops it.
     location /api/ {
         proxy_pass http://clearwood_storefront_api;
         proxy_http_version 1.1;
@@ -69,6 +70,7 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-CW-Internal "";
         proxy_read_timeout 60s;
     }
 
@@ -78,6 +80,7 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Connection "";
         proxy_set_header Host $host;
+        proxy_set_header X-CW-Internal "";
         expires 30d;
         access_log off;
     }
@@ -105,6 +108,7 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-CW-Internal "";
         proxy_read_timeout 60s;
     }
 }

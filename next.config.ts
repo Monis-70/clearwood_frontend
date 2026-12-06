@@ -26,13 +26,21 @@ const nextConfig: NextConfig = {
   // Unmatched URLs render app/global-not-found.tsx on the server with a 404 (DECISIONS D21).
   experimental: { globalNotFound: true },
   async rewrites() {
+    // BC-5 (backend `bf6e12c`): the API lets a render past its per-IP limit only for this
+    // server's own calls, which carry `x-cw-internal` over loopback. A request that brings the
+    // header from outside is never forwarded (nginx strips it in production as well).
+    const fromOutside = [{ type: 'header' as const, key: 'x-cw-internal' }];
     return [
-      { source: '/api/:path*', destination: `${api}/api/:path*` },
-      { source: '/robots.txt', destination: `${api}/robots.txt` },
-      { source: '/sitemap.xml', destination: `${api}/sitemap.xml` },
-      { source: '/sitemap-:section.xml', destination: `${api}/sitemap-:section.xml` },
-      { source: '/health', destination: `${api}/health` },
-      { source: '/ready', destination: `${api}/ready` },
+      { source: '/api/:path*', destination: `${api}/api/:path*`, missing: fromOutside },
+      { source: '/robots.txt', destination: `${api}/robots.txt`, missing: fromOutside },
+      { source: '/sitemap.xml', destination: `${api}/sitemap.xml`, missing: fromOutside },
+      {
+        source: '/sitemap-:section.xml',
+        destination: `${api}/sitemap-:section.xml`,
+        missing: fromOutside,
+      },
+      { source: '/health', destination: `${api}/health`, missing: fromOutside },
+      { source: '/ready', destination: `${api}/ready`, missing: fromOutside },
     ];
   },
   async headers() {

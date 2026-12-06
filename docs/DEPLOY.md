@@ -90,6 +90,7 @@ sudo APP_USER="$USER" bash deploy/scripts/server-setup.sh
 
 ```bash
 openssl rand -hex 32          # copy it for CLEARWOOD_REVALIDATE_SECRET
+openssl rand -base64 48       # copy it for CLEARWOOD_INTERNAL_TOKEN
 nano /var/www/clearwood-storefront/shared/.env.production
 ```
 
@@ -99,6 +100,7 @@ CLEARWOOD_API_ORIGIN=http://127.0.0.1:7180
 CLEARWOOD_MEDIA_ORIGINS=https://www.clearwoodfurnitures.shop,https://api.clearwoodfurnitures.shop
 NEXT_PUBLIC_SITE_URL=https://www.clearwoodfurnitures.shop
 CLEARWOOD_REVALIDATE_SECRET=<the openssl value>
+CLEARWOOD_INTERNAL_TOKEN=<the base64 value>
 ```
 
 `CLEARWOOD_MEDIA_ORIGINS` must list every origin found in the API's media `url` fields:
@@ -127,6 +129,24 @@ Check the API's own environment too (it is configured in the backend, not here):
   storefront answers 401, the API logs `storefront revalidation refused`, and edits wait for the
   cache to expire (1 to 5 minutes). Leave both blank to rely on expiry only. Restart the API
   after changing them (`pm2 reload clearwood-api`).
+* **server renders past the per-IP limit** (BC-5, backend `bf6e12c`): every page render and the
+  storefront's proxy call the API from this one machine, so they would share one client
+  address's budget (`RATE_LIMIT_MAX` a minute) and a busy hour would refuse renders. The
+  storefront's server sends `X-CW-Internal: <CLEARWOOD_INTERNAL_TOKEN>` on its anonymous public
+  reads (never on a shopper's own calls, which count against that shopper's address), and the
+  API lets such a call past its global limit only when the value equals its own
+  `INTERNAL_SSR_TOKEN` **and** the connection comes from loopback; its named limits (sign-in,
+  codes, cart writes, tracking) always apply. Set, in the API's `.env`:
+
+  ```
+  INTERNAL_SSR_TOKEN=<exactly the value of CLEARWOOD_INTERNAL_TOKEN above>
+  ```
+
+  nginx is loopback too, so it must drop the header from every request it forwards:
+  `deploy/nginx/storefront.conf.template` has `proxy_set_header X-CW-Internal "";` in each
+  location that proxies (`/api/`, `/media/`, `/`), and so must the API's own nginx site. The
+  storefront itself never forwards a request that brings the header (`next.config.ts`: its
+  `/api` rewrites answer 404 then). Leave both blank to count renders like any client.
 
 ## 5. DNS
 
