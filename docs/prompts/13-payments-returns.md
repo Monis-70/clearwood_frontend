@@ -28,6 +28,15 @@
 * RULES §3.3: no control that cannot work; online payment appears only when checkout advertises
   it.
 * The production COD settings are env values only (`COD_ENABLED`, `COD_MAX_ORDER_PAISE`; F7).
+* From 12B-1 (D70), the backend's Phase 1 answers that belong here:
+  * **A-016**, the payment page: when `POST /checkout/verify` answers a status other than
+    CONFIRMED with `paymentStatus: CAPTURED` (a payment that arrived after the order closed),
+    say "Your payment arrived after this order was closed. We’ve started a full refund; it
+    usually reaches you in 5–7 working days." (The cancel side of A-016, 409 `ORDER_CHANGED`, is
+    mapped already: `payment-arrived`.)
+  * **A-017**: a return's status can be `COMPLETING`, a short state while one `complete` call
+    runs (vendored in `RETURN_STATUSES` since D69). The returns pages must say it; the backend
+    gives admin words only ("Completing…").
 
 ## Open questions for the lead
 

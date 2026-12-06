@@ -4,6 +4,58 @@
 
 ---
 
+## 2026-12-06 — Prompt 12B-1 (the backend's Phase 1 contract, adopted)
+
+**Complete.** Run beside the backend agent building its Phase 2, under the prompt's hard limits:
+nothing against :7181 and no local-stack command (no `e2e:real`, no `e2e:dev`, no `fake:fidelity`
+against the real API). Only unit tests, the fake-API e2e (:3201 and :7998, checked free before
+each start), `npm run verify` and `npm run build`, every build against the fake API (D69). **:7181,
+:3101 and :3301 were not touched.** Baseline `d07b78e` (= `origin/main`): `npm run verify` green
+(506 tests in 64 files, 8/8 gates, `/` 146.6 KB), built against the fake API. Final: `npm run
+verify` green against the fake API (523 tests in 64 files, 8/8 gates, `/` 146.6 KB JS, CSS 16.4
+KB). `npm run e2e -- --workers=2` twice in a row, no retries: 266 passed in 7.0 min, then 266
+passed in 8.0 min (the machine shared with the backend agent). Every route's size equals 12A's
+final run: `/` 146.6 KB, the product page 149.6 KB, `/cart` 150.3 KB, the review 145.2 KB,
+`/account` 144.7 KB (the e2e budget tests).
+
+**Item 1** `7eab5cf` (D69): pinned to backend `main` `dcd74fa`, checked clean and equal to
+`origin/main` first. 3 shared files changed; 119 routes, none added or removed.
+`contracts:check` (also `--against-backend`) and `coverage:check` green. D69 also corrects the
+12A report: its closing build read public data from :7181.
+
+**Item 2** `5f17f59`: the fake API answers Phase 1's codes as `dcd74fa` does (A-001 – A-006).
+Later additions: a count of place requests (`a285ec8`) and the OTP driver switch (`7e8f7a9`).
+
+**Item 3** (D70), one commit per AUDIT id: `346ddde` A-002, `49e0d0a` A-001, `a285ec8` A-003,
+`3d30d22` A-006, `ac4f00f` A-004, `8e22ba3` A-005, `faa50f8` A-016. `7e8f7a9` proves A-001's
+refusal with codes off, in a new `otp-off` Playwright project that runs after `cms`.
+
+**Item 4**: a unit test per code. Six new fake-API e2e tests:
+* the claimed sign-in;
+* a new email saved only with its code;
+* the refusal with codes off;
+* a placement in progress;
+* a coupon switched off at placement;
+* a coupon not this buyer's at placement.
+
+No visual baseline changed: every new state sits behind a steer or an address no baseline
+visits.
+
+**Not built** (as the prompt says): A-016's late-payment text and A-017's `COMPLETING` are
+Prompt 13's inputs. A-006 and A-016 are mapped but cannot be reached from today's pages: there
+are no options, and no cancel page.
+
+**Notes**:
+* Prompt 12A-2 (the lead's draft) asks to record its rulings as D69. 12B-1 took D69 and D70, so
+  12A-2 takes the next free number (D71).
+* The backend addendum's A-039 and A-030 sit on a local, unpushed backend branch
+  (`work/phase1-2`), not on its `main`. They are 12B's (`12b-backend-alignment.md`).
+
+**Next**: 12B after the backend's Phase 2: the real-API proof of these answers, and every Phase 2
+item.
+
+---
+
 ## 2026-12-05 — Prompt 12A (robustness and UX, backend-independent)
 
 **Complete.** Run while the backend agent ran its Phases 1 and 2 on this machine, under the

@@ -2043,3 +2043,68 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   `.next` from `.env.local`, so that build read public data from :7181 (the prerendered home in
   `.next` held 56 product cards and 472 references to :7181, built at 22:13). Reads of public
   routes only, no writes; "never touched" was wrong for the build step.
+
+## D70 — The backend's Phase 1, adopted (Prompt 12B-1, items 2–4, 2026-12-06)
+
+* **Where each answer is said.** The words are the prompt's, which are the backend's
+  `docs/CONTRACT_CHANGES.md` rows of 2026-12-05, verbatim. One commit per AUDIT id:
+
+  | AUDIT | The API's answer                                                                                       | Where it is said                                                                | How                                                                                                                         | Commit               |
+  | ----- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+  | A-001 | a code sign-in with `claimed: true`                                                                     | the account's welcome notice (`?welcome=claimed`)                               | `isNewAccount` counts as new too, and a new account's own welcome wins                                                      | `49e0d0a`            |
+  | A-001 | 422 `CONTACT_VERIFICATION_REQUIRED` on `PATCH /auth/me`                                                | the profile, at the email or mobile field                                       | OTP live: the code step (below); OTP `log`: `contact-change-off`, nothing sent                                              | `49e0d0a`, `7e8f7a9` |
+  | A-001 | 422 `PASSWORD_REQUIRED`                                                                                | the register form's password field                                              | unreachable from our form, which always sends one                                                                           | `49e0d0a`            |
+  | A-002 | 429 `OTP_ATTEMPTS_EXCEEDED`, 429 `OTP_RATE_LIMITED`; 400 `OTP_INVALID` (was 401 `INVALID_CREDENTIALS`) | wherever a code is asked for or checked                                         | before the generic 429; `OTP_INVALID` is "That code isn’t right or has expired…"                                            | `346ddde`            |
+  | A-003 | 409 `CHECKOUT_PLACEMENT_IN_PROGRESS`; a session's status `PLACING`                                     | the review page, `role=status`                                                  | never resent: no `retry`, so neither the island nor the form sends it again; `PLACING` is as open as `ACTIVE` (`isOpen`)    | `a285ec8`            |
+  | A-004 | 409 `COUPON_NOT_ACTIVE`                                                                                | the review page                                                                 | it stays: its next quote leaves the coupon out, so it shows the new total, and a new key places it                          | `ac4f00f`            |
+  | A-005 | 409 `COUPON_NOT_ELIGIBLE` {couponId, rejectionCode}                                                    | the cart (`checkout-coupon-ineligible`)                                         | where the coupon is removed; no order                                                                                       | `8e22ba3`            |
+  | A-005 | a `COUPON_INVALID` issue with `meta.rejectionCode` `FIRST_ORDER_ONLY` or `CUSTOMER_LIMIT_REACHED`      | the review page under the total (`data-review-coupon`), and the cart's issues   | the coupon's existing rejection words; any other reason keeps the cart's words, and the review says nothing of it, as before | `8e22ba3`            |
+  | A-006 | 422 `VARIANT_OPTIONS_MISMATCH` {variantId, invalid}                                                    | the cart (`options`)                                                            | unreachable today: we add by slug and send no `optionValueIds`                                                              | `3d30d22`            |
+  | A-016 | 409 `ORDER_CHANGED` on the shopper's cancel                                                            | the account (`payment-arrived`, for the action `cancel` only)                   | there is no cancel page yet: BC-9's page (12B) reloads the order with these words                                           | `faa50f8`            |
+
+* **The contact-change step** (A-001; RULES §3.3, no control that cannot work): only while
+  `/version` reports an OTP driver other than `log`. The page draws it only then, and the
+  handler asks `isLive('otp')` again before it sends anything. A refused profile save keeps what
+  needs no proof: the name and the update choices are saved first, when they changed. Then a
+  CONTACT_CHANGE code goes to each new detail (`POST /auth/otp/request`, anonymous like the
+  sign-in codes; a code sent a moment ago, `OTP_RESEND_TOO_SOON`, still stands). The page asks
+  for the codes at `/account/profile?confirm=email[.phone]&email=…&phone=…`. The details in that
+  address are checked like the form's, and no step is drawn for anything else. Confirm sends one
+  `PATCH /auth/me` with the new details and their codes: the API spends the email code before it
+  checks the phone, so both go in one request. "Send a new code" asks again. The API does not say
+  which of two codes was wrong; with one, that field is marked.
+* **A-002's words**: there is no glossary yet (Prompt 14's copy pass, UX_AUDIT_12 finding 21).
+  The nearest existing words, the generic 429 ("That was a lot of tries in a minute. Please wait
+  a moment and try again."), are wrong for both: a burnt code needs a new code, and an hourly
+  ration is more than a moment. So the prompt's words are kept as given.
+* **Not built here**: A-016's late-payment text and A-017's return status `COMPLETING`. Both
+  belong to Prompt 13 (online payment, returns) and are listed in its inputs.
+* **The fake API** (item 2 `5f17f59`; `a285ec8`, `7e8f7a9`) answers each Phase 1 code with the
+  backend's status, code and details (file:line beside each). Accounts:
+  * one OTP challenge per purpose and destination, with `attemptsRemaining`; the fifth wrong code
+    is 429;
+  * `otp-limit@example.com` is always rationed;
+  * a CONTACT_CHANGE code cannot sign in (422);
+  * a code sign-in claims, detaches or creates an account;
+  * `PATCH /auth/me` needs the codes, and answers 409 on a clash.
+
+  Checkout and cart:
+  * `PLACING` (steer `placing`);
+  * a placement refused with any coupon code (`failPlace`, `failRejection`);
+  * a session's `COUPON_INVALID` warning (`couponIssue`);
+  * a count of the place requests a session received;
+  * the cart refuses any `optionValueIds`.
+
+  The scenario switch (`POST /__control`) also sets the OTP driver `/version` reports. The
+  setting is global, so the `otp-off` Playwright project that uses it runs after `cms`, which
+  runs after every other project. Known gap: a steered `couponIssue` does not drop the coupon
+  from the fake's quote (the test applies none).
+* **Tests**: a unit test per code (account, checkout, cart). Fake-API e2e:
+  * the claimed sign-in (with JavaScript);
+  * a new email saved only with its code (without);
+  * the refusal with codes off (without, `otp-off`);
+  * a placement already running (with);
+  * a coupon switched off, and a coupon not this buyer's, at placement (without).
+
+  What is left to 12B: the same answers proven on the real API (`e2e:real`), and every Phase 2
+  item.

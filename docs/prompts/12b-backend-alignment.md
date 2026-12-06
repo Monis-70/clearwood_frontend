@@ -10,6 +10,25 @@
 Bring the storefront back in line with the backend after its Phases 1 and 2, and finish the
 account where the backend now allows it.
 
+## Done ahead of 12B: 12B-1 (2026-12-06), the backend's Phase 1
+
+12B-1 ran beside the backend agent's Phase 2 under hard limits (nothing against :7181). It pinned
+the contracts to backend `main` `dcd74fa` (D69) and adopted every Phase 1 answer a shopper can
+meet, in the backend's words (D70: A-001 – A-006, A-016). What it leaves to 12B:
+
+* **Re-pin** to the backend's `main` after Phase 2 (input 1 below).
+* **The real-API proof of 12B-1's answers** in `e2e:real`. The local stack's OTP driver is `log`,
+  so there the profile says `contact-change-off`, and a claimed sign-in needs a live driver. A
+  placement in progress needs two submits racing. `COUPON_NOT_ACTIVE` needs a coupon switched off
+  between the quote and the placement, and `COUPON_NOT_ELIGIBLE` two placements racing for one
+  coupon. `ORDER_CHANGED` needs the cancel page (BC-9).
+* **A-039** (a cancelled order returns its units once) is not on the backend's `main` yet: a
+  local, unpushed backend branch `work/phase1-2` holds it (`db3b51f`, with A-030 `075a02c`). When
+  it lands, `e2e-real/checkout.spec.ts` (its header and the line that prints "is not returned
+  (A-039)") changes from "no stock returned" to "returned once", and asserts it.
+* **Input 6** below can now run on the fake as well: 12B-1's `otp-off` Playwright project serves
+  `/version` with the `log` OTP driver.
+
 ## Inputs carried from 12A (not yet decisions)
 
 1. **Re-pin the contracts** (`npm run contracts:sync`; 12A never ran it) and pass
@@ -44,5 +63,5 @@ account where the backend now allows it.
 
 ## Open questions for the lead
 
-* What did the backend's Phases 1 and 2 change in the customer-facing contract?
+* What did the backend's Phase 2 change in the customer-facing contract? (Phase 1: D69, D70.)
 * Which backend gaps from Prompts 09–12A did they close?
