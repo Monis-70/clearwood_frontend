@@ -609,6 +609,9 @@ test.describe('hearts and the wishlist', () => {
     const heart = page.locator('.cw-pdp-panel button[data-heart]');
     await expect(heart).toBeVisible();
     await expect(heart).toHaveAccessibleName('Save Fixture sofa');
+    // The hearts are wired with the header's lazy chunk (`attachHeader`): a click before it lands
+    // is the browser's alone (12B: a pass under load clicked first).
+    await expect(page.locator('a[data-search-trigger][aria-haspopup="dialog"]')).toBeVisible();
     await heart.click();
     await expect(heart).toHaveAttribute('aria-pressed', 'true');
     const cls = await page.evaluate(
