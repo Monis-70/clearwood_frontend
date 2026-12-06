@@ -108,8 +108,11 @@ export const WISHLIST_PATH = '/wishlist';
 
 /** Prompt 11 (D58, D61): one checkout session's review, its confirmation, and order tracking. */
 export const checkoutPath = (sessionId: string) => `${CHECKOUT_PATH}/${segment(sessionId)}`;
-export const placedPath = (sessionId: string, orderNumber: string) =>
-  `${checkoutPath(sessionId)}/placed?order=${encodeURIComponent(orderNumber)}`;
+/** The confirmation; the number is a hint the page checks against the session (BC-30). */
+export const placedPath = (sessionId: string, orderNumber?: string | null) =>
+  orderNumber
+    ? `${checkoutPath(sessionId)}/placed?order=${encodeURIComponent(orderNumber)}`
+    : `${checkoutPath(sessionId)}/placed`;
 export const TRACK_ORDER_PATH = '/track-order';
 
 /** Prompt 10 (lead decisions 1 and 9): sign-in and the account. */

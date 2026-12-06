@@ -2273,3 +2273,14 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   session's code when it has one. Without a code (an older API), the old inference from
   `codAvailable` stays. `ONLINE_UNAVAILABLE` needs no words: no online method is offered.
   Unit tests, and the no-JavaScript e2e of a COD switched off at place.
+* **BC-30** (backend `bc5b092`): the checkout session names the order it placed (`orderNumber`).
+  * The confirmation reads that number, for a guest and a customer alike. The address's
+    `?order=` is no longer needed: an address without it shows the session's order. A number
+    the session did not place says "We can’t show this order here", the page's own not-found.
+  * New links still carry `?order=`. For a customer that keeps one round of parallel calls (the
+    session beside their own order, owner-checked); without it the number would first have to
+    come from the session (a new waterfall, which 12B rules out). A guest's path is unchanged:
+    the session, then tracking with its own contact.
+  * The customer path costs one more call than before (the session): that is what BC-30 checks,
+    that this checkout made this order.
+  * The no-JavaScript guest walk proves both addresses.

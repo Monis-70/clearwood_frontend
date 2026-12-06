@@ -59,10 +59,13 @@ function fromOrder(order: OrderDto): Placed {
 }
 
 /**
- * Prompt 11 B3 (decision 6, D61): the confirmation. A customer's order comes from their own
- * orders; a guest's from their checkout session (owned by `cw_cart`, it must have made an order)
- * and then `POST /orders/track` with the session's own contact. The number, the status in words,
- * the total, the pieces, the estimate, the city and what is due in cash; the cart badge clears.
+ * Prompt 11 B3 (decision 6, D61): the confirmation. BC-30 (backend `bc5b092`): the order is the one
+ * the checkout session says it placed (`orderNumber`), never only the number in the address: an
+ * address without one still works, and one whose number differs says "we can’t show this order
+ * here". A customer's order then comes from their own orders (read beside the session, so no
+ * waterfall); a guest's through `POST /orders/track` with the session's own contact. The number,
+ * the status in words, the total, the pieces, the estimate, the city and what is due in cash; the
+ * cart badge clears.
  */
 export default async function PlacedPage({
   params,
@@ -70,7 +73,7 @@ export default async function PlacedPage({
 }: PageProps<'/[device]/checkout/[sessionId]/placed'>) {
   const [{ sessionId: raw }, search] = await Promise.all([params, searchParams]);
   const id = sessionIdOf(raw);
-  const number = orderNumberOf(search.order);
+  const asked = search.order === undefined ? null : orderNumberOf(search.order);
   const elsewhere = (
     <PageMessage
       heading="We can’t show this order here"
@@ -79,8 +82,8 @@ export default async function PlacedPage({
       action="Track an order"
     />
   );
-  if (!id || !number) return elsewhere;
-  const path = placedPath(id, number);
+  if (!id || (search.order !== undefined && !asked)) return elsewhere;
+  const path = placedPath(id, asked);
   const session = await currentSession();
   if (session.customer.refresh && !session.customer.access) return <SigningInPage next={path} />;
   const shopper = await resolveCustomer(session);
@@ -89,18 +92,24 @@ export default async function PlacedPage({
   if (shopper.kind === 'failed') return <CheckoutUnavailable retry={path} heading="Your order" />;
   const customer = shopper.kind === 'customer';
 
+  const [checkout, early] = await Promise.all([
+    readCheckout(shopper.session, id),
+    customer && asked ? readOrder(shopper.session, asked) : null,
+  ]);
+  if (checkout.status === 'missing') return elsewhere;
+  if (checkout.status !== 'ok') return <CheckoutUnavailable retry={path} heading="Your order" />;
+  const number = checkout.data.orderNumber;
+  if (!isPlaced(checkout.data) || !number || (asked !== null && asked !== number)) return elsewhere;
+
   let placed: Placed;
   if (customer) {
-    const order = await readOrder(shopper.session, number);
+    const order = early ?? (await readOrder(shopper.session, number));
     if (order.status === 'missing') return elsewhere;
     if (order.status !== 'ok') return <CheckoutUnavailable retry={path} heading="Your order" />;
     placed = fromOrder(order.data);
   } else {
-    const checkout = await readCheckout(shopper.session, id);
-    if (checkout.status === 'missing') return elsewhere;
-    if (checkout.status !== 'ok') return <CheckoutUnavailable retry={path} heading="Your order" />;
     const { contactEmail, contactPhone } = checkout.data;
-    if (!isPlaced(checkout.data) || (!contactEmail && !contactPhone)) return elsewhere;
+    if (!contactEmail && !contactPhone) return elsewhere;
     const tracked = await trackOrder(shopper.session, {
       orderNumber: number,
       ...(contactEmail ? { email: contactEmail } : { phone: contactPhone ?? '' }),

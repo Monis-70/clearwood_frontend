@@ -115,6 +115,15 @@ test.describe('checkout without JavaScript', () => {
       expect.objectContaining({ orderNumber: number, orders: 1 }),
     );
 
+    // BC-30: the session names its order. An address without the number still shows it; a
+    // number the session did not place is never shown.
+    await page.goto(`/checkout/${session}/placed`);
+    await expect(page.locator('[data-order-number]')).toHaveText(number);
+    await page.goto(`/checkout/${session}/placed?order=${encodeURIComponent('CW/2026-27/999999')}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'We can’t show this order here',
+    );
+
     // Back to the placed checkout: never Place order again.
     await page.goto(`/checkout/${session}`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your order was placed');
