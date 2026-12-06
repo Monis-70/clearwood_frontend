@@ -8,7 +8,11 @@ const segment = (value: string) => encodeURIComponent(value);
 
 export const productPath = (slug: string) => `/products/${segment(slug)}`;
 
-/** Categories live at the root (`/{slug}`). Never from a navigation item's `url` (it says `/c/…`). */
+/**
+ * Categories live at the root (`/{slug}`), built from the item's `categorySlug` only. Since BC-4
+ * (backend `24e83fa`) a navigation item's `url` says the same; links from before still say `/c/…`
+ * (the proxy answers those with a 301).
+ */
 export const categoryPath = (slug: string) => `/${segment(slug)}`;
 
 export const collectionPath = (slug: string) => `/collections/${segment(slug)}`;

@@ -189,13 +189,14 @@ const navItem = (
   ...overrides,
 });
 
+/** BC-4 (backend `24e83fa`): a category item's `url` is `/{slug}`; the storefront reads `categorySlug`. */
 const group = (id: string, label: string, column: number, count: number): NavigationNode =>
   navItem({
     id,
     label,
     type: 'CATEGORY',
     categorySlug: id,
-    url: `/c/${id}`,
+    url: `/${id}`,
     menuColumn: column,
     position: column,
     children: Array.from({ length: count }, (_, index) =>
@@ -204,7 +205,7 @@ const group = (id: string, label: string, column: number, count: number): Naviga
         label: `${label} type ${index + 1}`,
         type: 'CATEGORY',
         categorySlug: `${id}-${index + 1}`,
-        url: `/c/${id}-${index + 1}`,
+        url: `/${id}-${index + 1}`,
         position: index,
       }),
     ),
@@ -232,7 +233,7 @@ export const menus: Record<string, NavigationMenuDto> = {
         id: 'nav-1',
         label: 'Fixture Seating',
         type: 'CATEGORY',
-        url: '/c/fixture-seating',
+        url: '/fixture-seating',
         categorySlug: 'fixture-seating',
       }),
       navItem({

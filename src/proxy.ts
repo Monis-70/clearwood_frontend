@@ -21,7 +21,8 @@ import { CART_PATH, categoryPath, lastSegment, pagePath } from '@/lib/urls';
 
 /**
  * Spike A10(b), kept, plus catalog routing (Prompt 05, DECISIONS D27). Cookie-free:
- * 1. `/c/{slug}` (what the navigation API emits for categories) → 301 to the canonical `/{slug}`.
+ * 1. `/c/{slug}` (what the navigation API emitted for categories before BC-4; old links and
+ *    bookmarks) → 301 to the canonical `/{slug}`.
  * 2. Every page is rewritten to a device segment (`/{slug}` → `/desktop/{slug}`), so each page is
  *    prerendered once per device class and stays static (DECISIONS D14).
  * 3. Catalog paths are decided HERE, before anything renders, because a page that streams cannot

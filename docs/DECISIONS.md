@@ -2200,6 +2200,12 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
 
 ## D73 — The catalog: links, counts, tiles and devices (Prompt 12B, BC-4, BC-8, BC-11, BC-12)
 
+* **BC-4** (backend `24e83fa`): a navigation category item's `url` is `/{slug}` now, where the
+  sitemap lists it. Nothing here relied on the `/c/` redirect: menu links have been built from
+  `categorySlug` since Prompt 05 (`navItemHref`, `categoryPath`). The proxy keeps the `/c/{slug}`
+  301 for old links and bookmarks (the smoke e2e). The fake's menus emit `/{slug}` like the
+  backend, and two comments that described the old answer are corrected.
+
 * **BC-12** (backend `f7cb1a9`): `listingCount` is what a category's listing shows (its live
   descendants too); `productCountCache` counts direct links only. The menu's group count
   (`getShellData`), the text category card and the landing's sub-category chips and tiles now
