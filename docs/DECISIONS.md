@@ -2311,3 +2311,13 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     on click (`next/dynamic`).
   * Unit tests; the `shop-settings` e2e opens the panel's dialog with the pieces typed in and the
     form's own page.
+
+## D75 — The account (Prompt 12B, BC-9, BC-26, BC-27, BC-29, BC-34)
+
+* **BC-34** (backend `29227b1`): the shared `ShipmentTrackingDto` and `OrderDocumentDto` now
+  follow the responses (`timeline`, not `events`). The hand-written `OrderShipment` boundary type
+  of D62 is now the shared type, and `hasTaxInvoice` reads `OrderDocumentDto`. The runtime guards
+  stay at the boundary: a shipment without a number is dropped, and so is an event without words
+  or a time. A status this pin does not know (a newer API) is kept by one commented cast and shown
+  in the words' "In progress", as before. The fake's shipments are typed by the shared type too.
+  The account order e2e is unchanged and green.

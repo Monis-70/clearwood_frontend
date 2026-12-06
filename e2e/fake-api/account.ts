@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { buildPaginationMeta } from '../../src/contracts/shared/types/api';
 import type { CustomerDto } from '../../src/contracts/shared/types/auth';
 import type { AddressDto, PincodeLookupDto } from '../../src/contracts/shared/types/cart';
+import type { ShipmentTrackingDto } from '../../src/contracts/shared/types/fulfilment';
 import type {
   OrderDto,
   OrderItemDto,
@@ -235,8 +236,8 @@ interface FixtureOrder {
   guestPhone: string | null;
   dto: OrderDto;
   timeline: OrderTimelineEntryDto[];
-  /** As `GET /me/orders/{n}/shipments` answers (backend `shipment.service.ts:159-182`). */
-  shipments: unknown[];
+  /** As `GET /me/orders/{n}/shipments` answers: the shared type since BC-34 (`29227b1`). */
+  shipments: ShipmentTrackingDto[];
   /** A TAX_INVOICE was issued (`GET /me/orders/{n}/documents`, `/invoice`). */
   invoice: string | null;
 }
@@ -388,7 +389,7 @@ addOrder('CW/2026-27/000101', 'CANCELLED', '2026-10-02T14:15:00.000Z', [
   item(4, 'Fixture sofa', 74_500_00, 1),
 ]);
 
-function shipmentFor(order: FixtureOrder, delivered: boolean) {
+function shipmentFor(order: FixtureOrder, delivered: boolean): ShipmentTrackingDto {
   return {
     shipmentNumber: `SHP-${order.dto.orderNumber.slice(-6)}`,
     status: delivered ? 'DELIVERED' : 'IN_TRANSIT',
@@ -413,7 +414,7 @@ function shipmentFor(order: FixtureOrder, delivered: boolean) {
       ...(delivered
         ? [
             {
-              status: 'DELIVERED',
+              status: 'DELIVERED' as const,
               description: 'Delivered',
               location: 'Bengaluru',
               occurredAt: '2026-11-23T15:20:00.000Z',

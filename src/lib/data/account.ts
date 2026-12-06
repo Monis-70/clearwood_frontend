@@ -1,7 +1,9 @@
 import 'server-only';
 
+import type { ShipmentStatus } from '@shared/enums';
 import type { PaginationMeta } from '@shared/types/api';
 import type { AddressDto } from '@shared/types/cart';
+import type { OrderDocumentDto, ShipmentTrackingDto } from '@shared/types/fulfilment';
 import type { OrderDto, OrderSummaryDto, OrderTimelineEntryDto } from '@shared/types/order';
 
 import { accountRoutes } from '@/lib/api/endpoints';
@@ -90,25 +92,10 @@ export const readAddress = (session: PersonalSession, id: string) =>
 
 /**
  * Prompt 11 decision 8: an order's shipments as the API sends them (backend
- * `shipment.service.ts:159-182`). The shared `ShipmentTrackingDto` declares `events`; the
- * response says `timeline` (BC-34), so this is the boundary.
+ * `shipment.service.ts:159-182`), the shared `ShipmentTrackingDto` since BC-34 (`29227b1`: the
+ * type follows the response's `timeline`), still checked here at the boundary.
  */
-export interface OrderShipment {
-  shipmentNumber: string;
-  status: string;
-  courierName: string | null;
-  awbNumber: string | null;
-  estimatedDeliveryAt: string | null;
-  shippedAt: string | null;
-  deliveredAt: string | null;
-  items: Array<{ qty: number; productName: string; variantName: string | null }>;
-  timeline: Array<{
-    status: string | null;
-    description: string;
-    location: string | null;
-    occurredAt: string;
-  }>;
-}
+export type OrderShipment = ShipmentTrackingDto;
 
 const text = (value: unknown) => (typeof value === 'string' ? value : null);
 
@@ -118,7 +105,8 @@ function shipmentOf(value: unknown): OrderShipment | null {
   const timeline = Array.isArray(value.timeline) ? value.timeline : [];
   return {
     shipmentNumber: value.shipmentNumber,
-    status: text(value.status) ?? 'PENDING',
+    // A status this pin does not know (a newer API) still shows, in the words' "In progress".
+    status: (text(value.status) ?? '') as ShipmentStatus,
     courierName: text(value.courierName),
     awbNumber: text(value.awbNumber),
     estimatedDeliveryAt: text(value.estimatedDeliveryAt),
@@ -126,6 +114,7 @@ function shipmentOf(value: unknown): OrderShipment | null {
     deliveredAt: text(value.deliveredAt),
     items: items.filter(isRecord).map((item) => ({
       qty: typeof item.qty === 'number' ? item.qty : 0,
+      sku: text(item.sku) ?? '',
       productName: text(item.productName) ?? '',
       variantName: text(item.variantName),
     })),
@@ -133,7 +122,7 @@ function shipmentOf(value: unknown): OrderShipment | null {
       .filter(isRecord)
       .filter((event) => typeof event.description === 'string' && text(event.occurredAt))
       .map((event) => ({
-        status: text(event.status),
+        status: text(event.status) as ShipmentStatus | null,
         description: event.description as string,
         location: text(event.location),
         occurredAt: event.occurredAt as string,
@@ -158,7 +147,7 @@ export async function readShipments(
 
 /**
  * Whether the order has a tax invoice to download (backend `document.controller.ts:13-33, 122-134`:
- * `{id, type, documentNumber, issuedAt, …}`, no URL; never `/media/documents/*`, A-009).
+ * the shared `OrderDocumentDto` since BC-34, no URL; never `/media/documents/*`, A-009).
  */
 export async function hasTaxInvoice(session: PersonalSession, orderNumber: string) {
   const listed = await read(
@@ -166,8 +155,7 @@ export async function hasTaxInvoice(session: PersonalSession, orderNumber: strin
     (value: unknown): value is unknown[] => Array.isArray(value),
   );
   if (listed.status !== 'ok') return false;
-  return listed.data.some(
-    (document) =>
-      isRecord(document) && document.type === 'TAX_INVOICE' && text(document.documentNumber),
-  );
+  const isTaxInvoice = (document: unknown): document is OrderDocumentDto =>
+    isRecord(document) && document.type === 'TAX_INVOICE' && Boolean(text(document.documentNumber));
+  return listed.data.some(isTaxInvoice);
 }
