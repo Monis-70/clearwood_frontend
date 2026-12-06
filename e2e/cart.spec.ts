@@ -59,7 +59,9 @@ test.describe('the cart without JavaScript', () => {
     await expect(notice(page)).toHaveText('Quantity updated.');
     await expect(line(page, 'Fixture lounge chair').locator('output')).toContainText('2');
     await expect(summaryRow(page, 'subtotal')).toHaveText('₹1,12,498');
-    await expect(summaryRow(page, 'delivery')).toHaveText('Free');
+    // Above the free-delivery threshold the API's breakdown has no delivery component at all
+    // (backend `pricing.engine.ts:672`), so no row claims anything (fidelity, 12B).
+    await expect(page.locator('[data-summary-row="delivery"]')).toHaveCount(0);
 
     // A refused coupon in our words, then an accepted one in the API's breakdown.
     await page.getByLabel('Coupon code').fill('FIXTUREOLD');

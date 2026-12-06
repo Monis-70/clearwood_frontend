@@ -12,6 +12,7 @@ import type {
   OrderSummaryDto,
   OrderTimelineEntryDto,
 } from '../../src/contracts/shared/types/order';
+import type { PriceBreakdown } from '../../src/contracts/shared/types/pricing';
 
 import { forgetCustomerCart, mergeGuestCart, seedCustomerCart } from './cart';
 import {
@@ -57,6 +58,21 @@ const fail = (status: number, code: string, message: string, details: unknown = 
   status,
   body: { success: false, error: { code, message, details, traceId: 'fake' } },
 });
+/** The API's validation answer: its middleware names where each issue is and its zod code. */
+const invalidBody = (
+  issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; code: string; message: string }>,
+): Reply =>
+  fail(
+    422,
+    'VALIDATION_ERROR',
+    'Request validation failed',
+    issues.map((issue) => ({
+      location: 'body',
+      path: issue.path.map(String).join('.'),
+      code: issue.code,
+      message: issue.message,
+    })),
+  );
 
 /* ---------------------------------------------------------------- fixtures */
 
@@ -310,14 +326,7 @@ function moveOrder(
  */
 function cancelOrder(customer: Customer, raw: string, body: Record<string, unknown>): Reply {
   const parsed = orderCancelSchema.safeParse(body);
-  if (!parsed.success) {
-    return fail(
-      422,
-      'VALIDATION_ERROR',
-      'Request validation failed',
-      parsed.error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })),
-    );
-  }
+  if (!parsed.success) return invalidBody(parsed.error.issues);
   const number = decodeURIComponent(raw).toUpperCase();
   const order = orders.get(number);
   if (!order || order.customerId !== customer.dto.id) {
@@ -539,16 +548,7 @@ export function placeFakeOrder(input: {
     unitPaise: number;
     totalPaise: number;
   }>;
-  breakdown: {
-    subtotalPaise: number;
-    discountPaise: number;
-    shippingPaise: number;
-    taxPaise: number;
-    roundingPaise: number;
-    grandTotalPaise: number;
-    totalSavingsPaise: number;
-    appliedCouponCode?: string;
-  };
+  breakdown: PriceBreakdown;
   shipping: OrderDto['shippingAddress'];
   billing: OrderDto['billingAddress'];
   etaMinDays: number | null;
@@ -595,7 +595,8 @@ export function placeFakeOrder(input: {
     duePaise: input.breakdown.grandTotalPaise,
     couponCode: input.breakdown.appliedCouponCode ?? null,
     placeOfSupply: 'KA',
-    breakdown: {} as OrderDto['breakdown'],
+    // The whole frozen breakdown, as the API keeps it with the order (fidelity, 12B).
+    breakdown: input.breakdown,
     pricingEngineVersion: 'fixture',
     customerNote: input.note,
     giftMessage: null,
@@ -983,7 +984,7 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
     const customer = addCustomer(email, string(body.name).trim(), 'ACTIVE', { password });
     customer.dto.marketingOptIn = body.marketingOptIn === true;
     customer.dto.acceptsWhatsapp = body.acceptsWhatsapp !== false;
-    return signedIn(request, customer, 201, { isNewAccount: true });
+    return signedIn(request, customer, 201);
   }
   if (method === 'POST' && pathname === `${API}/auth/login`) {
     const identifier = string(body.identifier);
@@ -1204,17 +1205,7 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
   /* BC-29 (backend `customer-auth.service.ts:652-700`): the customer closes their account. */
   if (pathname === `${API}/auth/me/close` && method === 'POST') {
     const parsed = closeAccountSchema.safeParse(body);
-    if (!parsed.success) {
-      return fail(
-        422,
-        'VALIDATION_ERROR',
-        'Request validation failed',
-        parsed.error.issues.map((issue) => ({
-          path: issue.path.join('.'),
-          message: issue.message,
-        })),
-      );
-    }
+    if (!parsed.success) return invalidBody(parsed.error.issues);
     const input = parsed.data;
     if (input.password !== undefined) {
       if (!customer.password) {

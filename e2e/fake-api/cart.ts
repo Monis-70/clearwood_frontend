@@ -185,6 +185,7 @@ export function breakdownOf(session: Session): PriceBreakdown {
       taxPaise: Math.round((subtotal * 18) / 118),
       taxRateBp: 1800,
       taxSplit: { cgstPaise: 0, sgstPaise: 0, igstPaise: 0 },
+      hsnCode: '9403',
       totalPaise: subtotal,
       savingsPaise: list !== null && list > unit ? (list - unit) * line.qty : 0,
       savingsPercentBp: 0,
@@ -198,12 +199,18 @@ export function breakdownOf(session: Session): PriceBreakdown {
   let shipping = 0;
   if (priced.length > 0) {
     shipping = subtotal >= 1_00_000_00 ? 0 : 1_596_00;
+  }
+  // The engine adds the rate as a component only when it charges something
+  // (`pricing.engine.ts:672-682`): free delivery is no component at all (fidelity, 12B).
+  if (shipping > 0) {
     components.push({
-      code: shipping ? 'SHIP_STANDARD' : 'SHIP_FREE',
-      label: shipping ? 'Standard delivery (heavy)' : 'Free delivery',
+      code: 'SHIP_STANDARD',
+      label: 'Standard delivery (heavy)',
       kind: 'SHIPPING',
       amountPaise: shipping,
       sourceType: 'SHIPPING_RATE',
+      sourceId: 'rate-standard',
+      meta: { zone: 'Z1', method: 'STANDARD', etaMinDays: 3 },
     });
   }
   if (discount > 0) {
@@ -213,10 +220,24 @@ export function breakdownOf(session: Session): PriceBreakdown {
       kind: 'COUPON',
       amountPaise: -discount,
       sourceType: 'COUPON',
+      sourceId: `coupon-${coupon?.code}`,
+      meta: {},
     });
   }
   const raw = subtotal - discount + shipping;
   const grand = Math.round(raw / 100) * 100;
+  // The engine rounds the total to the rupee as a component of its own (`roundTotalToRupee`).
+  if (grand !== raw) {
+    components.push({
+      code: 'ROUNDING',
+      label: 'Rounding',
+      kind: 'ROUNDING',
+      amountPaise: grand - raw,
+      sourceType: 'ROUNDING',
+      sourceId: 'ROUNDING',
+      meta: {},
+    });
+  }
   return {
     currency: 'INR',
     lines: priced,

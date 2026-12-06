@@ -121,4 +121,15 @@ describe('fake fidelity: shapes, not values', () => {
       item: { kind: 'object', keys: { note: { kind: 'string', members: [], nullable: true } } },
     });
   });
+
+  it('skips a free-form subtree by its place (a product’s JSON-LD), and only there (12B)', () => {
+    const fake = ok({ jsonLd: [{ '@type': 'Product', name: 'x' }], price: { total: 1 } });
+    const real = ok({
+      jsonLd: [{ '@type': 'Product', name: 'x', brand: { name: 'y' } }],
+      price: { total: 1, hsnCode: '9403' },
+    });
+    expect(compareAnswers(fake, real, { ignorePaths: ['$.data.jsonLd[]'] })).toEqual([
+      { path: '$.data.price.hsnCode', kind: 'missing-key', fake: 'absent', real: 'string' },
+    ]);
+  });
 });

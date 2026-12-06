@@ -109,6 +109,8 @@ export interface CompareOptions {
   enums?: boolean;
   /** Places (`$.data.status`) whose enum members may differ. */
   ignoreEnums?: readonly string[];
+  /** Places whose whole subtree is free-form data (schema.org JSON-LD), never a contract. */
+  ignorePaths?: readonly string[];
 }
 
 function compareEnums(fake: Shape, real: Shape, path: string): Difference[] {
@@ -162,6 +164,7 @@ export function compareShapes(
   path = '$',
 ): Difference[] {
   if (fake.kind === 'null' || real.kind === 'null') return [];
+  if (options.ignorePaths?.includes(path)) return [];
   if (fake.kind !== real.kind) {
     return [{ path, kind: 'type', fake: describe(fake), real: describe(real) }];
   }

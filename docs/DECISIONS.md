@@ -2481,3 +2481,46 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     "Choose a password" with no current-password field, and the close page offers only the way
     that works. Until then a passwordless shopper types anything as the current password, or
     uses "Forgot your password?" while mail is live.
+
+## D76 — Proved on the real API (Prompt 12B: fidelity, BC-28, Phase 1 and Phase 2)
+
+* **Fidelity** (`npm run fake:fidelity`, 12A A3) against the local API at backend `a143814`.
+  * **First run**: 39 steps, 13 with differences (126 in all). The fake was wrong in seven places;
+    each now answers as the API does:
+    * the product page's price breakdown had an old `placeOfSupply` (`stateCode`,
+      `isInterState`, `source`). It is now the engine's `PlaceOfSupply` (`sellerStateCode`,
+      `buyerStateCode`, `isIntraState`, `isFallback`), without the cast that hid the difference;
+    * breakdown lines had no `hsnCode`, and components no `sourceId` or `meta` (a delivery rate's
+      `{zone, method, etaMinDays}`);
+    * the total's rounding was not a component (`ROUNDING`), as the engine's is;
+    * **free delivery**: the fake added a zero `SHIP_FREE` component. The engine adds a rate only
+      when it charges (`pricing.engine.ts:672`), so on the real API the cart's summary never
+      says "Delivery: Free". D53's rule is "Free" only from a component, and the storefront is
+      unchanged; now the fake agrees. The cart e2e asserts no delivery row above the threshold,
+      and the four cart baselines (`cart` and `cart-issues`, 1440 and 390) lose that one row.
+      Each was compared with its old image first.
+    * register answered `isNewAccount`, which the API's register does not;
+    * a validation error's `details[]` lacked `location` and `code`;
+    * a placed order's `breakdown` was `{}`; it is now the checkout's frozen breakdown.
+  * **Data, not contract.** Values that come from the data or the configuration are listed where
+    the comparer ignores their enum members (`DATA_ENUMS`, `scripts/fake-fidelity/scenario.ts`):
+    * seller and buyer state codes;
+    * an image's rendition labels and formats (the fake makes a subset of the API's);
+    * which components a total has;
+    * a delivery zone's code.
+
+    A product's JSON-LD (schema.org content built from its data) is skipped as a whole subtree
+    (`ignorePaths`).
+  * **Phase 2 routes in the scenario**:
+    * the placed order cancelled, then a second cancel refused (BC-9);
+    * the sessions listed, one ended, an unknown one 404, the rest ended (BC-27);
+    * a close refused for a wrong password, then the account closed, after which `me` and a
+      sign-in are refused (BC-29).
+
+    **50 steps, 0 differences.** The real side's shopper ends closed, so a run leaves no account
+    behind.
+  * **Wired into e2e:real**: `e2e-real/fidelity.spec.ts` starts the fake on :7996 (a developer's
+    fake e2e may hold :7998) and fails on any difference.
+  * **BC-41** (new, optional, for the backend's register): when delivery is free, the breakdown
+    says nothing. A zero-amount SHIPPING component (or a flag) would let the summary say "Free"
+    honestly; until then it shows no delivery row.

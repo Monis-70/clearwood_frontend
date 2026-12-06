@@ -35,8 +35,31 @@ export interface ScenarioInputs {
 }
 
 /** Steps whose values depend on each side's data (the piece chosen, a fixture's order). */
+/**
+ * 12B: enum-like values that come from the data or the configuration, not the contract: the
+ * seller's state (a setting) and the buyer's (from the pincode); which renditions an image has
+ * (the media pipeline's settings; the fake makes fewer, all of them ones the API makes too); and
+ * which components a total has (a rounding only when the total rounds, a delivery only when it
+ * costs something). Their kinds and sources are typed by the vendored enums at compile time.
+ */
+const DATA_ENUMS = [
+  '$.data.breakdown.placeOfSupply.sellerStateCode',
+  '$.data.breakdown.placeOfSupply.buyerStateCode',
+  '$.data.lines[].image.sources[].label',
+  '$.data.lines[].image.sources[].format',
+  '$.data.breakdown.components[].code',
+  '$.data.breakdown.components[].kind',
+  '$.data.breakdown.components[].sourceType',
+  // A delivery rate's zone code is the admin's own name for it (METRO, REST_OF_INDIA, …).
+  '$.data.breakdown.components[].meta.zone',
+];
+
 export function optionsFor(step: string): CompareOptions {
-  return step.startsWith('catalog:') || step.startsWith('fixture:') ? { enums: false } : {};
+  if (step.startsWith('catalog:') || step.startsWith('fixture:')) {
+    // A product's JSON-LD is schema.org content built from its data, passed through as is.
+    return { enums: false, ignorePaths: ['$.data.jsonLd[]'] };
+  }
+  return { ignoreEnums: DATA_ENUMS };
 }
 
 interface Card {
@@ -188,6 +211,29 @@ export async function runScenario(side: SideClient, inputs: ScenarioInputs): Pro
     body: { orderNumber, email: 'someone-else@example.com' },
   });
 
+  // BC-9 (12B): the shopper's own cancel, then the same order refused by the one rule.
+  await side.call('orders: cancel', accountRoutes.cancel, {
+    params: { orderNumber },
+    body: { reason: 'CUSTOMER_REQUEST', note: 'Fidelity check' },
+  });
+  await side.call('orders: cancel (again)', accountRoutes.cancel, {
+    params: { orderNumber },
+    body: {},
+  });
+
+  // BC-27 (12B): where the shopper is signed in (the sign-up and this sign-in), one ended, the rest.
+  const sessions = await side.call('auth: sessions', authRoutes.sessions, { query: { limit: 50 } });
+  const other = need(
+    dataOf<Array<{ id: string; isCurrent: boolean }>>(sessions)?.find((row) => !row.isCurrent)?.id,
+    'session besides this one',
+    side,
+  );
+  await side.call('auth: sessions (end one)', authRoutes.endSession, { params: { id: other } });
+  await side.call('auth: sessions (end an unknown one)', authRoutes.endSession, {
+    params: { id: 'no-such-session' },
+  });
+  await side.call('auth: sessions (end the others)', authRoutes.endOtherSessions);
+
   // Shipments and documents with content.
   if (inputs.fixture) {
     const owner = side.stranger();
@@ -206,4 +252,19 @@ export async function runScenario(side: SideClient, inputs: ScenarioInputs): Pro
 
   await side.call('auth: logout', authRoutes.logout);
   await side.call('auth: me (signed out)', authRoutes.me);
+
+  // BC-29 (12B): a wrong password refused, then signed in again and closed for good.
+  await side.call('auth: login (again)', authRoutes.login, {
+    body: { identifier: email, password },
+  });
+  await side.call('auth: close (wrong password)', authRoutes.closeAccount, {
+    body: { confirm: 'close my account', password: 'Not-The-Password-1' },
+  });
+  await side.call('auth: close', authRoutes.closeAccount, {
+    body: { confirm: 'CLOSE MY ACCOUNT', password },
+  });
+  await side.call('auth: me (closed)', authRoutes.me);
+  await side.stranger().call('auth: login (closed)', authRoutes.login, {
+    body: { identifier: email, password },
+  });
 }

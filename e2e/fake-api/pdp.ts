@@ -295,6 +295,7 @@ function breakdownFor(fixture: Fixture, variant: Variant, qty: number): PriceBre
     taxPaise: Math.round(variant.price * qty * 0.18),
     taxRateBp: 1800,
     taxSplit: { cgstPaise: 0, sgstPaise: 0, igstPaise: 0 },
+    hsnCode: '9403',
     totalPaise: Math.round(variant.price * qty * 1.18),
     savingsPaise: savings * qty,
     savingsPercentBp: list ? Math.floor((savings * 10_000) / list) : 0,
@@ -314,12 +315,18 @@ function breakdownFor(fixture: Fixture, variant: Variant, qty: number): PriceBre
     grandTotalPaise: line.totalPaise,
     totalSavingsPaise: line.savingsPaise,
     appliedRuleIds: [],
-    placeOfSupply: { stateCode: null, isInterState: false, source: 'DEFAULT' },
+    // The engine's own shape (`PlaceOfSupply`); before a pincode, the configured default.
+    placeOfSupply: {
+      sellerStateCode: 'KA',
+      buyerStateCode: 'KA',
+      isIntraState: true,
+      isFallback: true,
+    },
     pricesIncludeTax: false,
     calculatedAt: '2026-01-01T00:00:00.000Z',
     engineVersion: 1,
     contextHash: 'fixture',
-  } as unknown as PriceBreakdown;
+  };
 }
 
 const variantOf = (fixture: Fixture, id: string | null) =>

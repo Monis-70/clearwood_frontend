@@ -118,7 +118,13 @@ function refused(schema: ZodTypeAny, body: unknown): Reply | null {
     422,
     'VALIDATION_ERROR',
     'Request validation failed',
-    parsed.error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })),
+    // The API's validation middleware names where each issue is and its zod code (fidelity, 12B).
+    parsed.error.issues.map((issue) => ({
+      location: 'body',
+      path: issue.path.join('.'),
+      code: issue.code,
+      message: issue.message,
+    })),
   );
 }
 
