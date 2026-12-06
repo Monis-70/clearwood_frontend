@@ -74,12 +74,47 @@ API (a backend gap gets a BC number in `docs/DECISIONS.md`).
 | 22 | sign-in, account, checkout | all | forms are checked when submitted (plain forms that work without JavaScript, D55, D58), not field by field on blur | P2 | blur checks with JavaScript as an enhancement | — |
 | 23 | cart | phones | the floating button can sit over right-aligned words (the summary's amounts) while the page scrolls; never over a control | P2 | a lane for the summary, or no button on `/cart` | — |
 | 24 | 404 | 1024, 1440 | CLS 0.004 and 0.002 (under the 0.05 budget) | P2 | find the late element | — |
-| 25 | product, cart | all | the delivery estimate needs a pincode first: not readable at a glance on a first visit | 12B | **BC-38**: an estimate the API can give before a pincode is known | — |
-| 26 | everywhere with images | all | sharpness and aspect ratios of real renditions not judged (fixture images) | 12B | re-run the audit's image checks on the local stack | — |
+| 25 | product, cart | all | the delivery estimate needs a pincode first: not readable at a glance on a first visit | 12B | **BC-38** (12B, D74): "Usually delivered in {min}–{max} days" from the public settings until a pincode gives the exact estimate | `fa8fdf8` |
+| 26 | everywhere with images | all | sharpness and aspect ratios of real renditions not judged (fixture images) | 12B | **Re-run on the local stack** (12B, D77): 446 images at 390 (DPR 2.625) and 1440 (DPR 1 and 2), see below. 0 stretched; cards, listings, thumbnails and the product page at DPR 1 are never enlarged. 11 are enlarged past 1.1×, and the fixes are in the media, not the pages (**BC-42**) | — |
 | 27 | product | 390 × 844 | the stock line ("In stock") sits at 935 px, just below the first screen; the sticky bar shows the name and the price only | P2 | the stock word in the sticky bar (the product page's lazy chunk; within its 150 KB) | — |
 
 **Counts**: 16 P1 found and fixed (one of them Part B's), 9 P2 for Prompt 14, 2 for 12B (one of
-them a backend gap, BC-38).
+them a backend gap, BC-38); both closed in 12B.
+
+**Finding 26, the real renditions (12B).** `.artifacts/b12b/images.mjs` runs on the e2e:real build
+(:3101) against the local API. It covers the home, `/products`, `/collections`, a root and a child
+category, a product page and a search. For each visible image in `main` it checks:
+
+* whether it is stretched (`object-fit: fill` at another ratio);
+* how much the browser enlarges the file it chose: device pixels per file pixel, where
+  `cover` counts the side it fills.
+
+With a `w` srcset, `naturalWidth` is density-corrected, so the file's width is the chosen
+candidate's descriptor.
+
+The 11 enlarged images:
+
+* the home's full-width blocks: 1425 CSS px wide on a desktop, built from LARGE (1024 px, the
+  API's largest rendition, from a 1200 px original). 1.39× at DPR 1, 2.78× at DPR 2;
+* on a phone, the hero's portrait crop of that landscape LARGE: 1.76×;
+* the product page: on a phone the MOBILE rendition (750 px) at 1.44×, and at DPR 2 the 700 px
+  main image from LARGE at 1.37×.
+
+The pages' `sizes` already ask for enough; the browser takes the largest file there is. The asks
+are **BC-42** (a rendition of at least 1920 px, ideally 2560, for full-bleed slots, and a larger
+MOBILE, about 1080 px) and, for the admin, a portrait `mobileMediaId` on each hero slide.
+
+BC-11's 4:5 tiles: no page on the local stack draws an imaged category or collection tile. One
+root category has an image, but the home's CATEGORY_CIRCLES do not include it, and no collection
+has one. So the check is by the numbers, with the API's tile renditions (SMALL 320, MEDIUM 640,
+LARGE 1024 wide):
+
+* `subTile`: 230 px at 1440 needs 230 device px at DPR 1 (SMALL, 0.72×) and 460 at DPR 2 (MEDIUM,
+  0.72×); `calc(30vw - 14px)` on a 390 phone needs 270 (SMALL, 0.84×);
+* `gridTile`: 322 px at 1440 needs MEDIUM at DPR 1 and LARGE at DPR 2 (0.63×); `calc(50vw - 26px)`
+  on a phone needs 444 (MEDIUM, 0.69×).
+
+None is enlarged.
 
 ## Baselines re-recorded (for findings 1, 4, 12 and 13 only)
 

@@ -2591,3 +2591,31 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   * **e2e:real**: 49 tests on the first run (41 at Prompt 11; 12A could not run it), then 50 with
     the A-002 code-limit test; the customers a run leaves are printed, and the BC-29 tests close
     theirs.
+* **BC-5 proved on this machine** (`scripts/e2e/ssr-token-proof.mjs`, loopback only).
+  * **Setup**: a second API on :7187 from the same backend checkout, started by a session script
+    (never committed, no secret printed) with:
+    * its own Redis key prefix (its own buckets);
+    * `RATE_LIMIT_MAX=20` a minute and no reconcile timer;
+    * the same `INTERNAL_SSR_TOKEN`.
+
+    The proof serves the production build twice against it: :3103 with the token, :3104
+    without. After a fresh window, it sends 40 distinct uncached searches (each render asks the
+    API) through each server. It reads the API's own count (`RateLimit: … remaining=…`) before
+    and after.
+  * **With the token**: 40 renders, 40 answered; the API's count for this machine went 19 → 18,
+    and the one counted was the probe itself.
+  * **Without it**: 40 renders, 18 answered, 22 refused; the count went 18 → 0, and the next
+    request was a 429.
+  * **The header from a browser** at the storefront's `/api`: 404, never forwarded (200 without
+    it).
+* **UX_AUDIT_12 finding 26** (the real renditions): 446 images on the local stack at 390 and
+  1440 (DPR 1 and 2), 0 stretched. Cards, listings, thumbnails and the product page at DPR 1 are
+  never enlarged. 11 are enlarged past 1.1×:
+  * the home's full-width blocks: the API's largest rendition is LARGE (1024 px);
+  * a phone's portrait crop of a landscape image;
+  * the product page's MOBILE (750 px) and LARGE at high DPR.
+
+  BC-11's tiles are sharp at every width by the numbers; no page on the local stack draws an
+  imaged tile. Details in `docs/UX_AUDIT_12.md`. **BC-42** (new, for the backend's register): a
+  rendition of at least 1920 px (ideally 2560) for full-bleed slots and a larger MOBILE (about
+  1080 px); and, for the admin, a portrait `mobileMediaId` on each hero slide.
