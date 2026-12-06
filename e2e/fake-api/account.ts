@@ -242,6 +242,37 @@ interface FixtureOrder {
 }
 const orders = new Map<string, FixtureOrder>();
 
+/** Backend `cancelRule.ts` (BC-9, `3fab82c`): the one rule behind `OrderDto.cancellable`. */
+const CANCEL_BLOCKED: Record<OrderDto['status'], OrderDto['cancelBlockedReason']> = {
+  DRAFT: 'NOT_PLACED',
+  PENDING_PAYMENT: null,
+  PAYMENT_FAILED: 'PAYMENT_FAILED',
+  CONFIRMED: null,
+  PROCESSING: null,
+  READY_TO_SHIP: 'DISPATCHED',
+  SHIPPED: 'DISPATCHED',
+  OUT_FOR_DELIVERY: 'DISPATCHED',
+  DELIVERED: 'DELIVERED',
+  RETURN_REQUESTED: 'DELIVERED',
+  RETURNED: 'DELIVERED',
+  PARTIALLY_REFUNDED: 'REFUNDED',
+  REFUNDED: 'REFUNDED',
+  CANCELLED: 'CANCELLED',
+  EXPIRED: 'EXPIRED',
+};
+
+export function cancelFlags(
+  status: OrderDto['status'],
+  fulfillmentStatus: OrderDto['fulfillmentStatus'],
+): Pick<OrderDto, 'cancellable' | 'cancelBlockedReason'> {
+  const blocked = CANCEL_BLOCKED[status] ?? null;
+  if (blocked) return { cancellable: false, cancelBlockedReason: blocked };
+  if (fulfillmentStatus === 'PARTIALLY_FULFILLED' || fulfillmentStatus === 'FULFILLED') {
+    return { cancellable: false, cancelBlockedReason: 'DISPATCHED' };
+  }
+  return { cancellable: true, cancelBlockedReason: null };
+}
+
 function addOrder(
   number: string,
   status: OrderDto['status'],
@@ -251,12 +282,14 @@ function addOrder(
 ) {
   const subtotal = items.reduce((sum, line) => sum + line.lineTotalPaise, 0);
   const shipping = 1_596_00;
+  const fulfillmentStatus = status === 'DELIVERED' ? 'FULFILLED' : 'UNFULFILLED';
   const dto: OrderDto = {
     id: `ord-${orders.size + 1}`,
     orderNumber: number,
     status,
     paymentStatus: status === 'CANCELLED' ? 'REFUNDED' : 'CAPTURED',
-    fulfillmentStatus: status === 'DELIVERED' ? 'FULFILLED' : 'UNFULFILLED',
+    fulfillmentStatus,
+    ...cancelFlags(status, fulfillmentStatus),
     channel: 'WEB',
     currency: 'INR',
     isGuest: false,
@@ -452,6 +485,7 @@ export function placeFakeOrder(input: {
     status: 'CONFIRMED',
     paymentStatus: 'PENDING',
     fulfillmentStatus: 'UNFULFILLED',
+    ...cancelFlags('CONFIRMED', 'UNFULFILLED'),
     channel: 'WEB',
     currency: 'INR',
     isGuest: input.customerId === null,

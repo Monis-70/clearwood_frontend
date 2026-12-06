@@ -177,7 +177,7 @@ export const checkoutRoutes = {
   }),
   abandon: e('POST', '/checkout/{sessionId}/abandon', { auth: 'opt', csrf: true }),
   track: e('POST', '/orders/track', { auth: 'pub', rateLimit: 'order-track' }),
-  trackShipment: e('GET', '/track/shipments/{awb}', { auth: 'pub' }),
+  trackShipment: e('GET', '/track/shipments/{awb}', { auth: 'pub', rateLimit: 'shipment-track' }),
 } as const;
 
 export const authRoutes = {
@@ -197,7 +197,11 @@ export const authRoutes = {
   logout: e('POST', '/auth/logout', { auth: 'opt', csrf: true }),
   me: e('GET', '/auth/me', { auth: 'cus' }),
   updateMe: e('PATCH', '/auth/me', { auth: 'cus', csrf: true }),
-  changePassword: e('POST', '/auth/change-password', { auth: 'cus', csrf: true }),
+  changePassword: e('POST', '/auth/change-password', {
+    auth: 'cus',
+    csrf: true,
+    rateLimit: 'customer-change-password',
+  }),
   forgotPassword: e('POST', '/auth/forgot-password', {
     auth: 'pub',
     rateLimit: 'customer-forgot',
@@ -236,7 +240,7 @@ export const contentRoutes = {
   helpArticleHelpful: e('POST', '/content/help/articles/{id}/helpful', { auth: 'pub' }),
   stores: e('GET', '/content/stores', { auth: 'pub', cache: CMS('stores') }),
   testimonials: e('GET', '/content/testimonials', { auth: 'pub', cache: CMS('testimonials') }),
-  enquiry: e('POST', '/enquiries', { auth: 'opt', csrf: true }),
+  enquiry: e('POST', '/enquiries', { auth: 'opt', csrf: true, rateLimit: 'enquiry' }),
 } as const;
 
 /** The whole registry, for scripts and tests. App code imports the per-domain groups above. */

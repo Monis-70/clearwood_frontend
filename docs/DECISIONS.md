@@ -2108,3 +2108,59 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
 
   What is left to 12B: the same answers proven on the real API (`e2e:real`), and every Phase 2
   item.
+
+## D71 — Prompt 12B: Step 0, the pin to the backend's Phase 2, the local stack (2026-12-06)
+
+* **Step 0** (verified on backend `main` `a143814`: `docs/BC_REGISTER.md`,
+  `docs/handoff/STOREFRONT.md` §3, and each route in its source). Every item Prompt 12B lists is
+  **DELIVERED**:
+
+  | Item                     | Backend             | Status                       | Here                                                     |
+  | ------------------------ | ------------------- | ---------------------------- | -------------------------------------------------------- |
+  | Phase 1 (A-001 – A-016)  | `dcd74fa`           | DELIVERED                    | adopted in 12B-1 (D70); proved on the real API (D76)     |
+  | BC-4 category links      | `24e83fa`           | DELIVERED                    | D73                                                      |
+  | BC-5 the SSR token       | `bf6e12c`           | DELIVERED                    | D72                                                      |
+  | BC-7 private answers     | `10c3e77`           | DELIVERED                    | D72                                                      |
+  | BC-8 `device=ALL`        | `97a75cd`           | DELIVERED (optional)         | D73                                                      |
+  | BC-9 cancel              | `3fab82c`           | DELIVERED                    | D75                                                      |
+  | BC-11, BC-12 tiles       | `5a78af0`, `f7cb1a9` | DELIVERED                    | D73                                                      |
+  | BC-26 – BC-29 account    | `1270f13` – `657f09d` | DELIVERED                  | D75 (BC-28: D76)                                         |
+  | BC-30, 31, 33 – 38       | `bc5b092` – `2fb2c74` | DELIVERED                  | D74 (BC-34: D75)                                         |
+  | BC-32 the AWB limiter    | `550a715`           | DELIVERED                    | its page is Prompt 13's (13, scope 4); registry updated  |
+
+  Still open on the backend, nothing built: BC-14, BC-16, BC-17, BC-18 (DECISION); BC-15 (Phase
+  7); BC-39 (Phase 8: D13's "BC-11", the CMS DTO export, renamed in the backend's register);
+  A-030 (Phase 5: only on the unpushed backend branch `work/phase1-2` as `075a02c`, never pinned).
+  The register (`../clearwood-backend-repo/docs/BC_REGISTER.md`) is the one list of BC and AG ids
+  from here on (AUDIT A-157); this file keeps the reasons.
+* **The pin**: the backend's main checkout was clean and 36 commits behind `origin/main` (the
+  backend built Phase 2 in its own worktree). `git fetch`, `git merge --ff-only origin/main`: no
+  change of the backend's own, the state its handoff's step 2 asks for (`## main...origin/main`).
+  `npm run contracts:sync -- --backend ../clearwood-backend-repo`: 29 shared files (added
+  `types/dev.ts`; 13 changed), 123 public routes (+4: `GET /auth/sessions`,
+  `DELETE /auth/sessions/{id}`, `POST /auth/sessions/revoke-others`, `POST /auth/me/close`).
+  * The inventory parser (`scripts/contracts/backend-inventory.cts`) read a named limiter only as
+    `authRateLimit('name')`; Phase 2 passes how it keys (`{ identify }`, `{ keyBy }`, A-019,
+    BC-5), so 10 limiters read as "none" and `coverage:check` failed. It now accepts options.
+  * Three registry entries gain the limiter the backend now names: `trackShipment`
+    `shipment-track` (BC-32), `changePassword` `customer-change-password` (A-019), `enquiry`
+    `enquiry`.
+  * The fake API answers the new required fields as the backend does: `cancellable` and
+    `cancelBlockedReason` by `cancelRule.ts`, `unavailableCode` by `methodsFor`, `orderNumber`,
+    `customerNote`, `listingCount`.
+  * `contracts:check`, `contracts:check -- --against-backend` and `coverage:check` green.
+* **The local stack runs the pinned backend.** The API on :7181 still ran Phase 1's code (a
+  `tsx watch` started with `stack.ps1 backend` on 12-03), and a second, idle watcher (started at
+  03:46 from a terminal, no child) would have raced it for the port on the next file change.
+  Both were stopped by PID. `stack.ps1 migrate`: the 12 migrations were already applied (the
+  backend's Phase 2 ran on this database). `prisma generate` (the schema changed). The API was
+  restarted with the stack's own environment (`Get-BackendEnv` of
+  `admin_clearwood/local-stack/stack.ps1`, read, not changed) plus `DEV_OUTBOX_ENABLED=true`
+  (BC-28) and `INTERNAL_SSR_TOKEN` (BC-5), whose value is `CLEARWOOD_INTERNAL_TOKEN` in the
+  storefront's untracked `.env.local`.
+  * **AG-3** (admin gap, for the register). WHY: `stack.ps1 backend` takes every key from the
+    backend's `.env.example`, where `DEV_OUTBOX_ENABLED=false` and `INTERNAL_SSR_TOKEN` is
+    blank, so a stack started by it cannot run 12B's real-stack proofs. ASK: a `backend` option
+    (or `backend-e2e`) that sets `DEV_OUTBOX_ENABLED=true` and `INTERNAL_SSR_TOKEN` from the
+    storefront's `.env.local` `CLEARWOOD_INTERNAL_TOKEN`, as it already reads
+    `CLEARWOOD_REVALIDATE_SECRET` there. BACKWARD COMPATIBILITY: additive.

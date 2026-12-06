@@ -26,6 +26,7 @@ const category = (iconMedia: CategoryNode['iconMedia']): CategoryNode => ({
   iconMediaId: iconMedia?.mediaId ?? null,
   iconMedia,
   productCountCache: 0,
+  listingCount: 0,
   children: [],
 });
 

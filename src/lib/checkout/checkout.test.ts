@@ -29,6 +29,7 @@ const method = (provider: 'RAZORPAY' | 'COD', isAvailable: boolean): CheckoutPay
   label: provider,
   isAvailable,
   unavailableReason: isAvailable ? null : 'raw API words',
+  unavailableCode: null,
 });
 
 describe('the payment choice (decisions 3 and 5)', () => {

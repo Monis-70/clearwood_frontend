@@ -250,25 +250,29 @@ function resolveAddresses(body: Record<string, unknown>, customerId: string | nu
 
 function methodsOf(checkout: Checkout, amountPaise: number): CheckoutPaymentMethodDto[] {
   const place = serviceability(checkout.shipping.pincode);
-  const reason = checkout.codOff
-    ? 'Cash on delivery is switched off'
-    : !place.codAvailable
-      ? 'Not offered at this pincode'
-      : amountPaise > COD_MAX_PAISE
-        ? 'This order is too large for cash on delivery'
-        : null;
+  // Backend `checkout.service.ts` `methodsFor` (BC-37): the code says why, in this order.
+  const refusal: [NonNullable<CheckoutPaymentMethodDto['unavailableCode']>, string] | null =
+    checkout.codOff
+      ? ['DISABLED', 'Cash on delivery is switched off']
+      : !place.codAvailable
+        ? ['PINCODE', 'Not offered at this pincode']
+        : amountPaise > COD_MAX_PAISE
+          ? ['LIMIT', 'This order is too large for cash on delivery']
+          : null;
   return [
     {
       provider: 'RAZORPAY',
       label: 'Card, UPI, netbanking or wallet',
       isAvailable: true,
       unavailableReason: null,
+      unavailableCode: null,
     },
     {
       provider: 'COD',
       label: 'Cash on delivery',
-      isAvailable: reason === null,
-      unavailableReason: reason,
+      isAvailable: refusal === null,
+      unavailableReason: refusal?.[1] ?? null,
+      unavailableCode: refusal?.[0] ?? null,
     },
   ];
 }
@@ -292,8 +296,12 @@ function toDto(checkout: Checkout): CheckoutSessionDto {
     step: checkout.status === 'COMPLETED' ? 'COMPLETE' : 'REVIEW',
     cartId: checkout.cart.id,
     orderId: checkout.orderId,
+    // BC-30 (`bc5b092`): the number of the order this session placed.
+    orderNumber: checkout.orderNumber,
     contactEmail: checkout.contactEmail,
     contactPhone: checkout.contactPhone,
+    // BC-36 (`795eb82`): the shopper's note, from init, PATCH or place.
+    customerNote: checkout.note,
     shippingAddress: checkout.shipping,
     billingAddress: checkout.billing,
     sameAsShipping: checkout.sameAsShipping,

@@ -161,6 +161,7 @@ const category = (
   iconMediaId: null,
   iconMedia: null,
   productCountCache: 3,
+  listingCount: 3,
   children,
 });
 

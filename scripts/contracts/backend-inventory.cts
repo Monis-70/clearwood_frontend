@@ -228,7 +228,8 @@ function staticFacts(): Map<string, RouteFacts[]> {
           if (codes.length === 0) facts.permissionExpression = x[2]!.replace(/\s+/g, ' ').trim();
           if (x[1]) facts.anyPermissions.push(...codes);
           else facts.permissions.push(...codes);
-        } else if ((x = mw.match(/^authRateLimit\('([^']+)'\)$/))) {
+        } else if ((x = mw.match(/^authRateLimit\('([^']+)'(?:\s*,.*)?\)$/s))) {
+          // Backend `a143814` (A-019, BC-5): a named limiter may take options (how it keys).
           facts.rateLimit = x[1]!;
         } else if (/^idempotency\(/.test(mw)) {
           facts.idempotency = true;
