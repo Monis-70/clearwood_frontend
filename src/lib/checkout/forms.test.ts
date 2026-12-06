@@ -412,6 +412,10 @@ describe('details: billing, the note and what init answers', () => {
     [fail(404, 'NOT_FOUND'), '/checkout?problem=address-missing&field=addressId'],
     [fail(429, 'RATE_LIMITED'), '/checkout?problem=rate-limited'],
     [
+      fail(422, 'CONTACT_REQUIRED', { field: 'contact.email' }),
+      '/checkout?problem=contact&field=contactEmail',
+    ],
+    [
       fail(422, 'VALIDATION_ERROR', [{ path: 'shippingAddress.pincode' }]),
       '/checkout?problem=invalid&field=pincode',
     ],

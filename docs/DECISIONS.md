@@ -2231,3 +2231,12 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     two small data-cache entries, and every page's HTML would then carry both devices' blocks:
     the hidden ones are still sent, and a hidden hero's priority image is still fetched. The
     per-device requests stay.
+
+## D74 — Checkout (Prompt 12B, BC-30, BC-31, BC-33, BC-35, BC-36, BC-37, BC-38)
+
+* **BC-31** (backend `0f61136`): init refuses a guest who names neither an email nor a mobile
+  number (422 `CONTACT_REQUIRED`, `details.field` `contact.email`). The details form always sends
+  both and checks them first, so this is unreachable from it. It is mapped anyway, to the existing
+  `contact` words at the email field ("Please give an email address and a 10-digit mobile number,
+  so we can reach you about your order."). Unit test; the fake refuses such a guest as the
+  backend does.

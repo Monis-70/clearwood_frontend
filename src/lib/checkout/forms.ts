@@ -180,6 +180,9 @@ async function detailsOutcome(fields: Fields, session: PersonalSession): Promise
     }
     if (code === 'NOT_SERVICEABLE')
       return fail('not-serviceable', shippingAddressId ? 'addressId' : 'pincode');
+    // BC-31 (backend `0f61136`): a guest names neither an email nor a mobile number. The form
+    // always sends both, so this is said, in the `contact` words, only if that ever changes.
+    if (code === 'CONTACT_REQUIRED') return fail('contact', 'contactEmail');
     if (code === 'AUTH_REQUIRED' || status === 401) {
       return { location: CHECKOUT_PATH, setCookies, problem: 'session-ended' };
     }

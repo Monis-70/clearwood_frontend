@@ -353,6 +353,16 @@ function init(request: IncomingMessage, body: Record<string, unknown>): Reply {
   }
   const resolved = resolveAddresses(body, customerId);
   if ('reply' in resolved) return resolved.reply;
+  const contact = (body.contact ?? {}) as { email?: unknown; phone?: unknown };
+  // BC-31 (backend `0f61136`): a guest order must be reachable by email or mobile number.
+  if (!customerId && typeof contact.email !== 'string' && typeof contact.phone !== 'string') {
+    return fail(
+      422,
+      'CONTACT_REQUIRED',
+      'Give an email address or a mobile number so we can reach you about this order',
+      { field: 'contact.email' },
+    );
+  }
   if (!serviceability(resolved.shipping.pincode).isServiceable) {
     return fail(422, 'NOT_SERVICEABLE', 'We do not deliver to that pincode yet', {
       pincode: resolved.shipping.pincode,
@@ -360,7 +370,6 @@ function init(request: IncomingMessage, body: Record<string, unknown>): Reply {
   }
   setCartPincode(cart, resolved.shipping.pincode);
   const money = breakdownOf(cart);
-  const contact = (body.contact ?? {}) as { email?: unknown; phone?: unknown };
   const existing = [...checkouts.values()].find(
     (candidate) => candidate.cart === cart && candidate.status !== 'COMPLETED',
   );
