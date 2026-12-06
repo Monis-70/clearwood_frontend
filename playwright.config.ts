@@ -40,13 +40,13 @@ export default defineConfig({
       name: 'desktop',
       use: { ...devices['Desktop Edge'], channel, viewport: { width: 1440, height: 900 } },
       grepInvert: /@mobile/,
-      testIgnore: /(cms-home|otp-off)\.spec\.ts/,
+      testIgnore: /(cms-home|otp-off|shop-settings)\.spec\.ts/,
     },
     {
       name: 'mobile',
       use: { ...devices['Pixel 7'], channel, defaultBrowserType: 'chromium' },
       grep: /@mobile/,
-      testIgnore: /(cms-home|otp-off)\.spec\.ts/,
+      testIgnore: /(cms-home|otp-off|shop-settings)\.spec\.ts/,
     },
     {
       // Prompt 07: switches the fake API to its CMS home (and stores, and the cancellation page),
@@ -62,6 +62,14 @@ export default defineConfig({
       name: 'otp-off',
       dependencies: ['cms'],
       testMatch: /otp-off\.spec\.ts/,
+      use: { ...devices['Desktop Edge'], channel, viewport: { width: 1440, height: 900 } },
+    },
+    {
+      // 12B (BC-35, BC-38): public settings the fake does not set by default (so no baseline
+      // moves for them), switched on for this project only, after every other one, then off.
+      name: 'shop-settings',
+      dependencies: ['otp-off'],
+      testMatch: /shop-settings\.spec\.ts/,
       use: { ...devices['Desktop Edge'], channel, viewport: { width: 1440, height: 900 } },
     },
   ],

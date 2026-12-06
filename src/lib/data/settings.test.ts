@@ -18,10 +18,9 @@ describe('readSettings', () => {
       'site.social.facebook': 'javascript:alert(1)',
       'site.announcement_enabled': true,
       'pricing.free_shipping_threshold_paise': 5000000,
-      'site.free_shipping_threshold': 999900,
     });
     expect(settings).toMatchObject({
-      keyCount: 14,
+      keyCount: 13,
       name: 'Workshop',
       phone: '+91 11111 11111',
       whatsapp: '913333333333',
@@ -50,5 +49,15 @@ describe('readSettings', () => {
       freeShippingThresholdPaise: null,
     });
     expect(readSettings(null)).toMatchObject({ keyCount: 0, uspLines: [], social: [] });
+  });
+
+  it('reads the typical delivery estimate only in its own shape (BC-38)', () => {
+    const typical = (value: unknown) =>
+      readSettings({ 'shipping.typical_eta_days': value }).typicalEtaDays;
+    expect(typical({ min: 3, max: 6 })).toEqual({ min: 3, max: 6 });
+    for (const bad of [{ min: 6, max: 3 }, { min: 0, max: 3 }, '3-6', { min: 3, max: 6, x: 1 }]) {
+      expect(typical(bad)).toBeNull();
+    }
+    expect(readSettings({}).typicalEtaDays).toBeNull();
   });
 });

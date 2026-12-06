@@ -2284,3 +2284,17 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   * The customer path costs one more call than before (the session): that is what BC-30 checks,
     that this checkout made this order.
   * The no-JavaScript guest walk proves both addresses.
+* **BC-38** (backend `2fb2c74`; UX_AUDIT_12 finding 25): `shipping.typical_eta_days` in the
+  public settings.
+  * The product page and the cart say "Usually delivered in 3–6 days" ("… in 4 days" when min
+    equals max, "… in 1 day") until a pincode gives the exact estimate. Absent, they say nothing.
+  * On the product page it sits in the delivery check's result area: in the server-drawn form and
+    in the live one, until a check answers. A made-to-order piece adds " once it is ready", as the
+    exact line already does.
+  * In the cart it sits under the pincode form until the cart has a pincode.
+  * The words are made on the server and passed as text, so no client code grows.
+  * The setting is read only in the shared `typicalEtaDaysSchema` shape (unit tests). The fake
+    does not set it by default, so no baseline moves. A new late Playwright project,
+    `shop-settings` (after `otp-off`), switches it on through the fake's scenario control and
+    proves all three places.
+  * The settings fixture drops the retired `site.free_shipping_threshold` (backend `6cb0fc9`).

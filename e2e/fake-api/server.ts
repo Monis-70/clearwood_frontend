@@ -65,7 +65,7 @@ const routes: Record<string, Route> = {
   '/ready': () => ok({ status: 'ready', dependencies: {} }),
   // 12B-1 (A-001): the `otp-off` project switches the OTP driver to `log` (`POST /__control`).
   [`${API}/version`]: () => ok({ ...version, drivers: { ...version.drivers, otp: scenario.otp } }),
-  [`${API}/settings/public`]: () => ok(settings),
+  [`${API}/settings/public`]: () => ok({ ...settings, ...scenario.settings }),
   [`${API}/catalog/categories/tree`]: () => ok(tree),
   [`${API}/content/announcement`]: () => ok(announcement),
   [`${API}/content/home`]: () => ok(cmsHome()),

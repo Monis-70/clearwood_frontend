@@ -17,12 +17,18 @@ export const scenario = {
   home: 'fallback' as 'fallback' | 'cms',
   clockOffsetMs: 0,
   otp: 'sms' as 'sms' | 'log',
+  /** 12B (BC-35, BC-38): public settings the fixture does not set, for the `shop-settings` project. */
+  settings: {} as Record<string, unknown>,
 };
 
 export function control(body: Record<string, unknown>) {
   if (body.home === 'fallback' || body.home === 'cms') scenario.home = body.home;
   if (typeof body.clockOffsetMs === 'number') scenario.clockOffsetMs = body.clockOffsetMs;
   if (body.otp === 'sms' || body.otp === 'log') scenario.otp = body.otp;
+  if (body.settings === null) scenario.settings = {};
+  else if (typeof body.settings === 'object' && !Array.isArray(body.settings)) {
+    scenario.settings = { ...(body.settings as Record<string, unknown>) };
+  }
   return { ...scenario };
 }
 

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Container } from '@/components/layout/container';
 import { HeartButton } from '@/components/cart/heart-button';
 import { BuyBox, type SwatchImages } from '@/components/product/detail/buy-box';
-import { DeliveryForm } from '@/components/product/detail/delivery-form';
+import { DeliveryForm, typicalDelivery } from '@/components/product/detail/delivery-form';
 import { ResponsiveImage } from '@/components/media/responsive-image';
 import { PdpGallery, type GalleryPictures } from '@/components/product/detail/pdp-gallery';
 import { PdpProvider, type PdpData } from '@/components/product/detail/pdp-state';
@@ -25,6 +25,7 @@ import { getCategoryTree } from '@/lib/data/catalog';
 import { getCmsPage } from '@/lib/data/cms';
 import { getGallery, getProduct, getProductFaqs, getProductPrice } from '@/lib/data/product';
 import { getSettings } from '@/lib/data/settings';
+import { typicalEtaWords } from '@/lib/checkout/words';
 import { dimensionSheets, gallerySlides } from '@/lib/media/gallery';
 import { resolveImage } from '@/lib/media/resolve';
 import { availabilityOf, priceView } from '@/lib/product/display';
@@ -175,6 +176,7 @@ export default async function ProductPage({
     active.find((variant) => variant.id === variantId)?.stockStatus || detail.stockStatus;
   const formKey = detail.allowCustomization ? customisationFormKey(detail, tree) : null;
   const monogram = settings.name?.charAt(0) ?? null;
+  const typical = typicalEtaWords(settings.typicalEtaDays);
 
   return (
     <>
@@ -195,7 +197,19 @@ export default async function ProductPage({
                 footer={<AssuranceRow detail={detail} />}
                 priceNote={detail.priceNote}
                 madeNote={madeNote}
-                delivery={{ formId: deliveryId, form: <DeliveryForm formId={deliveryId} /> }}
+                delivery={{
+                  formId: deliveryId,
+                  typical,
+                  form: (
+                    <DeliveryForm
+                      formId={deliveryId}
+                      result={typicalDelivery(
+                        typical,
+                        data.product.availability?.tone === 'made-to-order',
+                      )}
+                    />
+                  ),
+                }}
                 swatches={swatches}
                 customise={detail.allowCustomization}
                 whatsapp={settings.whatsapp}

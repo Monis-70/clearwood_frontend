@@ -86,3 +86,12 @@ export function etaWords(min: number | null, max: number | null): string | null 
   const days = etaDays(min, max);
   return days ? `Delivery in ${days}` : null;
 }
+
+/**
+ * BC-38: the shop's typical estimate (`shipping.typical_eta_days`), said on the product page and
+ * the cart until a pincode gives the exact one ("Usually delivered in 3–6 days", "… in 1 day").
+ */
+export function typicalEtaWords(eta: { min: number; max: number } | null): string | null {
+  const days = eta ? etaDays(eta.min, eta.max) : null;
+  return days ? `Usually delivered in ${days}` : null;
+}

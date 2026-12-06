@@ -20,14 +20,16 @@ export function DeliveryCheck({
   formId,
   madeToOrder,
   fallback,
+  typical = null,
 }: {
   formId: string;
   madeToOrder: boolean;
   fallback: ReactNode;
+  typical?: string | null;
 }) {
   return (
     <Suspense fallback={fallback}>
-      <DeliveryLive formId={formId} madeToOrder={madeToOrder} />
+      <DeliveryLive formId={formId} madeToOrder={madeToOrder} typical={typical} />
     </Suspense>
   );
 }

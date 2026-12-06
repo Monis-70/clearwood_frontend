@@ -16,6 +16,7 @@ import { resultOf } from '@/lib/account/page';
 import { resolveCustomer } from '@/lib/account/session';
 import { toCartView } from '@/lib/cart/model';
 import { DONE_WORDS, isDoneCode, problemWords } from '@/lib/cart/words';
+import { typicalEtaWords } from '@/lib/checkout/words';
 import { telHref, whatsappHref } from '@/lib/contact';
 import { readCart } from '@/lib/data/cart';
 import { getNewArrivals } from '@/lib/data/catalog';
@@ -128,6 +129,7 @@ export default async function CartPage({ params, searchParams }: PageProps<'/[de
             phoneHref: settings.phone ? telHref(settings.phone) : null,
             phone: settings.phone,
           }}
+          typicalEta={typicalEtaWords(settings.typicalEtaDays)}
           empty={empty}
         />
       </Container>

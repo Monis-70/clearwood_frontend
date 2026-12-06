@@ -3,6 +3,19 @@ import type { FormEventHandler, ReactNode, Ref } from 'react';
 import { Button } from '@/components/ui/button';
 
 /**
+ * BC-38: the shop's typical estimate in the result area until a pincode gives the exact one; a
+ * made-to-order piece says when it counts from, as the exact line does.
+ */
+export function typicalDelivery(words: string | null | undefined, madeToOrder: boolean) {
+  if (!words) return null;
+  return (
+    <p className="text-ink-soft" data-delivery-typical="">
+      {madeToOrder ? `${words} once it is ready` : words}
+    </p>
+  );
+}
+
+/**
  * §5.9.8 delivery check, the markup only: server-safe, so the product page renders it on the
  * server as the live check's Suspense fallback (fix-up 0.1) and `delivery-live.tsx` renders the
  * very same form with its handlers. Before the live code arrives a submit does nothing (`dialog`

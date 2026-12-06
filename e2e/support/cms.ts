@@ -32,7 +32,12 @@ export const heroHydrated = (page: Page) =>
  */
 export async function setScenario(
   request: APIRequestContext,
-  change: { home?: 'fallback' | 'cms'; clockOffsetMs?: number; otp?: 'sms' | 'log' },
+  change: {
+    home?: 'fallback' | 'cms';
+    clockOffsetMs?: number;
+    otp?: 'sms' | 'log';
+    settings?: Record<string, unknown> | null;
+  },
 ): Promise<void> {
   const answer = await request.post(`${FAKE_API}/__control`, { data: change });
   if (!answer.ok()) throw new Error(`fake API control failed: ${answer.status()}`);

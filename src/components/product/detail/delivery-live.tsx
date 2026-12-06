@@ -8,7 +8,7 @@ import { announce } from '@/lib/announce';
 import { rememberedPincode, rememberPincode } from '@/lib/preferences';
 import { isPincode } from '@/lib/product/display';
 
-import { DeliveryForm } from './delivery-form';
+import { DeliveryForm, typicalDelivery } from './delivery-form';
 import { loadPdpApi } from './pdp-state';
 
 type Result =
@@ -43,9 +43,12 @@ function describe(result: ServiceabilityResult, madeToOrder: boolean): string[] 
 export default function DeliveryLive({
   madeToOrder,
   formId,
+  typical = null,
 }: {
   madeToOrder: boolean;
   formId: string;
+  /** BC-38: the shop's typical estimate, said until a pincode gives the exact one. */
+  typical?: string | null;
 }) {
   const field = useRef<HTMLInputElement>(null);
   const [result, setResult] = useState<Result>(null);
@@ -105,7 +108,9 @@ export default function DeliveryLive({
               {line}
             </p>
           ))
-        ) : null
+        ) : (
+          typicalDelivery(typical, madeToOrder)
+        )
       }
     />
   );

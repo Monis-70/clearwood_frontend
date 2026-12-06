@@ -297,8 +297,11 @@ export function BuyBox({
   priceNote: string | null;
   /** The made-to-order note and the "Cancellation terms" link, drawn on the server. */
   madeNote: ReactNode;
-  /** The delivery check's form id and its markup drawn on the server (the live check's fallback). */
-  delivery: { formId: string; form: ReactNode };
+  /**
+   * The delivery check's form id, its markup drawn on the server (the live check's fallback) and
+   * the shop's typical estimate in words (BC-38), said until a pincode gives the exact one.
+   */
+  delivery: { formId: string; form: ReactNode; typical?: string | null };
   swatches: SwatchImages;
   customise: boolean;
   whatsapp: string | null;
@@ -439,6 +442,7 @@ export function BuyBox({
         formId={delivery.formId}
         madeToOrder={availability?.tone === 'made-to-order'}
         fallback={delivery.form}
+        typical={delivery.typical}
       />
       {customise ? <CustomisePanel whatsapp={whatsapp} phone={phone} enquiry={enquiry} /> : null}
       {footer}

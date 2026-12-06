@@ -2,6 +2,12 @@ import 'server-only';
 
 import { z } from 'zod';
 
+import {
+  TYPICAL_ETA_DAYS_SETTING,
+  typicalEtaDaysSchema,
+  type TypicalEtaDays,
+} from '@shared/schemas/cms';
+
 import { systemRoutes } from '@/lib/api/endpoints';
 import { serverGet } from '@/lib/api/server';
 import { safeHref } from '@/lib/urls';
@@ -32,6 +38,8 @@ export interface SiteSettings {
   freeShippingThresholdPaise: number | null;
   /** `catalog.default_page_size`: products per listing page (the admin's setting, 1–100). */
   catalogPageSize: number | null;
+  /** BC-38 `shipping.typical_eta_days`: the shop-wide estimate shown until a pincode is known. */
+  typicalEtaDays: TypicalEtaDays | null;
 }
 
 export const SOCIAL_NETWORKS = [
@@ -90,6 +98,7 @@ export function readSettings(input: unknown): SiteSettings {
     showSavingsBadge: map['pricing.show_savings_badge'] === true,
     freeShippingThresholdPaise: paise(map['pricing.free_shipping_threshold_paise']),
     catalogPageSize: pageSize(map['catalog.default_page_size']),
+    typicalEtaDays: typicalEtaDaysSchema.safeParse(map[TYPICAL_ETA_DAYS_SETTING]).data ?? null,
   };
 }
 

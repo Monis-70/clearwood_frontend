@@ -22,7 +22,13 @@ import { oneAtATime } from './place-lock';
 import { RESULT_ID, keepResult, resultFor } from './track-results';
 import { dateWords, estimateWords, isTracking, toTrackView } from './track-view';
 import { TRACK_WORDS, trackInput, trackMessage, trackStateOf } from './track-words';
-import { checkoutProblemText, etaWords, panelWords, priceChangeWords } from './words';
+import {
+  checkoutProblemText,
+  etaWords,
+  panelWords,
+  priceChangeWords,
+  typicalEtaWords,
+} from './words';
 
 const method = (provider: 'RAZORPAY' | 'COD', isAvailable: boolean): CheckoutPaymentMethodDto => ({
   provider,
@@ -190,6 +196,13 @@ describe('words', () => {
     expect(etaWords(3, 6)).toBe('Delivery in 3–6 days');
     expect(etaWords(null, null)).toBeNull();
     expect(etaWords(1, 1)).toBe('Delivery in 1 day');
+  });
+
+  it('says the shop’s typical estimate in the backend’s words (BC-38)', () => {
+    expect(typicalEtaWords({ min: 3, max: 6 })).toBe('Usually delivered in 3–6 days');
+    expect(typicalEtaWords({ min: 4, max: 4 })).toBe('Usually delivered in 4 days');
+    expect(typicalEtaWords({ min: 1, max: 1 })).toBe('Usually delivered in 1 day');
+    expect(typicalEtaWords(null)).toBeNull();
   });
 });
 

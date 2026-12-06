@@ -88,11 +88,14 @@ export function CartView({
   initial,
   notice: initialNotice,
   contact,
+  typicalEta = null,
   empty,
 }: {
   initial: View;
   notice: Notice | null;
   contact: Contact;
+  /** BC-38: the shop's typical estimate in words, said until the cart has a pincode. */
+  typicalEta?: string | null;
   /** The empty cart (server-rendered: copy, "Shop all furniture", new arrivals). */
   empty: ReactNode;
 }) {
@@ -294,7 +297,9 @@ export function CartView({
                 </section>
               ) : null}
             </div>
-            {view.summary ? <Summary view={view} form={form} contact={contact} /> : null}
+            {view.summary ? (
+              <Summary view={view} form={form} contact={contact} typicalEta={typicalEta} />
+            ) : null}
           </div>
         )}
       </div>
@@ -449,7 +454,17 @@ function Line({
   );
 }
 
-function Summary({ view, form, contact }: { view: View; form: FormProps; contact: Contact }) {
+function Summary({
+  view,
+  form,
+  contact,
+  typicalEta,
+}: {
+  view: View;
+  form: FormProps;
+  contact: Contact;
+  typicalEta: string | null;
+}) {
   const summary = view.summary;
   if (!summary) return null;
   const coupon = view.coupon;
@@ -597,6 +612,10 @@ function Summary({ view, form, contact }: { view: View; form: FormProps; contact
                   .join(' ') +
                 `. ${delivery.cod ? 'Cash on delivery is available.' : 'Cash on delivery is not available here.'}`
               : `We don’t deliver to ${delivery.pincode} yet.`}
+          </p>
+        ) : typicalEta ? (
+          <p className="mt-2 text-small text-ink-soft" data-delivery-typical="">
+            {typicalEta}
           </p>
         ) : null}
       </div>
