@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { buildPaginationMeta } from '../../src/contracts/shared/types/api';
+import { closeAccountSchema } from '../../src/contracts/shared/schemas/auth';
 import { orderCancelSchema } from '../../src/contracts/shared/schemas/order';
 import type { CustomerDto, SessionDto } from '../../src/contracts/shared/types/auth';
 import type { AddressDto, PincodeLookupDto } from '../../src/contracts/shared/types/cart';
@@ -12,7 +13,7 @@ import type {
   OrderTimelineEntryDto,
 } from '../../src/contracts/shared/types/order';
 
-import { mergeGuestCart, seedCustomerCart } from './cart';
+import { forgetCustomerCart, mergeGuestCart, seedCustomerCart } from './cart';
 import {
   ACCESS_TTL_SECONDS,
   accessTokens,
@@ -1199,6 +1200,64 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
         customer.dto.acceptsWhatsapp = body.acceptsWhatsapp;
       return ok({ customer: customer.dto });
     }
+  }
+  /* BC-29 (backend `customer-auth.service.ts:652-700`): the customer closes their account. */
+  if (pathname === `${API}/auth/me/close` && method === 'POST') {
+    const parsed = closeAccountSchema.safeParse(body);
+    if (!parsed.success) {
+      return fail(
+        422,
+        'VALIDATION_ERROR',
+        'Request validation failed',
+        parsed.error.issues.map((issue) => ({
+          path: issue.path.join('.'),
+          message: issue.message,
+        })),
+      );
+    }
+    const input = parsed.data;
+    if (input.password !== undefined) {
+      if (!customer.password) {
+        return fail(
+          422,
+          'VALIDATION_ERROR',
+          'This account has no password: confirm with a one-time code',
+          { field: 'password' },
+        );
+      }
+      if (customer.password !== input.password) {
+        return fail(401, 'INVALID_CREDENTIALS', 'That password is not right');
+      }
+    } else {
+      const destination = (input.destination ?? '').trim().toLowerCase();
+      const own = [customer.dto.email, customer.dto.phone].filter(
+        (value): value is string => value !== null,
+      );
+      if (!own.some((value) => value.toLowerCase() === destination)) {
+        return fail(422, 'VALIDATION_ERROR', 'Send the code to this account’s own email or phone', {
+          field: 'destination',
+        });
+      }
+      const refused = verifyCode(destination, input.code ?? '', 'ACCOUNT_CLOSE');
+      if (refused) return refused;
+    }
+    // One transaction in the API: every session ends, the person is erased, the orders stay.
+    for (const [id, family] of families) {
+      if (family.customerId === customer.dto.id) revokeFamily(id);
+    }
+    Object.assign(customer.dto, {
+      name: null,
+      email: null,
+      phone: null,
+      status: 'CLOSED',
+      emailVerified: false,
+      phoneVerified: false,
+      marketingOptIn: false,
+    });
+    customer.password = null;
+    addresses.delete(customer.dto.id);
+    forgetCustomerCart(customer.dto.id);
+    return ok({ closed: true }, 200, clearCookies());
   }
   /* BC-27 (backend `customer-auth.service.ts:575-650`): the customer's own sessions. */
   if (pathname === `${API}/auth/sessions` && method === 'GET') {

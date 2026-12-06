@@ -334,6 +334,50 @@ test.describe('sign-in and the account without JavaScript', () => {
     await expect(others).toHaveCount(0);
     await expect(page.locator('[data-session="current"]')).toContainText('This device');
   });
+
+  test('close the account with a code, without JavaScript; signed out, told what was kept (BC-29)', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await createCustomer(request);
+    await signIn(page, shopper, '/account/security');
+    const section = page.locator('[data-close-section]');
+    await expect(section).toContainText(
+      'Closing your account signs you out everywhere and erases your name, email, phone number, password, addresses, wishlist and cart. Your past orders and their invoices are kept, as Indian tax law requires. This can’t be undone.',
+    );
+    await section.getByRole('link', { name: 'Close my account' }).click();
+    await expect(page).toHaveURL(/\/account\/security\/close$/);
+    // The fake's codes are live, so an account without a password has a way too.
+    await page.getByRole('button', { name: 'Send me a code' }).click();
+    await expect(page).toHaveURL(/\/account\/security\/close\?step=code&done=close-code$/);
+    await expect(notice(page)).toHaveText(
+      `We’ve sent a code to ${shopper.email}. Enter it below to close your account.`,
+    );
+    await expect(page.getByLabel('Your password', { exact: true })).toHaveCount(0);
+    await page.getByLabel('Type CLOSE MY ACCOUNT to confirm').fill('close my account');
+    await page.getByLabel('Code', { exact: true }).fill('000000');
+    await page.getByRole('button', { name: 'Close my account' }).click();
+    await expect(problem(page, 'close')).toHaveText(
+      'That code isn’t right or has expired. Please try again, or ask for a new code.',
+    );
+    await expect(page.getByLabel('Code', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+    await page.getByLabel('Type CLOSE MY ACCOUNT to confirm').fill('close my account');
+    await page.getByLabel('Code', { exact: true }).fill(await outbox(request, shopper.email));
+    await page.getByRole('button', { name: 'Close my account' }).click();
+    await expect(page).toHaveURL(/\/account\/closed$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your account is closed');
+    const closed = page.locator('[data-account-closed] p');
+    await expect(closed.nth(0)).toHaveText('Thank you for shopping with ClearWood.');
+    await expect(closed.nth(1)).toHaveText(
+      'We’ve erased your name, email, phone number, password, addresses, wishlist and cart. Your past orders and their invoices are kept, as Indian tax law requires.',
+    );
+    // Signed out here, and the old details sign nobody in.
+    expect(await cookie(page.context(), 'cw_cus_at')).toBeNull();
+    const again = await request.post(`${FAKE_API}/api/v1/auth/login`, {
+      data: { identifier: shopper.email, password: shopper.password },
+    });
+    expect(again.status()).toBe(401);
+  });
 });
 
 test.describe('sign-in and the account with JavaScript', () => {
@@ -614,6 +658,48 @@ test.describe('sign-in and the account with JavaScript', () => {
     await phone.close();
   });
 
+  test('keyboard: close the account with the password; each refusal in place (BC-29)', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await createCustomer(request);
+    await signInByApi(page, shopper);
+    await page.goto('/account/security/close');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Close your account');
+    const word = page.getByLabel('Type CLOSE MY ACCOUNT to confirm');
+    const password = page.getByLabel('Your password', { exact: true });
+    const button = page.getByRole('button', { name: 'Close my account' });
+    await word.focus();
+    await page.keyboard.type('close it');
+    await page.keyboard.press('Tab');
+    await expect(password).toBeFocused();
+    await page.keyboard.type(shopper.password);
+    await page.keyboard.press('Enter');
+    await expect(problem(page, 'close')).toHaveText('Please type CLOSE MY ACCOUNT to confirm.');
+    await expect(word).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('Close my account');
+    await page.keyboard.press('Tab');
+    await expect(password).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('not-my-password');
+    await page.keyboard.press('Enter');
+    await expect(problem(page, 'close')).toHaveText(
+      'Your current password isn’t right. Please try again.',
+    );
+    await expect(password).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type(shopper.password);
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForURL((url) => url.pathname === '/account/closed');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your account is closed');
+    expect(await cookie(page.context(), 'cw_cus_at')).toBeNull();
+    // The account is gone: its pages ask for a sign-in.
+    await page.goto('/account');
+    await expect(page).toHaveURL(/\/account\/login\?next=%2Faccount$/);
+  });
+
   test('orders: the list in words, the detail at a number with a slash (%2F)', async ({
     page,
     guard,
@@ -707,6 +793,7 @@ test.describe('sign-in and the account with JavaScript', () => {
       '/account/reset-password?token=fixture-token-not-sent-000001',
       '/account/otp',
       '/account/otp?to=asha%40example.com',
+      '/account/closed',
     ]) {
       await page.goto(path);
       expect(await axe(page), path).toEqual([]);
@@ -728,6 +815,7 @@ test.describe('sign-in and the account with JavaScript', () => {
       '/account/addresses/new',
       `/account/addresses/${address}`,
       '/account/security',
+      '/account/security/close',
       '/account/orders',
       `/account/orders/${order}`,
       `/account/orders/${order}/cancel`,

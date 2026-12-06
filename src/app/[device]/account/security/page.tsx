@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 
 import type { SessionDto } from '@shared/types/auth';
 
@@ -12,7 +13,7 @@ import { SignInFirst } from '@/components/layout/page-message';
 import { buttonClasses } from '@/components/ui/button';
 import { deviceName } from '@/lib/account/device';
 import { accountState, flagged, resultOf } from '@/lib/account/page';
-import { PASSWORD_RULE, SESSIONS_FORM } from '@/lib/account/words';
+import { CLOSE_WORDS, PASSWORD_RULE, SESSIONS_FORM } from '@/lib/account/words';
 import { currentSession } from '@/lib/api/personal';
 import { readSessions } from '@/lib/data/account';
 import { ACCOUNT_PATHS } from '@/lib/urls';
@@ -194,6 +195,21 @@ export default async function SecurityPage({
         </ActionForm>
       </section>
       <Sessions sessions={sessions?.status === 'ok' ? sessions.data : null} />
+      <section aria-labelledby="close-title" className="mt-12 max-w-xl" data-close-section="">
+        <h2 id="close-title" className="font-display text-h3 text-ink">
+          Close your account
+        </h2>
+        <p className="mt-2 text-body text-ink-soft">{CLOSE_WORDS.explain}</p>
+        <p className="mt-4">
+          <Link
+            href={ACCOUNT_PATHS.closeAccount}
+            prefetch={false}
+            className={buttonClasses({ variant: 'destructive', size: 'compact' })}
+          >
+            Close my account
+          </Link>
+        </p>
+      </section>
     </AccountShell>
   );
 }

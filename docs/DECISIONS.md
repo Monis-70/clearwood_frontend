@@ -2312,7 +2312,7 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   * Unit tests; the `shop-settings` e2e opens the panel's dialog with the pieces typed in and the
     form's own page.
 
-## D75 — The account (Prompt 12B, BC-9, BC-26, BC-27, BC-29, BC-34)
+## D75 — The account (Prompt 12B, BC-9, BC-26, BC-27, BC-29, BC-34; BC-40 raised)
 
 * **BC-34** (backend `29227b1`): the shared `ShipmentTrackingDto` and `OrderDocumentDto` now
   follow the responses (`timeline`, not `events`). The hand-written `OrderShipment` boundary type
@@ -2420,3 +2420,64 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     * e2e: a phone signed in through the form shows as "Chrome on Android" on the computer's list;
       it is signed out by keyboard, then every other device;
     * the no-JS walk, and axe on the page with its list. No baseline shows the Security page.
+* **BC-29** (backend `657f09d`): the customer closes their own account.
+  * **Where.** The lead's 12B asks for "a page under /account/…", and the handoff for the Security
+    page's last section; both are done.
+    * The Security page ends with "Close your account": the handoff's paragraph and a link, "Close
+      my account".
+    * The page `/account/security/close` holds the form. The account nav stays on Security, and
+      the WhatsApp button avoids it (D67).
+  * **The form**, in the handoff's words:
+    * "Type CLOSE MY ACCOUNT to confirm". Any case, spaces trimmed and collapsed; the API's own
+      `ACCOUNT_CLOSE_CONFIRMATION` is sent. Anything else says "Please type CLOSE MY ACCOUNT to
+      confirm."
+    * "Your password", then "Close my account" (the destructive button) and "Keep my account"
+      (ours).
+  * **The code way.** Only while `/version` reports live codes (RULES §3.3), "No password on your
+    account?" (ours) offers "Send me a code":
+    * a code with purpose ACCOUNT_CLOSE goes to the account's phone, else its email;
+    * then "We’ve sent a code to {destination}. Enter it below to close your account." and a
+      "Code" field (`?step=code`, which survives a refused code), and "Send me a new code".
+    * The destination is the account's own, shown in full on the shopper's own page; no text
+      travels in the address.
+  * **Refusals keep their words**: 401 `current-password` at the password; 400 `otp-code` and 429
+    `otp-attempts` at the code; 429 `rate-limited`; 404 `unavailable`. A password sent for an
+    account that has none (422 `field: password`) says:
+    * with codes live, "This account has no password. Please use “Send me a code” below." (ours);
+    * without codes, `unavailable`, since such an account cannot be closed online then.
+  * **After `{closed: true}`** the API's `Set-Cookie` (cleared cookies) is relayed, and the shopper
+    lands on `/account/closed`:
+    * the heading "Your account is closed", then "Thank you for shopping with ClearWood." (the
+      handoff's words);
+    * then what was removed and what was kept, as the lead asked: "We’ve erased your name, email,
+      phone number, password, addresses, wishlist and cart. Your past orders and their invoices
+      are kept, as Indian tax law requires." (ours, from the handoff's paragraph);
+    * "Continue shopping".
+
+    The page needs no session (the proxy lets `closed` through like the sign-in pages) and reads
+    nothing. That way the home page, which the handoff names, stays as cached as it was: a notice
+    there would make it render per request. With JavaScript, the page also forgets this browser's
+    session hint and counts, as sign-out does (D56).
+  * **Fake**: `POST /auth/me/close` as the backend answers it:
+    * the strict schema first;
+    * 422 `field: password` for an account with no password, 401 for a wrong one;
+    * the code path checks the destination is the account's own (422) and the ACCOUNT_CLOSE code;
+    * then every session ends, and the name, contact, password, addresses and cart go. The orders
+      stay. The cookies are cleared.
+  * **Tests**:
+    * unit: the handler (the words, the password, both refusals for an account with no password,
+      a limit, the cleared cookies, the code way and its refusals);
+    * e2e: a keyboard walk by password with each refusal in place; a no-JS walk by code; signed
+      out afterwards, and the old details sign nobody in;
+    * axe on the close page and `/account/closed`; `otp-off` offers no code.
+* **BC-40** (new, for the backend's BC register): `CustomerDto` does not say whether the account
+  has a password.
+  * So the close page offers the code beside the password (above).
+  * So the Security page cannot offer a first password to an account without one. The backend
+    already allows it: `changePassword` skips the current password then
+    (`customer-auth.service.ts:773-790`). But the page's form says "Current password", and A-001's
+    claimed sign-in tells that shopper to "choose a new one in Security".
+  * The ask: a `hasPassword` flag on `CustomerDto` (or `/auth/me`). With it, the Security page says
+    "Choose a password" with no current-password field, and the close page offers only the way
+    that works. Until then a passwordless shopper types anything as the current password, or
+    uses "Forgot your password?" while mail is live.

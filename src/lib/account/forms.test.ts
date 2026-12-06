@@ -394,6 +394,111 @@ describe('the account forms', () => {
       'POST others tok',
     ]);
   });
+
+  it('closes the account with the typed words and the password; its refusals keep their words (BC-29)', async () => {
+    jar = [
+      { name: 'cw_cus_at', value: 'a.b.c' },
+      { name: 'cw_cus_csrf', value: 'tok' },
+    ];
+    const bodies: unknown[] = [];
+    const cleared = new Headers();
+    cleared.append('set-cookie', 'cw_cus_at=; Path=/never; Max-Age=0; HttpOnly; SameSite=Lax');
+    let otp = 'log';
+    const answers = [
+      fail(401, 'INVALID_CREDENTIALS'),
+      fail(422, 'VALIDATION_ERROR', { field: 'password' }),
+      fail(422, 'VALIDATION_ERROR', { field: 'password' }),
+      fail(429, 'RATE_LIMITED'),
+      HttpResponse.json(
+        { success: true, data: { closed: true }, meta: null },
+        { headers: cleared },
+      ),
+    ];
+    server.use(
+      http.get(`${API}/version`, () => ok({ drivers: { mail: 'log', otp } })),
+      http.post(`${API}/auth/me/close`, async ({ request }) => {
+        bodies.push(await request.json());
+        return answers.shift();
+      }),
+    );
+    const page = '/account/security/close';
+    const fields = { confirm: ' close  my Account ', password: SECRET };
+    const untyped = await handleAccountForm(
+      post({ ...fields, confirm: 'close' }),
+      'account',
+      'close',
+    );
+    expect(untyped.headers.get('location')).toBe(`${page}?problem=close-confirm&field=confirm`);
+    expect(bodies).toEqual([]);
+    const wrong = await handleAccountForm(post(fields), 'account', 'close');
+    expect(wrong.headers.get('location')).toBe(`${page}?problem=current-password&field=password`);
+    // An account with no password: online only with a code, so only while codes are live.
+    const off = await handleAccountForm(post(fields), 'account', 'close');
+    expect(off.headers.get('location')).toBe(`${page}?problem=unavailable`);
+    otp = 'sms';
+    const none = await handleAccountForm(post(fields), 'account', 'close');
+    expect(none.headers.get('location')).toBe(`${page}?problem=no-password&field=password`);
+    const limited = await handleAccountForm(post(fields, { json: true }), 'account', 'close');
+    expect(await limited.json()).toMatchObject({ ok: false, problem: 'rate-limited' });
+    const closed = await handleAccountForm(post(fields, { json: true }), 'account', 'close');
+    expect(await closed.json()).toEqual({ ok: true, location: '/account/closed', expiresIn: null });
+    expect(closed.headers.getSetCookie()).toEqual([
+      'cw_cus_at=; Path=/never; Max-Age=0; HttpOnly; SameSite=Lax',
+    ]);
+    // The API's own words for the confirmation, whatever the case and spaces typed.
+    expect(bodies.at(-1)).toEqual({ confirm: 'CLOSE MY ACCOUNT', password: SECRET });
+  });
+
+  it('closes with a code sent to the account’s own phone, else its email (BC-29)', async () => {
+    jar = [
+      { name: 'cw_cus_at', value: 'a.b.c' },
+      { name: 'cw_cus_csrf', value: 'tok' },
+    ];
+    const requests: unknown[] = [];
+    const closes: unknown[] = [];
+    const codes = [fail(400, 'OTP_INVALID'), fail(429, 'OTP_ATTEMPTS_EXCEEDED')];
+    server.use(
+      http.get(`${API}/version`, () => ok({ drivers: { mail: 'log', otp: 'sms' } })),
+      http.post(`${API}/auth/otp/request`, async ({ request }) => {
+        requests.push(await request.json());
+        return ok({ destination: '91•••10', channel: 'SMS', expiresInSeconds: 600 });
+      }),
+      http.post(`${API}/auth/me/close`, async ({ request }) => {
+        closes.push(await request.json());
+        return codes.shift();
+      }),
+    );
+    const sent = await handleAccountForm(
+      post({ destination: '919876543210' }),
+      'account',
+      'close-code',
+    );
+    expect(sent.headers.get('location')).toBe('/account/security/close?step=code&done=close-code');
+    await handleAccountForm(post({ destination: 'Asha@Example.com' }), 'account', 'close-code');
+    expect(requests).toEqual([
+      { phone: '919876543210', purpose: 'ACCOUNT_CLOSE' },
+      { email: 'asha@example.com', purpose: 'ACCOUNT_CLOSE' },
+    ]);
+    const step = '/account/security/close?step=code';
+    const fields = {
+      confirm: 'CLOSE MY ACCOUNT',
+      via: 'code',
+      destination: '919876543210',
+      code: '123456',
+    };
+    const wrong = await handleAccountForm(post(fields), 'account', 'close');
+    expect(wrong.headers.get('location')).toBe(`${step}&problem=otp-code&field=code`);
+    const burnt = await handleAccountForm(post(fields), 'account', 'close');
+    expect(burnt.headers.get('location')).toBe(`${step}&problem=otp-attempts&field=code`);
+    expect(closes[0]).toEqual({
+      confirm: 'CLOSE MY ACCOUNT',
+      destination: '919876543210',
+      code: '123456',
+    });
+    const blank = await handleAccountForm(post({ ...fields, code: '' }), 'account', 'close');
+    expect(blank.headers.get('location')).toBe(`${step}&problem=otp-code&field=code`);
+    expect(closes).toHaveLength(2);
+  });
 });
 
 describe('the backend’s Phase 1 answers (Prompt 12B-1: A-001, A-002)', () => {

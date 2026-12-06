@@ -201,6 +201,12 @@ export const authRoutes = {
   sessions: e('GET', '/auth/sessions', { auth: 'cus' }),
   endSession: e('DELETE', '/auth/sessions/{id}', { auth: 'cus', csrf: true }),
   endOtherSessions: e('POST', '/auth/sessions/revoke-others', { auth: 'cus', csrf: true }),
+  /** BC-29: the customer closes their own account (typed confirmation and re-authentication). */
+  closeAccount: e('POST', '/auth/me/close', {
+    auth: 'cus',
+    csrf: true,
+    rateLimit: 'customer-close-account',
+  }),
   changePassword: e('POST', '/auth/change-password', {
     auth: 'cus',
     csrf: true,

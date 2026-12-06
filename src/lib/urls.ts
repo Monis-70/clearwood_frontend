@@ -127,6 +127,10 @@ export const ACCOUNT_PATHS = {
   addresses: '/account/addresses',
   newAddress: '/account/addresses/new',
   security: '/account/security',
+  /** BC-29: close the account (a page of its own, reached from Security). */
+  closeAccount: '/account/security/close',
+  /** BC-29: where a closed account's shopper lands, signed out (open to everyone). */
+  closed: '/account/closed',
   orders: '/account/orders',
 } as const;
 export const addressPath = (id: string) => `/account/addresses/${segment(id)}`;

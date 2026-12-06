@@ -64,6 +64,10 @@ export const ACCOUNT_PROBLEM = {
     'Your payment has just come through, so the order is confirmed. You can still cancel it.',
   // BC-9: the cancel page's typed confirmation (ours: the API asks for none).
   'cancel-confirm': 'Please type CANCEL to confirm.',
+  // BC-29 (backend `657f09d`): closing the account; the API checks the same words.
+  'close-confirm': 'Please type CLOSE MY ACCOUNT to confirm.',
+  // BC-29: a password sent for an account that has none (ours; only while codes are live).
+  'no-password': 'This account has no password. Please use “Send me a code” below.',
   invoice: 'We couldn’t open your invoice just now. Please try again in a moment.',
   'not-found': 'We couldn’t find that. It may have been removed.',
   'session-ended': 'Your session has ended. Please sign in again.',
@@ -112,7 +116,7 @@ export function accountProblemOf(error: unknown, action?: string): AccountProble
   if (code === 'ACCOUNT_DISABLED') return 'disabled';
   if (code === 'ACCOUNT_LOCKED') return 'locked';
   if (code === 'INVALID_CREDENTIALS') {
-    if (action === 'password') return 'current-password';
+    if (action === 'password' || action === 'close') return 'current-password';
     return action === 'otp-verify' ? 'otp-code' : 'credentials';
   }
   if (code === 'ADDRESS_LIMIT_REACHED') return 'address-limit';
@@ -132,9 +136,11 @@ export function accountProblemOf(error: unknown, action?: string): AccountProble
   ) {
     return action === 'reset' ? 'reset-token' : 'session-ended';
   }
-  if (status === 404) return 'not-found';
+  if (status === 404) return action === 'close' ? 'unavailable' : 'not-found';
   if (status === 400 || status === 422) {
     const field = (details as { field?: unknown } | null)?.field;
+    // BC-29: a password for an account that has none; a code for somebody else's contact.
+    if (action === 'close') return field === 'password' ? 'no-password' : 'invalid';
     if (field === 'password' || field === 'newPassword') return 'password-weak';
     if (action === 'reset') return 'reset-token';
     if (action === 'otp-verify') return 'otp-code';
@@ -232,6 +238,25 @@ export const NOT_CANCELLABLE = 'not-cancellable';
  * says its problem in the page's notice, not in the password form.
  */
 export const SESSIONS_FORM = 'sessions';
+
+/** BC-29 (backend `657f09d`): closing the account, in the handoff's words (and two of ours). */
+export const CLOSE_WORDS = {
+  explain:
+    'Closing your account signs you out everywhere and erases your name, email, phone number, password, addresses, wishlist and cart. Your past orders and their invoices are kept, as Indian tax law requires. This can’t be undone.',
+  /** "Your account is closed." is the page's heading; this follows it. */
+  thanks: 'Thank you for shopping with ClearWood.',
+  /** Ours (the lead's 12B): what was removed and what was kept, said once it is done. */
+  erased:
+    'We’ve erased your name, email, phone number, password, addresses, wishlist and cart. Your past orders and their invoices are kept, as Indian tax law requires.',
+} as const;
+
+/** BC-29: the code step of the close page (`?step=code`), and its notice (`?done=close-code`). */
+export const CLOSE_CODE_STEP = 'code';
+export const CLOSE_CODE_SENT = 'close-code';
+
+/** BC-29: the code step's notice, naming where the code went (the account's own contact). */
+export const closeCodeSent = (destination: string) =>
+  `We’ve sent a code to ${destination}. Enter it below to close your account.`;
 
 /**
  * BC-9 (backend `3fab82c`): why an order cannot be cancelled online, by `cancelBlockedReason`,

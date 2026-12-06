@@ -47,4 +47,18 @@ test.describe('one-time codes off, without JavaScript', () => {
     await page.goto(`/account/profile?confirm=email&email=${encodeURIComponent('x@example.com')}`);
     await expect(page.locator('[data-contact-step]')).toHaveCount(0);
   });
+
+  test('closing the account asks for the password only: no code is offered (BC-29)', async ({
+    page,
+    request,
+  }) => {
+    await signInByApi(page, await createCustomer(request));
+    await page.goto('/account/security/close');
+    await expect(page.getByLabel('Your password', { exact: true })).toBeVisible();
+    await expect(page.locator('[data-close-code]')).toHaveCount(0);
+    await page.goto('/account/security/close?step=code&done=close-code');
+    await expect(page.getByLabel('Code', { exact: true })).toHaveCount(0);
+    await expect(page.locator('[data-page-notice]')).toHaveCount(0);
+    await expect(page.getByLabel('Your password', { exact: true })).toBeVisible();
+  });
 });

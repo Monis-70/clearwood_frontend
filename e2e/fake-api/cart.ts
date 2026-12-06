@@ -484,6 +484,11 @@ export function seedCustomerCart(customerId: string, lines: Array<{ slug: string
   for (const line of lines) addLine(session, line);
 }
 
+/** BC-29: a closed account's cart and its saved pieces go with it. */
+export function forgetCustomerCart(customerId: string) {
+  sessions.delete(`${CUSTOMER_CART}${customerId}`);
+}
+
 /* ---------------------------------------------------------------- checkout (Prompt 11) */
 
 export type FakeCart = Session;

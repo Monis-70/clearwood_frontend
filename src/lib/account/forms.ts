@@ -3,6 +3,7 @@ import 'server-only';
 import { NextResponse } from 'next/server';
 
 import { findIndianState, INDIAN_PHONE_PATTERN, INDIAN_PINCODE_PATTERN } from '@shared/constants';
+import { ACCOUNT_CLOSE_CONFIRMATION } from '@shared/schemas/auth';
 import type { CustomerDto, CustomerSignInResponse } from '@shared/types/auth';
 
 import type { EndpointDef } from '@/lib/api/endpoint';
@@ -25,6 +26,8 @@ import {
   accountProblemOf,
   CANCEL_CONFIRMATION,
   CANCEL_NOTE_MAX,
+  CLOSE_CODE_SENT,
+  CLOSE_CODE_STEP,
   mergeCodes,
   NOT_CANCELLABLE,
   problemText,
@@ -65,6 +68,8 @@ export const ACCOUNT_ACTIONS = [
   'cancel',
   'session-end',
   'sessions-end-others',
+  'close',
+  'close-code',
 ] as const;
 
 interface Outcome {
@@ -84,6 +89,8 @@ const PAGE = {
   otp: '/account/otp',
   profile: '/account/profile',
   security: '/account/security',
+  close: '/account/security/close',
+  closed: '/account/closed',
   addresses: '/account/addresses',
   orders: '/account/orders',
 } as const;
@@ -725,6 +732,68 @@ async function accountOutcome(action: string, fields: Fields): Promise<Outcome> 
         }
         const problem = accountProblemOf(error, 'sessions');
         return problem === 'session-ended' ? ended(PAGE.security) : failed(problem);
+      }
+    }
+    case 'close': {
+      // BC-29: the typed confirmation, then the password, or a code sent to the account's own
+      // phone or email (the code step, only while codes are live). The API checks both again.
+      const viaCode = fields.via === 'code';
+      const page = viaCode ? withQuery(PAGE.close, { step: CLOSE_CODE_STEP }) : PAGE.close;
+      const typed = (fields.confirm ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
+      if (typed !== ACCOUNT_CLOSE_CONFIRMATION) {
+        return { ...fail(page, 'close-confirm'), field: 'confirm' };
+      }
+      let proof: { password: string } | { destination: string; code: string };
+      if (viaCode) {
+        const destination = email(fields.destination) ?? phone(fields.destination);
+        const code = (fields.code ?? '').trim();
+        if (!/^[0-9]{4,8}$/.test(code)) return { ...fail(page, 'otp-code'), field: 'code' };
+        if (!destination) return fail(PAGE.close, 'failed');
+        proof = { destination, code };
+      } else {
+        const password = fields.password ?? '';
+        if (password.length < 1 || password.length > 200) {
+          return { ...fail(page, 'current-password'), field: 'password' };
+        }
+        proof = { password };
+      }
+      try {
+        const closed = await personalRequest(authRoutes.closeAccount, session, {
+          body: { confirm: ACCOUNT_CLOSE_CONFIRMATION, ...proof },
+        });
+        // The API cleared the cookies; its `Set-Cookie` signs this browser out too.
+        return { location: PAGE.closed, setCookies: closed.setCookies };
+      } catch (error) {
+        let problem = accountProblemOf(error, 'close');
+        if (problem === 'session-ended') return ended(page);
+        // Without codes, an account with no password cannot be closed online.
+        if (problem === 'no-password' && !(await isLive('otp'))) problem = 'unavailable';
+        const field =
+          problem === 'current-password' || problem === 'no-password'
+            ? 'password'
+            : problem === 'otp-code' || problem === 'otp-attempts'
+              ? 'code'
+              : undefined;
+        return { ...fail(page, problem), field };
+      }
+    }
+    case 'close-code': {
+      // BC-29: a code for closing, to the account's own phone, else its email (the page names it).
+      const address = email(fields.destination);
+      const mobile = address ? null : phone(fields.destination);
+      if (!address && !mobile) return fail(PAGE.close, 'failed');
+      try {
+        await personalRequest(authRoutes.otpRequest, anonymousSession(session), {
+          body: address
+            ? { email: address, purpose: 'ACCOUNT_CLOSE' }
+            : { phone: mobile, purpose: 'ACCOUNT_CLOSE' },
+        });
+        return {
+          location: withQuery(PAGE.close, { step: CLOSE_CODE_STEP, done: CLOSE_CODE_SENT }),
+          setCookies: [],
+        };
+      } catch (error) {
+        return fail(PAGE.close, accountProblemOf(error, 'otp-request'));
       }
     }
     default:

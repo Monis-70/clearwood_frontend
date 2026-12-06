@@ -13,11 +13,15 @@ export function mayBeSignedIn(has: (name: string) => boolean): boolean {
   return has(CUSTOMER_ACCESS_COOKIE) || has(CUSTOMER_REFRESH_COOKIE);
 }
 
-/** The sign-in pages themselves: open to everyone, never redirected (so there is no loop). */
+/**
+ * The sign-in pages themselves: open to everyone, never redirected (so there is no loop). With
+ * them the page a closed account lands on (BC-29), which has no session to need.
+ */
 export const SIGN_IN_SEGMENTS: ReadonlySet<string> = new Set([
   'login',
   'register',
   'forgot-password',
   'reset-password',
   'otp',
+  'closed',
 ]);
