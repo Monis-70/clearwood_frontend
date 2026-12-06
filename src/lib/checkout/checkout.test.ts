@@ -102,6 +102,12 @@ describe('contact and identifiers', () => {
       'Your order is still being placed. Check your orders in a moment before trying again.',
     );
   });
+
+  it('says a coupon that stopped being usable at placement in our words (A-004)', () => {
+    expect(checkoutProblemText('coupon-inactive')).toBe(
+      'This coupon can’t be used any more. Please check your total and place the order again.',
+    );
+  });
 });
 
 describe('the price change (decision 4)', () => {

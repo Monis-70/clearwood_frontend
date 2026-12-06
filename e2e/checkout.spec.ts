@@ -237,6 +237,24 @@ test.describe('checkout without JavaScript', () => {
     expect((await steerCheckout(page.request, session)).orders).toBe(0);
   });
 
+  test('a coupon switched off since the quote is said on the review; placing again works (A-004)', async ({
+    page,
+  }) => {
+    await add(page, LOUNGE);
+    const session = await guestReview(page);
+    await steerCheckout(page.request, session, { failPlace: 'COUPON_NOT_ACTIVE' });
+    await placeButton(page).click();
+    await expect(page).toHaveURL(new RegExp(`/checkout/${session}\\?problem=coupon-inactive$`));
+    await expect(page.locator('[data-review-problem="coupon-inactive"]')).toHaveText(
+      'This coupon can’t be used any more. Please check your total and place the order again.',
+    );
+    expect((await steerCheckout(page.request, session)).orders).toBe(0);
+
+    await placeButton(page).click();
+    await expect(page).toHaveURL(PLACED);
+    expect((await steerCheckout(page.request, session)).orders).toBe(1);
+  });
+
   test('tracking: found, missed or limited, said on the page; nothing typed reaches an address', async ({
     page,
   }) => {

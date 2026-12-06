@@ -21,6 +21,10 @@ export const CHECKOUT_PROBLEM = {
   // A-003 (backend `dcd74fa`): another submit is still placing this checkout; never resent.
   'in-progress':
     'Your order is still being placed. Check your orders in a moment before trying again.',
+  // A-004 (backend `dcd74fa`): switched off or out of its window since the quote; the next quote
+  // leaves it out, so the page shows the total without it.
+  'coupon-inactive':
+    'This coupon can’t be used any more. Please check your total and place the order again.',
   'cod-limit': 'This order is above the cash-on-delivery limit.',
   'cod-unavailable': 'Cash on delivery isn’t available for this order.',
   'rate-limited': 'That was a lot of tries in a minute. Please wait a moment and try again.',

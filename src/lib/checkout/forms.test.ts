@@ -427,6 +427,10 @@ describe('place: every answer has its way on', () => {
   it.each([
     [fail(422, 'COD_UNAVAILABLE'), '/checkout/sess_1?problem=cod-unavailable'],
     [fail(409, 'COUPON_EXHAUSTED'), '/cart?problem=checkout-coupon'],
+    [
+      fail(409, 'COUPON_NOT_ACTIVE', { couponId: 'c1' }),
+      '/checkout/sess_1?problem=coupon-inactive',
+    ],
     [fail(422, 'CART_NOT_CHECKOUT_READY'), '/cart?problem=checkout-issues'],
     [fail(422, 'ADDRESS_REQUIRED'), '/checkout?problem=invalid'],
     [fail(404, 'NOT_FOUND'), '/checkout?problem=session-ended'],

@@ -256,6 +256,8 @@ function placeFailure(error: unknown, sessionId: string, key: string, shown: unk
   if (code === 'INSUFFICIENT_STOCK') {
     return { location: withQuery(CART_PATH, { problem: 'checkout-stock' }), setCookies: [] };
   }
+  // A-004: the review reloads at the new total (no coupon) and a new key places it again.
+  if (code === 'COUPON_NOT_ACTIVE') return at('coupon-inactive');
   if (code === 'COUPON_EXHAUSTED') {
     return { location: withQuery(CART_PATH, { problem: 'checkout-coupon' }), setCookies: [] };
   }
