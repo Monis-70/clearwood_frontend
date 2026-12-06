@@ -4,6 +4,91 @@
 
 ---
 
+## 2026-12-06 — Prompt 12B (backend alignment and account completeness, FINAL)
+
+**Complete.** Run on a free local stack after the backend's Phase 2 (`origin/main` `a143814`,
+checked clean and equal to its `main` at the start and at the end). Baseline `a928fc0` (12B-1,
+not pushed). The API on :7181 was restarted with the stack's own environment plus
+`DEV_OUTBOX_ENABLED=true` (BC-28) and `INTERNAL_SSR_TOKEN` (BC-5) by a session script (D71,
+AG-3); the storefront's untracked `.env.local` holds the matching `CLEARWOOD_INTERNAL_TOKEN`.
+The admin's :3000 and the user's own `next dev` on :3001 were left running and untouched.
+
+**Gates** (final tree):
+* `npm run verify` green: 550 tests in 68 files (523 in 64 at 12B-1), 8/8 gates, contracts and
+  coverage checks, every page within budget, `/` 146.6 KB JS and 16.4 KB CSS.
+* `npm run e2e` three passes in a row, no retries, default workers (D66): 280 passed in 5.1, 5.6
+  and 6.0 min (266 at 12B-1).
+* `npm run e2e:real`: 49 passed in 5.3 min (41 at Prompt 11; 12A could not run it), with the
+  fidelity run and the outbox server (:3102) inside it.
+* `npm run e2e:dev`: 6 passed in 6.6 min; the account walk now ends by closing its own customer
+  through the close page.
+* `npm run contracts:check -- --against-backend` green.
+
+**Step 0 and the pin** `020b8bf` (D71): every item the prompt lists is DELIVERED on `a143814`.
+The backend's checkout was fast-forwarded to `origin/main` (no change of its own). 29 shared
+files, 123 routes (+4: the sessions and close routes). Still open on the backend, nothing built:
+BC-14, 16, 17, 18 (decisions), BC-15 (Phase 7), BC-39 (Phase 8, D13's old "BC-11"), A-030
+(Phase 5).
+
+**Phase 2, one commit per item** (D72 – D75):
+* API client: `1f7036a` BC-5 (the SSR token on anonymous server reads only; a request bringing
+  it from outside gets a 404), `a95395a` BC-7 (no personal route or write can get a cache
+  policy).
+* Catalog: `aaac1ba` BC-12 (`listingCount`), `93bc246` BC-11 (LARGE tiles, `subTile` and
+  `gridTile` sizes), `d48417f` BC-8 (the announcement names its device; `device=ALL` not
+  adopted, D73), `0c73b87` BC-4 (`/{slug}` links; the `/c/` 301 kept).
+* Checkout: `75a363e` BC-31, `7801202` BC-36, `e06203a` BC-33, `f6b7360` BC-37, `43f5d59`
+  BC-30, `fa8fdf8` BC-38, `8b06c97` BC-35.
+* Account: `e6ee411` BC-34, `4ab02e5` BC-26 (the merge report from the sign-in, no second
+  call), `897370b` BC-9, `7e62b33` BC-27, `721bb39` BC-29.
+
+**New pages** (each works without JavaScript with 303 answers, is axe-clean, has a keyboard
+test and a budget test):
+* `/account/orders/{n}/cancel` (BC-9): typed CANCEL, an optional note, refusals reload the order
+  with the reason; A-016's `ORDER_CHANGED` says the payment arrived.
+* "Where you’re signed in" on `/account/security` (BC-27): device names, sign out one, sign out
+  everywhere else.
+* `/account/security/close` (BC-29): typed CLOSE MY ACCOUNT and the password (or a code while
+  codes are live), then `/account/closed`: signed out, and told what was removed and what was
+  kept.
+
+**Proved on the real API** (D76):
+* `fc804fb` fidelity: the first run against :7181 found 13 of 39 steps differing (126
+  differences); the fake was corrected in 7 places, the scenario extended to 50 steps (cancel,
+  sessions, close), 0 differences; it runs inside `e2e:real`.
+* `b77baf6` BC-28: the development outbox on a second server (:3102) proves reset, code sign-in,
+  A-001's claimed sign-in and contact-change code, A-002, and close by code.
+* `8788c55`: A-039 (the stock comes back after a cancel), BC-9, BC-27, BC-29, BC-33, BC-36, BC-4
+  and D65's `/account/otp` 404.
+* `5e9697b`: BC-5 under a burst on a second API (:7187, 20 a minute): with the token 40 of 40
+  renders answered, the API counted none; without it 18 answered, 22 refused; the header from
+  a browser is a 404. UX_AUDIT_12 finding 26 on the real renditions: 446 images, 0 stretched,
+  11 enlarged (BC-42).
+* `ca0b43e`: A-002 on the real API waits for each answer and the API's clocks (one test).
+* Not reproducible locally, each proved by the fake e2e and unit tests: A-001
+  PASSWORD_REQUIRED, A-003, A-004, A-005, A-006, A-016; BC-31, BC-35, BC-38, BC-34 with content.
+
+**Other commits**: `4102aa4` budget tests for the new pages, `114f226` the heart test waits for
+the header's wiring (a race seen once under load), `fbd4337` e2e:dev closes its customer.
+Baselines changed only where the UI did, each compared first: 4 cart images (the real engine
+sends no zero delivery row, BC-41) and 2 order images (the DELIVERED order's sentence, BC-9).
+
+**JS per route** (gzip, against 12A): `/` 146.6 (146.6), the product page 149.6 (149.6), `/cart`
+150.4 (150.3), the review 145.2 (145.2), `/account` 144.7 (144.7); new: the cancel page 145.6,
+`/account/security` and `/account/security/close` 146.4, `/account/closed` 143.5. Every route
+within 12A + 0.1 KB.
+
+**Raised** (D77, for the backend's register): BC-40 `hasPassword`, BC-41 free delivery said in
+the breakdown, BC-42 wider renditions; AG-3 the stack script's outbox and token. Admin notes in
+D77 (AG-1, shoppers' cancels, two settings, portrait hero media).
+
+**Not pushed**: 39 commits on `origin/main` `d07b78e` (12B-1 and 12B).
+
+**Next**: Prompt 13 after the backend's Phases 3 and 4 (its inputs from 12B are in
+`docs/prompts/13-payments-returns.md`).
+
+---
+
 ## 2026-12-06 — Prompt 12B-1 (the backend's Phase 1 contract, adopted)
 
 **Complete.** Run beside the backend agent building its Phase 2, under the prompt's hard limits:

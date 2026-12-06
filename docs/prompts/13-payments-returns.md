@@ -37,6 +37,19 @@
   * **A-017**: a return's status can be `COMPLETING`, a short state while one `complete` call
     runs (vendored in `RETURN_STATUSES` since D69). The returns pages must say it; the backend
     gives admin words only ("Completing…").
+* From 12B (D75 – D77):
+  * **The cancel page and money** (BC-9): it says nothing about refunds, because cash on delivery
+    is the only method and nothing was paid. With online payment the cancel page must say the
+    refund. The API already records one for a paid order (`order.service.ts` `requestRefundFor`);
+    get its words from the backend. A-016's race (409 `ORDER_CHANGED`) is built and shown
+    (`payment-arrived`); only a live payment can reproduce it on the real API.
+  * **BC-32, the public AWB page**: `GET /track/shipments/{awb}` has had its own limiter
+    (`shipment-track`) since backend `550a715`; show its 429 in the `rate-limited` words. 12B did
+    not build the page: it is this prompt's item 4.
+  * **Proved in 12B**: e2e:real reads the API's development outbox (BC-28, D76) on a second server
+    (:3102). Payment and guest-COD codes can be proved the same way.
+  * **Still open**: BC-40 (`hasPassword`), BC-41 (free delivery said) and BC-42 (wider
+    renditions) are for Prompt 14 or the backend, not this prompt.
 
 ## Open questions for the lead
 

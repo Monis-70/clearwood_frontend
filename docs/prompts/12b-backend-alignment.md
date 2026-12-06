@@ -1,9 +1,13 @@
-# PROMPT 12B — Backend alignment and account completeness (DRAFT)
+# PROMPT 12B — Backend alignment and account completeness
 
-> **Status: DRAFT (2026-12-05), not READY.** Created in the re-plan of 2026-12-05
-> ([PLAN-NEXT-PROMPTS.md](PLAN-NEXT-PROMPTS.md) §1i). It runs **after the backend's Phase 2**,
-> once the backend agent has stopped using the local stack, and after 12A. The lead finalises it
-> from the backend `main` of that day. Do not start it from this draft.
+> **Status: DONE (2026-12-06).** The lead's final version ran on backend `main` `a143814` (the
+> backend's Phase 2), after 12B-1. Decisions D71 – D77; the record in
+> [`docs/PROGRESS.md`](../PROGRESS.md). The draft below is kept as it was.
+
+> **Draft status (2026-12-05), kept for the record: DRAFT, not READY.** Created in the re-plan of
+> 2026-12-05 ([PLAN-NEXT-PROMPTS.md](PLAN-NEXT-PROMPTS.md) §1i). It runs **after the backend's
+> Phase 2**, once the backend agent has stopped using the local stack, and after 12A. The lead
+> finalises it from the backend `main` of that day. Do not start it from this draft.
 
 ## Scope (from the re-plan)
 

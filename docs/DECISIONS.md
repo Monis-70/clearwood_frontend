@@ -402,10 +402,12 @@ stores, testimonials, FAQ/help, public settings, `/version`.
 the backend source at the pinned commit and reads it defensively: CMS media in
 `src/lib/media/cms-media.ts` (from `pageRenderer.service.ts` `mediaDto()` + Prisma nullability),
 settings in `src/lib/data/settings.ts` (zod record, admin-editable key wins per RULES §4). Later
-prompts add the rest the same way. Proposal **BC-11** (backend): export these DTOs from
-`shared/src/types` so the storefront can vendor them.
+prompts add the rest the same way. Proposal **BC-39** (backend): export these DTOs from
+`shared/src/types` so the storefront can vendor them. (First written here as "BC-11"; the
+backend's register, `docs/BC_REGISTER.md`, gives BC-11 to the tile renditions and this ask
+BC-39, Phase 8. Renamed in 12B, D77.)
 
-**Consequence.** No component reads an untyped payload directly; when BC-11 lands, the boundary
+**Consequence.** No component reads an untyped payload directly; when BC-39 lands, the boundary
 modules switch to the vendored types and their tests keep the behaviour.
 
 ---
@@ -2494,7 +2496,7 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
       `{zone, method, etaMinDays}`);
     * the total's rounding was not a component (`ROUNDING`), as the engine's is;
     * **free delivery**: the fake added a zero `SHIP_FREE` component. The engine adds a rate only
-      when it charges (`pricing.engine.ts:672`), so on the real API the cart's summary never
+      when it charges (`pricing.engine.ts:673`), so on the real API the cart's summary never
       says "Delivery: Free". D53's rule is "Free" only from a component, and the storefront is
       unchanged; now the fake agrees. The cart e2e asserts no delivery row above the threshold,
       and the four cart baselines (`cart` and `cart-issues`, 1440 and 390) lose that one row.
@@ -2547,16 +2549,23 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     * a code sign-in that makes an account;
     * a code that claims an unproven account (A-001 `claimed`: its words, and the old password
       refused);
-    * wrong codes until the API burns the code (A-002 OTP_ATTEMPTS_EXCEEDED: its words);
+    * wrong codes that spend a code, and a second code's that use up the hour's guesses (A-002:
+      OTP_ATTEMPTS_EXCEEDED, then OTP_RATE_LIMITED, each in its words);
     * a new email saved only with its code (A-001, CONTACT_CHANGE);
     * an account closed with a code (BC-29).
 
-    Every address is a fresh one: the API allows 5 codes an hour per destination.
+    Every address is a fresh one: the API allows 5 codes an hour per destination, 45 s apart
+    (OTP_RESEND_COOLDOWN_SECONDS), and two codes' worth of wrong guesses an hour. The A-002 test
+    waits on those clocks (about two minutes). Asking again within the 45 s answers 429
+    `OTP_RESEND_TOO_SOON`; the storefront says it in its general 429 words ("That was a lot of
+    tries in a minute. Please wait a moment and try again."), close enough until Prompt 14's copy
+    pass.
 * **Phase 1 on the real API** (12B-1's items, D70):
   * **Proved**:
     * A-001: the claimed sign-in and the contact-change code step (outbox, :3102), and the refusal
       with codes off (:3101);
-    * A-002: OTP_ATTEMPTS_EXCEEDED and OTP_RATE_LIMITED, each in the storefront's words (outbox).
+    * A-002: OTP_ATTEMPTS_EXCEEDED and OTP_RATE_LIMITED (the hour's guess budget), each in the
+      storefront's words (outbox).
   * **Not reproducible locally**, each said by the fake e2e and unit tests:
     * A-001 PASSWORD_REQUIRED: the register form always sends a password;
     * A-003 CHECKOUT_PLACEMENT_IN_PROGRESS and PLACING: needs a second key racing the API's
@@ -2588,9 +2597,11 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     * BC-31 CONTACT_REQUIRED: the form always sends both, so it is unreachable;
     * BC-34 with content: needs FIDELITY_REAL_FIXTURE, and there is no shipped, invoiced order
       locally.
-  * **e2e:real**: 49 tests on the first run (41 at Prompt 11; 12A could not run it), then 50 with
-    the A-002 code-limit test; the customers a run leaves are printed, and the BC-29 tests close
-    theirs.
+  * **e2e:real**: 49 tests (41 at Prompt 11; 12A could not run it). The customers a run leaves
+    are printed, and the BC-29 tests close theirs.
+  * **e2e:dev**: 6 tests. The account walk signs back in after its sign-out, closes its customer
+    through `/account/security/close` and loads `/account/closed`: both new pages log nothing on
+    `next dev`, and the run leaves no customer.
 * **BC-5 proved on this machine** (`scripts/e2e/ssr-token-proof.mjs`, loopback only).
   * **Setup**: a second API on :7187 from the same backend checkout, started by a session script
     (never committed, no secret printed) with:
@@ -2619,3 +2630,40 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   imaged tile. Details in `docs/UX_AUDIT_12.md`. **BC-42** (new, for the backend's register): a
   rendition of at least 1920 px (ideally 2560) for full-bleed slots and a larger MOBILE (about
   1080 px); and, for the admin, a portrait `mobileMediaId` on each hero slide.
+
+## D77 — The register, the new asks, and what the admin must know (Prompt 12B)
+
+* **One register.** The backend's `docs/BC_REGISTER.md` is the one list of cross-repo asks (BC
+  for the backend, AG for the admin). The entries here use its numbers. D13's "BC-11" (the CMS
+  DTO export) is now BC-39, as the register calls it (its BC-11 is the tile renditions), per the
+  backend's handoff `95ee2bc`.
+* **12B's state** (D71's table, then D72 to D76):
+  * Built: BC-4, 5, 7, 9, 11, 12, 26, 27, 28, 29, 30, 31, 33, 34, 35, 36, 37, 38.
+  * Proved on the real API: all of them except three, each proved by the fake and unit tests
+    (D76):
+    * BC-31: unreachable from the form;
+    * BC-35 and BC-38: their settings are absent locally;
+    * BC-34 with content: needs a shipped, invoiced order.
+  * BC-8: proved, and `device=ALL` deliberately not used (D73).
+  * Still open in the register: BC-14, 16, 17 and 18 wait for decisions; BC-15 is Phase 7, BC-39
+    Phase 8, and A-030 Phase 5.
+* **New asks for the lead to put in the register**:
+  * **BC-40**: `CustomerDto.hasPassword`, so Security can offer a first password and the close
+    page only the re-authentication that works (D75).
+  * **BC-41** (optional): free delivery said in the breakdown (a zero-amount SHIPPING component or
+    a flag), so the cart can say "Free" (D76).
+  * **BC-42**: a rendition of at least 1920 px for full-bleed slots, and a larger MOBILE (D76,
+    UX_AUDIT_12 finding 26).
+* **For the backend's ADMIN handoff**:
+  * **AG-1** (block and unblock, the customer directory) is the backend's and the admin's. A
+    CLOSED account has no name or contact there (`closedAt`), and its orders stay, anonymised.
+  * **AG-3**: `admin_clearwood/local-stack/stack.ps1 backend` passes neither `DEV_OUTBOX_ENABLED`
+    nor `INTERNAL_SSR_TOKEN`. e2e:real needs the first (BC-28), and the storefront's SSR token
+    needs the second (BC-5). In 12B the API was started with both by a session script.
+  * **Shoppers' cancels** reach the admin with reason CUSTOMER_REQUEST and the shopper's note on
+    the order's timeline (BC-9). A paid order's refund is recorded by the API (none yet: cash on
+    delivery only).
+  * **Settings** the storefront reads when the admin sets them, absent on the local stack today:
+    `checkout.assisted_enquiry_form` (the panel's enquiry, BC-35) and `shipping.typical_eta_days`
+    ("Usually delivered in …", BC-38).
+  * **Media**: a portrait `mobileMediaId` on each hero slide (finding 26).
