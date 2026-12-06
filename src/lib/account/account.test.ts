@@ -149,6 +149,18 @@ describe('account words (lead decisions 6 and 7)', () => {
     expect(accountProblemOf({ status: 409, code: 'CONFLICT' }, 'contact')).toBe('contact-taken');
   });
 
+  it('says a cancel that crossed a payment in our words (A-016)', () => {
+    const changed = {
+      status: 409,
+      code: 'ORDER_CHANGED',
+      details: { from: 'PENDING_PAYMENT', to: 'CANCELLED', actual: 'CONFIRMED' },
+    };
+    expect(accountProblemOf(changed, 'cancel')).toBe('payment-arrived');
+    expect(problemText('payment-arrived')).toBe(
+      'Your payment has just come through, so the order is confirmed. You can still cancel it.',
+    );
+  });
+
   it('opens the contact step only for well-formed details named in the address', () => {
     expect(contactStepOf({ confirm: 'email', email: 'New@Example.com' })).toEqual({
       email: 'new@example.com',

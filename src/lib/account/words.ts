@@ -53,6 +53,9 @@ export const ACCOUNT_PROBLEM = {
     'You’ve asked for several codes already. Please wait a few minutes and try again.',
   'address-limit': 'You have the most addresses an account can keep. Remove one to add another.',
   'address-conflict': 'This address changed in another tab. Here it is as it is now.',
+  // A-016 (backend `dcd74fa`): a cancel crossed a payment that had just come through.
+  'payment-arrived':
+    'Your payment has just come through, so the order is confirmed. You can still cancel it.',
   invoice: 'We couldn’t open your invoice just now. Please try again in a moment.',
   'not-found': 'We couldn’t find that. It may have been removed.',
   'session-ended': 'Your session has ended. Please sign in again.',
@@ -105,6 +108,9 @@ export function accountProblemOf(error: unknown, action?: string): AccountProble
     return action === 'otp-verify' ? 'otp-code' : 'credentials';
   }
   if (code === 'ADDRESS_LIMIT_REACHED') return 'address-limit';
+  // A-016: the order was paid a moment before the cancel; it is confirmed, and the cancel page
+  // (BC-9, Prompt 12B) reloads it with these words.
+  if (code === 'ORDER_CHANGED' && action === 'cancel') return 'payment-arrived';
   if (code === 'STALE_RESOURCE' || (status === 409 && action?.startsWith('address'))) {
     return 'address-conflict';
   }
