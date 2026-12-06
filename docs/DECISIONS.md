@@ -2524,3 +2524,31 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   * **BC-41** (new, optional, for the backend's register): when delivery is free, the breakdown
     says nothing. A zero-amount SHIPPING component (or a flag) would let the summary say "Free"
     honestly; until then it shows no delivery row.
+* **BC-28** (backend `41903e2`): the development outbox in e2e:real.
+  * The local API runs with `DEV_OUTBOX_ENABLED=true`. The stack script does not pass it yet
+    (AG-3, D71); this session's API was started with it.
+  * **Why a switch is needed.** The storefront hides reset and code sign-in while `/version`
+    reports the `log` drivers (RULES §3.5, D65), so the outbox alone could not prove them through
+    the pages.
+    * `CLEARWOOD_DEV_OUTBOX=1` makes mail and codes count as live (`outboxCounts`, read at request
+      time by `getCapabilities` and by the proxy's `otpLive`).
+    * Only for a loopback API whose `/version` says it is not production.
+    * In production it can never apply: the API refuses to start with its outbox on, and a remote
+      or production API never counts.
+    * Documented in `.env.example` as tests only; absent from the deploy example.
+  * **e2e:real starts the same build twice**:
+    * :3101 as a shopper sees the `log` drivers: D65's 404 on `/account/otp`, no reset form, and
+      the contact-change refusal;
+    * :3102 reading the outbox (`stack.mjs outbox`: it waits for :3101's build and never copies
+      files that server is reading; the `real-outbox` project).
+  * **`outbox.spec.ts`** (six tests) proves:
+    * forgot and reset with the emailed token, after which the new password signs in and the old
+      one is refused;
+    * a code sign-in that makes an account;
+    * a code that claims an unproven account (A-001 `claimed`: its words, and the old password
+      refused);
+    * wrong codes until the API burns the code (A-002 OTP_ATTEMPTS_EXCEEDED: its words);
+    * a new email saved only with its code (A-001, CONTACT_CHANGE);
+    * an account closed with a code (BC-29).
+
+    Every address is a fresh one: the API allows 5 codes an hour per destination.

@@ -1,6 +1,8 @@
 // Starts what an e2e config tests against, then keeps it running until Playwright stops it.
 //   node scripts/e2e/stack.mjs fake   the fake API on :7998 + a production build (.next-e2e) on :3201
 //   node scripts/e2e/stack.mjs real   a production build (.next) on :3101 against the local API :7181
+//   node scripts/e2e/stack.mjs outbox the same build on :3102 once :3101 is up, reading the API's
+//                                     development outbox (BC-28: mail and codes count as live)
 //   node scripts/e2e/stack.mjs dev    `next dev` (.next-dev-e2e) on :3301 against the local API :7181
 // Refuses any API origin that is not this machine.
 import { spawn, spawnSync } from 'node:child_process';
@@ -18,10 +20,10 @@ const settings =
         port: '3201',
         distDir: '.next-e2e',
       }
-    : mode === 'real'
+    : mode === 'real' || mode === 'outbox'
       ? {
           api: process.env.CLEARWOOD_API_ORIGIN ?? 'http://127.0.0.1:7181',
-          port: '3101',
+          port: mode === 'real' ? '3101' : '3102',
           distDir: '.next',
         }
       : mode === 'dev'
@@ -33,7 +35,7 @@ const settings =
           }
         : null;
 if (!settings) {
-  console.error('usage: node scripts/e2e/stack.mjs <fake|real|dev>');
+  console.error('usage: node scripts/e2e/stack.mjs <fake|real|outbox|dev>');
   process.exit(2);
 }
 if (!LOOPBACK.test(settings.api)) {
@@ -86,32 +88,57 @@ if (mode === 'fake') {
 await waitFor(`${settings.api}/ready`);
 
 const next = path.join(ROOT, 'node_modules', 'next', 'dist', 'bin', 'next');
-if (mode !== 'dev') {
-  const build = spawnSync(process.execPath, [next, 'build'], {
+
+if (mode === 'outbox') {
+  // BC-28: the build `real` made and serves on :3101 (so wait for it: never build twice, never
+  // copy its static files while that server reads them), a second server reading the outbox.
+  await waitFor('http://localhost:3101/', 960);
+  const nextEnv = await import('@next/env');
+  nextEnv.default.loadEnvConfig(ROOT, false);
+  const outbox = spawn(process.execPath, [path.join(ROOT, '.next', 'standalone', 'server.js')], {
     cwd: ROOT,
     stdio: 'inherit',
-    env: { ...env, NODE_ENV: 'production' },
+    env: {
+      ...process.env,
+      ...env,
+      NODE_ENV: 'production',
+      HOSTNAME: 'localhost',
+      CLEARWOOD_DEV_OUTBOX: '1',
+    },
   });
-  if (build.status !== 0) {
+  children.push(outbox);
+  outbox.on('exit', (code) => {
     stopAll();
-    process.exit(build.status ?? 1);
+    process.exit(code ?? 0);
+  });
+} else {
+  if (mode !== 'dev') {
+    const build = spawnSync(process.execPath, [next, 'build'], {
+      cwd: ROOT,
+      stdio: 'inherit',
+      env: { ...env, NODE_ENV: 'production' },
+    });
+    if (build.status !== 0) {
+      stopAll();
+      process.exit(build.status ?? 1);
+    }
   }
-}
 
-const server =
-  mode === 'dev'
-    ? spawn(process.execPath, [next, 'dev', '-p', settings.port], {
-        cwd: ROOT,
-        stdio: 'inherit',
-        env: { ...env, NODE_ENV: 'development' },
-      })
-    : spawn(process.execPath, [path.join(ROOT, 'scripts', 'serve-standalone.mjs')], {
-        cwd: ROOT,
-        stdio: 'inherit',
-        env,
-      });
-children.push(server);
-server.on('exit', (code) => {
-  stopAll();
-  process.exit(code ?? 0);
-});
+  const server =
+    mode === 'dev'
+      ? spawn(process.execPath, [next, 'dev', '-p', settings.port], {
+          cwd: ROOT,
+          stdio: 'inherit',
+          env: { ...env, NODE_ENV: 'development' },
+        })
+      : spawn(process.execPath, [path.join(ROOT, 'scripts', 'serve-standalone.mjs')], {
+          cwd: ROOT,
+          stdio: 'inherit',
+          env,
+        });
+  children.push(server);
+  server.on('exit', (code) => {
+    stopAll();
+    process.exit(code ?? 0);
+  });
+}

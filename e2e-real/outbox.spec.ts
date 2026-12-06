@@ -1,0 +1,196 @@
+import { randomUUID } from 'node:crypto';
+
+import AxeBuilder from '@axe-core/playwright';
+import type { APIRequestContext, Page } from '@playwright/test';
+
+import type { DevOutboxMessageDto } from '../src/contracts/shared/types/dev';
+import { expect, test } from '../e2e/support/guard';
+
+/**
+ * 12B (BC-28, backend `41903e2`): what only a message can prove, against the real API. The local
+ * API runs with DEV_OUTBOX_ENABLED=true and keeps what its `log` drivers "sent"; these tests read
+ * the reset link's token and the one-time codes from `GET /api/v1/dev/outbox`. The storefront on
+ * :3102 is the same build as :3101 with CLEARWOOD_DEV_OUTBOX=1, so it counts mail and codes as
+ * live (`outboxCounts`); :3101 stays as a shopper sees the `log` drivers (D65). Every address is
+ * a fresh one: the API limits codes per destination (5 an hour).
+ */
+const SITE = 'http://localhost:3102';
+const API = process.env.CLEARWOOD_API_ORIGIN ?? 'http://127.0.0.1:7181';
+
+const fresh = (what: string) => `e2e-outbox-${what}-${randomUUID().slice(0, 10)}@example.com`;
+const notice = (page: Page) => page.locator('[data-page-notice]');
+const axe = async (page: Page) =>
+  (
+    await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze()
+  ).violations.map((violation) => violation.id);
+
+/** The newest message to `to` (a token or a code), once the API has written it. */
+async function latest(request: APIRequestContext, to: string, what: 'token' | 'code') {
+  let found: string | null = null;
+  await expect
+    .poll(
+      async () => {
+        const response = await request.get(
+          `${API}/api/v1/dev/outbox?${new URLSearchParams({ to, limit: '1' }).toString()}`,
+        );
+        const message = ((await response.json()) as { data?: DevOutboxMessageDto[] }).data?.[0];
+        found =
+          what === 'token'
+            ? (message?.token ?? null)
+            : (message?.code ?? /\b(\d{6})\b/.exec(message?.text ?? '')?.[1] ?? null);
+        return found;
+      },
+      { timeout: 15_000, message: `the outbox for ${to}` },
+    )
+    .not.toBeNull();
+  return found as unknown as string;
+}
+
+async function register(request: APIRequestContext, email: string) {
+  const password = `Outbox-${randomUUID().slice(0, 12)}`;
+  const response = await request.post(`${SITE}/api/v1/auth/register`, {
+    data: { name: 'Rohan Outbox', email, password },
+  });
+  expect(response.status(), 'register').toBe(201);
+  return { email, password };
+}
+
+async function signIn(page: Page, who: { email: string; password: string }, next = '/account') {
+  await page.goto(`/account/login?${new URLSearchParams({ next }).toString()}`);
+  await page.getByLabel('Email or mobile number').fill(who.email);
+  await page.getByLabel('Password', { exact: true }).fill(who.password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.waitForURL((url) => url.pathname !== '/account/login');
+}
+
+/** Asks for a code at `/account/otp` and returns it from the outbox. */
+async function askForCode(page: Page, request: APIRequestContext, to: string) {
+  await page.goto('/account/otp');
+  await page.getByLabel('Email or mobile number', { exact: true }).fill(to);
+  await page.getByRole('button', { name: 'Send the code' }).click();
+  await expect(page.getByLabel('Code', { exact: true })).toBeVisible();
+  return latest(request, to, 'code');
+}
+
+test.describe('what only a message can prove (real stack, the development outbox)', () => {
+  test('forgot and reset: the emailed link sets a new password, which then signs in', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await register(request, fresh('reset'));
+    await page.goto('/account/forgot-password');
+    await page.getByLabel('Email', { exact: true }).fill(shopper.email);
+    await page.getByRole('button', { name: 'Send the link' }).click();
+    await expect(notice(page)).toHaveText(
+      'If an account uses that email, we’ve sent it a link to choose a new password. The link works for a limited time.',
+    );
+    const token = await latest(request, shopper.email, 'token');
+    await page.goto(`/account/reset-password?${new URLSearchParams({ token }).toString()}`);
+    expect(await axe(page)).toEqual([]);
+    const fresher = `${shopper.password}-new`;
+    await page.getByLabel('New password', { exact: true }).fill(fresher);
+    await page.getByRole('button', { name: 'Save the new password' }).click();
+    await expect(page).toHaveURL(/\/account\/login\?done=reset/);
+    await expect(notice(page)).toHaveText(
+      'Your password is reset. Please sign in with the new one.',
+    );
+    // The link works once; the new password signs in, the old one no longer does.
+    const old = await request.post(`${SITE}/api/v1/auth/login`, {
+      data: { identifier: shopper.email, password: shopper.password },
+    });
+    expect(old.status()).toBe(401);
+    await signIn(page, { email: shopper.email, password: fresher });
+    await expect(page).toHaveURL(/\/account\?welcome=1$/);
+  });
+
+  test('a one-time code signs in, and makes an account for an address that has none', async ({
+    page,
+    request,
+  }) => {
+    const email = fresh('code');
+    const code = await askForCode(page, request, email);
+    expect(await axe(page)).toEqual([]);
+    await page.getByLabel('Code', { exact: true }).fill(code);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.waitForURL((url) => url.pathname === '/account');
+    await expect(notice(page)).toHaveText('Welcome to ClearWood. Your account is ready.');
+    const me = (await (await page.request.get('/api/v1/auth/me')).json()) as {
+      data: { customer: { email: string } };
+    };
+    expect(me.data.customer.email).toBe(email);
+  });
+
+  test('a code that is the first proof of an account claims it, and says so (A-001)', async ({
+    page,
+    request,
+  }) => {
+    // Registered with a password nobody proved: the code is the first proof of anything on it.
+    const shopper = await register(request, fresh('claim'));
+    const code = await askForCode(page, request, shopper.email);
+    await page.getByLabel('Code', { exact: true }).fill(code);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.waitForURL((url) => url.pathname === '/account');
+    await expect(notice(page)).toHaveText(
+      'You’re signed in. For your safety we signed you out everywhere else and removed the old password. You can choose a new one in Security.',
+    );
+    const old = await request.post(`${SITE}/api/v1/auth/login`, {
+      data: { identifier: shopper.email, password: shopper.password },
+    });
+    expect(old.status()).toBe(401);
+  });
+
+  test('wrong codes until the API burns the code: said in our words (A-002)', async ({
+    page,
+    request,
+  }) => {
+    const email = fresh('attempts');
+    const code = await askForCode(page, request, email);
+    const wrong = code === '000000' ? '111111' : '000000';
+    const problem = page.locator('#otp-problem');
+    // The API allows OTP_MAX_ATTEMPTS (5 by default) guesses; the one after says the code is spent.
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      await page.getByLabel('Code', { exact: true }).fill(wrong);
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(problem).not.toHaveText('');
+      if ((await problem.innerText()).startsWith('Too many wrong codes')) break;
+      await expect(problem).toHaveText(
+        'That code isn’t right or has expired. Please try again, or ask for a new code.',
+      );
+    }
+    await expect(problem).toHaveText('Too many wrong codes. Please ask for a new code.');
+  });
+
+  test('a new email is saved only with the code sent to it (A-001)', async ({ page, request }) => {
+    const shopper = await register(request, fresh('owner'));
+    await signIn(page, shopper, '/account/profile');
+    const moved = fresh('moved');
+    await page.getByLabel('Email', { exact: true }).fill(moved);
+    await page.getByRole('button', { name: 'Save my details' }).click();
+    const step = page.locator('[data-contact-step]');
+    await expect(step.getByRole('heading', { level: 2 })).toHaveText('Confirm your new email');
+    const code = await latest(request, moved, 'code');
+    await step.getByLabel(`Code sent to ${moved}`).fill(code);
+    await step.getByRole('button', { name: 'Confirm' }).click();
+    await expect(notice(page)).toHaveText('Your details are saved.');
+    await expect(page.getByLabel('Email', { exact: true })).toHaveValue(moved);
+  });
+
+  test('close the account with a code sent to its own email (BC-29)', async ({ page, request }) => {
+    const shopper = await register(request, fresh('close'));
+    await signIn(page, shopper, '/account/security/close');
+    await page.getByRole('button', { name: 'Send me a code' }).click();
+    await expect(notice(page)).toHaveText(
+      `We’ve sent a code to ${shopper.email}. Enter it below to close your account.`,
+    );
+    const code = await latest(request, shopper.email, 'code');
+    expect(await axe(page)).toEqual([]);
+    await page.getByLabel('Type CLOSE MY ACCOUNT to confirm').fill('Close my account');
+    await page.getByLabel('Code', { exact: true }).fill(code);
+    await page.getByRole('button', { name: 'Close my account' }).click();
+    await page.waitForURL((url) => url.pathname === '/account/closed');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your account is closed');
+    expect((await page.request.get('/api/v1/auth/me')).status()).toBe(401);
+  });
+});

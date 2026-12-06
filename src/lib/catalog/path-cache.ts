@@ -6,6 +6,7 @@ import { catalogRoutes, contentRoutes, systemRoutes } from '@/lib/api/endpoints'
 import { proxyGet } from '@/lib/api/proxy-client';
 import { parseBlocks } from '@/lib/cms/blocks';
 import { FORM_MENUS, offeredForms } from '@/lib/cms/forms';
+import { outboxCounts } from '@/lib/config/env';
 
 /**
  * What the proxy knows about catalog paths before a page renders (DECISIONS D27): the backend
@@ -110,10 +111,12 @@ export function offeredFormKeys(apiOrigin: string): Promise<ReadonlySet<string>>
  */
 export function otpLive(apiOrigin: string): Promise<boolean> {
   return remembered('otp', async () => {
-    const version = await proxyGet<{ drivers?: { otp?: unknown } }>(
+    const version = await proxyGet<{ drivers?: { otp?: unknown }; env?: unknown }>(
       apiOrigin,
       systemRoutes.version,
     );
+    // BC-28: a development API whose outbox the tests read (as `getCapabilities` decides).
+    if (outboxCounts(process.env, version?.env)) return true;
     const otp = version?.drivers?.otp;
     return typeof otp === 'string' && otp !== 'log';
   });

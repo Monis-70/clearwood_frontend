@@ -3,6 +3,7 @@ import 'server-only';
 import { systemRoutes } from '@/lib/api/endpoints';
 import type { EndpointGate } from '@/lib/api/endpoint';
 import { serverGet } from '@/lib/api/server';
+import { outboxCounts } from '@/lib/config/env';
 
 /**
  * Prompt 10 (RULES §3.5): what `/version` says is live. Mail and OTP are capabilities only when
@@ -28,7 +29,9 @@ export function capabilitiesOf(drivers: unknown): Capabilities {
 
 export async function getCapabilities(): Promise<Capabilities> {
   try {
-    const { data } = await serverGet<{ drivers?: unknown }>(systemRoutes.version);
+    const { data } = await serverGet<{ drivers?: unknown; env?: unknown }>(systemRoutes.version);
+    // BC-28: on a development API whose outbox the tests read, every message reaches someone.
+    if (outboxCounts(process.env, data?.env)) return { mail: true, otp: true };
     return capabilitiesOf(data?.drivers);
   } catch {
     return OFF;
