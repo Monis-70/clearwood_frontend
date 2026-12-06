@@ -2240,3 +2240,9 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   `contact` words at the email field ("Please give an email address and a 10-digit mobile number,
   so we can reach you about your order."). Unit test; the fake refuses such a guest as the
   backend does.
+* **BC-36** (backend `795eb82`): the session holds the shopper's note (`customerNote`, from init,
+  `PATCH` or place), and place copies it to the order. The review page shows it under Delivery
+  ("Order note", the details form's own label, `data-review-note`), read from the session. Back on
+  the details with "Change", the note field is prefilled from it, as the address already was. The
+  note still travels with init or `PATCH`, and place sends none. Proved in the no-JavaScript guest
+  walk.

@@ -82,16 +82,21 @@ test.describe('checkout without JavaScript', () => {
     await expect(page.locator('[data-checkout-line]')).toContainText('Fixture lounge chair');
     await expect(page.locator('[data-review-address]')).toContainText('7 Lavelle Road');
     await expect(page.locator('[data-review-eta]')).toHaveText('Delivery in 3–6 days');
+    // BC-36: the note the session holds.
+    await expect(page.locator('[data-review-note]')).toContainText('Please call before delivery');
     await expect(page.locator('[data-payment="cod"]')).toContainText('Cash on delivery');
     await expect(page.locator('[data-summary-row="subtotal"]')).toContainText('₹18,999');
     const amount = (await total(page).innerText()).trim();
     await expect(placeButton(page)).toHaveText('Place order');
 
-    // "Change" goes back to the details, filled in, and returns to the same session.
+    // "Change" goes back to the details, filled in (the note too), and returns to the session.
     await page.getByRole('link', { name: 'Change address' }).click();
     await expect(page).toHaveURL(`/checkout?session=${session}`);
     await expect(page.getByLabel('Email', { exact: true })).toHaveValue(MEERA.email);
     await expect(delivery(page).getByLabel('Pincode')).toHaveValue('560001');
+    await expect(page.getByLabel('Order note (optional)')).toHaveValue(
+      'Please call before delivery',
+    );
     await page.getByRole('button', { name: 'Continue to review' }).click();
     await expect(page).toHaveURL(`/checkout/${session}`);
 

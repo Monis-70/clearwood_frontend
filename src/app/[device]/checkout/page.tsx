@@ -368,6 +368,8 @@ export default async function CheckoutPage({ searchParams }: PageProps<'/[device
             name="note"
             maxLength={1000}
             hint="Anything we should know about your order or its delivery."
+            // BC-36: back from the review with "Change", the note is the session's own.
+            defaultValue={prefill?.customerNote ?? undefined}
             {...checkoutFlag(result, FORM)('note')}
           />
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">

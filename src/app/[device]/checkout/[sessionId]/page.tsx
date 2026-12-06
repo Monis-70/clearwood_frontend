@@ -207,6 +207,15 @@ export default async function ReviewPage({
                 {eta}
               </p>
             ) : null}
+            {checkout.customerNote?.trim() ? (
+              // BC-36 (backend `795eb82`): the note the session holds, which place copies.
+              <div data-review-note="">
+                <p className="text-small font-medium text-ink">Order note</p>
+                <p className="text-body whitespace-pre-line text-ink-soft">
+                  {checkout.customerNote.trim()}
+                </p>
+              </div>
+            ) : null}
           </section>
           <section aria-labelledby="review-payment" className="flex flex-col gap-3">
             <h2 id="review-payment" className={sectionTitle}>
