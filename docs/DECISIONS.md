@@ -2264,3 +2264,12 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     joins the book, so a refused pincode never leaves an address behind.
   * Unit tests (PATCH not init; the refusal; the fallbacks) and a no-JavaScript e2e. The fake
     PATCHes addresses, contact and the note, and init runs in the backend's new order.
+* **BC-37** (backend `7cc19f1`): each payment method says why it is not offered as a code
+  (`unavailableCode`). The assisted-order panel's heading now follows the COD method's code:
+  PINCODE "Cash on delivery isn’t offered for this address", LIMIT "This order is above the
+  cash-on-delivery limit" (with the amount only from place's `details.maxPaise`, as before), and
+  DISABLED "We can’t take this order by cash on delivery right now". Before, a switched-off COD
+  was said as the address (D59's "limit of the facts"). Place's `COD_UNAVAILABLE` keeps the
+  session's code when it has one. Without a code (an older API), the old inference from
+  `codAvailable` stays. `ONLINE_UNAVAILABLE` needs no words: no online method is offered.
+  Unit tests, and the no-JavaScript e2e of a COD switched off at place.

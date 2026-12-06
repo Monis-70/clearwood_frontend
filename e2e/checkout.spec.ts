@@ -249,6 +249,9 @@ test.describe('checkout without JavaScript', () => {
     await placeButton(page).click();
     await expect(page).toHaveURL(new RegExp(`/checkout/${another}\\?problem=cod-unavailable$`));
     await expect(panel).toBeVisible();
+    // BC-37: switched off is said as such, from the COD method's own code (not as the address).
+    await expect(panel).toHaveAttribute('data-assisted-panel', 'unavailable');
+    await expect(panel).toContainText('We can’t take this order by cash on delivery right now');
     await expect(page.locator('[data-place-form]')).toHaveCount(0);
     expect((await steerCheckout(page.request, another)).orders).toBe(0);
   });

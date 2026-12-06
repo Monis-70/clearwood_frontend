@@ -70,6 +70,29 @@ describe('the payment choice (decisions 3 and 5)', () => {
       paymentChoice({ methods: on, codAvailable: false }, { code: 'COD_UNAVAILABLE' }),
     ).toMatchObject({ reason: 'address' });
   });
+
+  it('names the reason by the COD method’s own code, whatever codAvailable says (BC-37)', () => {
+    const cod = (unavailableCode: 'PINCODE' | 'LIMIT' | 'DISABLED') => [
+      { ...method('COD', false), unavailableCode },
+    ];
+    expect(paymentChoice({ methods: cod('PINCODE'), codAvailable: true })).toMatchObject({
+      kind: 'panel',
+      reason: 'address',
+    });
+    expect(paymentChoice({ methods: cod('LIMIT'), codAvailable: false })).toMatchObject({
+      reason: 'limit',
+    });
+    // Switched off was said as the address before (D59's limit of the facts).
+    expect(paymentChoice({ methods: cod('DISABLED'), codAvailable: false })).toMatchObject({
+      reason: 'unavailable',
+    });
+    expect(
+      paymentChoice({ methods: cod('DISABLED'), codAvailable: false }, { code: 'COD_UNAVAILABLE' }),
+    ).toMatchObject({ reason: 'unavailable' });
+    expect(panelWords('unavailable', null).heading).toBe(
+      'We can’t take this order by cash on delivery right now',
+    );
+  });
 });
 
 describe('contact and identifiers', () => {

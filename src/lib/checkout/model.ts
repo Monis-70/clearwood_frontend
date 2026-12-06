@@ -1,3 +1,4 @@
+import type { CheckoutUnavailableCode } from '@shared/enums';
 import type { CheckoutPaymentMethodDto, CheckoutSessionDto } from '@shared/types/order';
 import type { PriceBreakdown } from '@shared/types/pricing';
 
@@ -54,22 +55,33 @@ export type PaymentChoice =
 export type CodRefusal =
   { code: 'COD_LIMIT_EXCEEDED'; maxPaise: number | null } | { code: 'COD_UNAVAILABLE' };
 
+/** BC-37 (backend `7cc19f1`): the COD method's own code says why it is not offered. */
+const REASON_OF_CODE: Partial<Record<CheckoutUnavailableCode, PanelReason>> = {
+  PINCODE: 'address',
+  LIMIT: 'limit',
+  DISABLED: 'unavailable',
+};
+
 /**
- * COD when the session offers it, else the assisted-order panel with a reason from facts:
- * `codAvailable` false means the address (the pincode's flag, or the switch, F6); COD off while
- * `codAvailable` is true can only be the cap. The API's reason text is never shown.
+ * COD when the session offers it, else the assisted-order panel with a reason from facts: the
+ * COD method's `unavailableCode` (BC-37). Without one (an older API), `codAvailable` false means
+ * the address (the pincode's flag, or the switch, F6) and COD off while `codAvailable` is true can
+ * only be the cap. The API's reason text is never shown.
  */
 export function paymentChoice(
   session: Pick<CheckoutSessionDto, 'methods' | 'codAvailable'>,
   refusal: CodRefusal | null = null,
 ): PaymentChoice {
+  const cod = session.methods.find((candidate) => candidate.provider === 'COD');
+  const coded = cod?.unavailableCode ? REASON_OF_CODE[cod.unavailableCode] : undefined;
   if (refusal?.code === 'COD_LIMIT_EXCEEDED') {
     return { kind: 'panel', reason: 'limit', maxPaise: refusal.maxPaise };
   }
   if (refusal?.code === 'COD_UNAVAILABLE') {
+    const reason = coded && coded !== 'limit' ? coded : undefined;
     return {
       kind: 'panel',
-      reason: session.codAvailable ? 'unavailable' : 'address',
+      reason: reason ?? (session.codAvailable ? 'unavailable' : 'address'),
       maxPaise: null,
     };
   }
@@ -77,7 +89,11 @@ export function paymentChoice(
     (candidate) => SUPPORTED_PROVIDERS.has(candidate.provider) && candidate.isAvailable,
   );
   if (method) return { kind: 'cod', method };
-  return { kind: 'panel', reason: session.codAvailable ? 'limit' : 'address', maxPaise: null };
+  return {
+    kind: 'panel',
+    reason: coded ?? (session.codAvailable ? 'limit' : 'address'),
+    maxPaise: null,
+  };
 }
 
 /* ------------------------------------------------------------------ the price (decision 4) */
