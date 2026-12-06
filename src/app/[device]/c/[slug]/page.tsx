@@ -86,8 +86,8 @@ function SubcategoryChips({ items, className }: { items: Child[]; className?: st
                 <span className="w-2" aria-hidden="true" />
               )}
               <span className="whitespace-nowrap">{child.name}</span>
-              {child.productCount > 0 ? (
-                <span className="text-ink-soft tabular">{child.productCount}</span>
+              {child.listingCount > 0 ? (
+                <span className="text-ink-soft tabular">{child.listingCount}</span>
               ) : null}
             </Link>
           </li>
@@ -112,7 +112,7 @@ function SubcategoryTiles({ items }: { items: Child[] }) {
                 slug: child.slug,
                 name: child.name,
                 iconMedia: child.iconMedia,
-                count: child.productCount,
+                count: child.listingCount,
               }}
             />
           </li>

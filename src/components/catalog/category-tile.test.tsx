@@ -6,7 +6,7 @@ import type { CategoryNode } from '@shared/types/catalog';
 import { SIZES } from '@/lib/media/sizes';
 import { cardImage, source } from '@/tests/fixtures/media';
 
-import { CategoryTile } from './category-tile';
+import { CategoryCard, CategoryTile } from './category-tile';
 
 const category = (iconMedia: CategoryNode['iconMedia']): CategoryNode => ({
   id: 'category-1',
@@ -75,5 +75,16 @@ describe('CategoryTile image sharpness', () => {
     const srcset = container.querySelector('img')?.getAttribute('srcset') ?? '';
     expect(widthsOf(srcset)).toEqual([160, 320]);
     expect(srcset).not.toContain(media.url);
+  });
+});
+
+describe('CategoryCard (BC-12)', () => {
+  it('counts what the listing shows (listingCount), not the direct links', () => {
+    const node = { ...category(null), productCountCache: 2, listingCount: 7 };
+    const { container, rerender } = render(<CategoryCard category={node} />);
+    expect(container).toHaveTextContent('7 products');
+    expect(container).not.toHaveTextContent('2 products');
+    rerender(<CategoryCard category={{ ...node, listingCount: 0 }} />);
+    expect(container).not.toHaveTextContent(/products?/);
   });
 });

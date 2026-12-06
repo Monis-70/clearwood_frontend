@@ -64,7 +64,8 @@ export async function getShellData(device: Device): Promise<ShellData> {
   const counts: Record<string, number> = {};
   const visit = (nodes: typeof tree) => {
     for (const node of nodes) {
-      if (node.productCountCache > 0) counts[node.slug] = node.productCountCache;
+      // BC-12: what the category's listing shows (its live descendants too), not direct links.
+      if (node.listingCount > 0) counts[node.slug] = node.listingCount;
       visit(node.children);
     }
   };

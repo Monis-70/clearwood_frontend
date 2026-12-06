@@ -11,7 +11,8 @@ import { categoryPath } from '@/lib/urls';
 
 /**
  * 03B T4: the compact text card used when a set of categories lacks images — the name in
- * Fraunces, the tree's product count when it has one, and an arrow; about 96 px tall.
+ * Fraunces, the count its listing shows (BC-12: `listingCount`) when above zero, and an arrow;
+ * about 96 px tall.
  */
 export function CategoryCard({ category }: { category: CategoryNode }) {
   return (
@@ -23,9 +24,9 @@ export function CategoryCard({ category }: { category: CategoryNode }) {
     >
       <span className="flex min-w-0 flex-col gap-1">
         <span className="font-display text-[17px] leading-tight text-ink">{category.name}</span>
-        {category.productCountCache > 0 ? (
+        {category.listingCount > 0 ? (
           <span className="text-small text-ink-soft tabular">
-            {plural(category.productCountCache, { one: 'product', other: 'products' })}
+            {plural(category.listingCount, { one: 'product', other: 'products' })}
           </span>
         ) : null}
       </span>

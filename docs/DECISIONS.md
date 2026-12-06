@@ -2197,3 +2197,12 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     prices.
   * New: a registry test fails if any customer route or any write ever gets a cache policy.
   * The browser's own calls are `no-store` (`browser.ts`).
+
+## D73 — The catalog: links, counts, tiles and devices (Prompt 12B, BC-4, BC-8, BC-11, BC-12)
+
+* **BC-12** (backend `f7cb1a9`): `listingCount` is what a category's listing shows (its live
+  descendants too); `productCountCache` counts direct links only. The menu's group count
+  (`getShellData`), the text category card and the landing's sub-category chips and tiles now
+  read `listingCount`. The landing's header count stays `productCount` (the listing total the
+  landing sends; BC-12 names menus and cards). A unit test tells the two counts apart; the fake's
+  tree keeps 3 for both, so no baseline moves.
