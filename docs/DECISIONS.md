@@ -2187,3 +2187,13 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     `deploy/env.production.example` say how to set both values.
   * The local proof (a burst of renders above the limit is not refused; the header from outside
     is) is in D76.
+* **BC-7** (backend `10c3e77`: signed-in answers are `private`, device-chosen ones vary on the
+  User-Agent; SYSTEM_DESIGN §2: personalised answers are never cached anywhere). Already true
+  here, and now held by a test:
+  * The personal client always fetches `no-store`, and personal pages read cookies, so they are
+    dynamic and `private, no-store` (D57).
+  * `serverGet` refuses customer routes, and it sends no cookie. So an `opt` route it caches
+    (products, filters, the CMS home) holds the anonymous answer, never a signed-in shopper's
+    prices.
+  * New: a registry test fails if any customer route or any write ever gets a cache policy.
+  * The browser's own calls are `no-store` (`browser.ts`).

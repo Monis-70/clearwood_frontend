@@ -38,3 +38,14 @@ describe('cache tags and the backend revalidation webhook', () => {
     expect(withoutUmbrellaTag(registry)).toEqual(['catalog.bad']);
   });
 });
+
+describe('personalised answers are never cached (BC-7, SYSTEM_DESIGN §2)', () => {
+  it('no customer route and no write carries a cache policy', () => {
+    const cachedPersonal = Object.entries(endpoints as Registry).flatMap(([group, defs]) =>
+      Object.entries(defs)
+        .filter(([, def]) => def.cache && (def.auth === 'cus' || def.method !== 'GET'))
+        .map(([name]) => `${group}.${name}`),
+    );
+    expect(cachedPersonal).toEqual([]);
+  });
+});
