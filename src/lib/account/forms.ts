@@ -28,6 +28,7 @@ import {
   mergeCodes,
   NOT_CANCELLABLE,
   problemText,
+  SESSIONS_FORM,
   type AccountDone,
   type AccountProblem,
   type MergeCode,
@@ -62,6 +63,8 @@ export const ACCOUNT_ACTIONS = [
   'address-delete',
   'address-default',
   'cancel',
+  'session-end',
+  'sessions-end-others',
 ] as const;
 
 interface Outcome {
@@ -696,6 +699,32 @@ async function accountOutcome(action: string, fields: Fields): Promise<Outcome> 
           return { location: withQuery(back, { problem }), setCookies: [] };
         }
         return problem === 'session-ended' ? ended(back) : fail(back, problem);
+      }
+    }
+    case 'session-end':
+    case 'sessions-end-others': {
+      // BC-27: one other device signed out, or every other one. A row that answers 404 had
+      // already ended: the list, read again, no longer shows it. Ending this device's own session
+      // clears its cookies (the API's `Set-Cookie`, relayed), like a sign-out.
+      const one = action === 'session-end';
+      const id = ID.test(fields.id ?? '') ? (fields.id as string) : null;
+      const failed = (problem: AccountProblem): Outcome =>
+        fail(PAGE.security, problem, { form: SESSIONS_FORM });
+      if (one && !id) return failed('invalid');
+      try {
+        const answered = one
+          ? await personalRequest(authRoutes.endSession, session, { params: { id: id ?? '' } })
+          : await personalRequest(authRoutes.endOtherSessions, session);
+        return {
+          location: done(PAGE.security, one ? 'session-ended' : 'others-signed-out'),
+          setCookies: answered.setCookies,
+        };
+      } catch (error) {
+        if (one && (error as { status?: number })?.status === 404) {
+          return { location: done(PAGE.security, 'session-ended'), setCookies: [] };
+        }
+        const problem = accountProblemOf(error, 'sessions');
+        return problem === 'session-ended' ? ended(PAGE.security) : failed(problem);
       }
     }
     default:

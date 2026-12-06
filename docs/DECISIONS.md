@@ -2380,3 +2380,43 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     * visual: `account-order` (1440 and 390) changed only by the DELIVERED sentence. Each was
       compared with its old image first. The old desktop image still showed the WhatsApp button
       that 12A removed from `/account` (D67).
+* **BC-27** (backend `ffd202b`): "Where you’re signed in", a section of the Security page
+  (`/account/security`), in the handoff's words.
+  * **The list**: one row per session, latest renewal first (`GET /auth/sessions`, the first 50).
+    More than 50 needs many sign-ins with no sign-out, and "Sign out everywhere else" still ends
+    them all. Each row shows:
+    * the device: `deviceLabel`, else the browser and system read from `userAgent` ("Chrome on
+      Android", `src/lib/account/device.ts`), else "Unknown device";
+    * "Signed in {date}", and "Last active {date}" when `lastUsedAt` is set;
+    * "This device" on the current one (`isCurrent`). Every other row has "Sign out", with its
+      device in the button's accessible name; it says "That device is signed out." A 404 means
+      that session had already ended: it is said the same way, and the list, read again, no longer
+      shows it.
+  * **Below the list**: "Sign out everywhere else", shown only when there is another device ("You’re
+    signed out on your other devices."), then "A device you sign out can stay signed in for up to
+    15 minutes."
+  * **The password paragraph** is now "Changing your password also signs you out on every other
+    device. You stay signed in here."
+  * **Naming the device.** The storefront signs shoppers in from its server, so the API recorded
+    the storefront's own `User-Agent` for every new session. Every row would have said "Unknown
+    device" until its first renewal, which the browser makes itself through `/api`.
+    * A sign-in (`guestSession`: login, register, one-time code) now passes the shopper's
+      `User-Agent` on (printable, at most 512 characters).
+    * Every other call keeps the storefront's own.
+    * `deviceLabel` is not sent: register's strict schema refuses it.
+  * **Reads**: the sessions are read beside `/auth/me`, not after it (no new waterfall), and only
+    with an access cookie. They are personal and never cached (BC-7). If the read fails, the
+    section says "We couldn’t load your devices just now. Please try again in a moment." and the
+    rest of the page works.
+  * **Forms** are one-button `ActionForm`s, PRG without JavaScript. A failure without JavaScript
+    comes back with `?form=sessions` and shows as the page's notice, not in the password form.
+    `form` is a result parameter, dropped from the address once shown.
+  * **Fake**: each sign-in is a session family with its time and `User-Agent`, and a refresh renews
+    it. The three routes answer as the backend's: 404 for another customer's id or an unknown one,
+    and ending this device's own session clears its cookies. Unlike the API, the fake refuses an
+    ended session's access cookie at once; no test relies on either behaviour.
+  * **Tests**:
+    * unit: device names, the user-agent rule and the handlers;
+    * e2e: a phone signed in through the form shows as "Chrome on Android" on the computer's list;
+      it is signed out by keyboard, then every other device;
+    * the no-JS walk, and axe on the page with its list. No baseline shows the Security page.

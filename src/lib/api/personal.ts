@@ -49,16 +49,28 @@ export interface PersonalSession {
   csrf: string | null;
   /** The proxy chain in front of the storefront (nginx sets it), passed on for per-IP limits. */
   forwardedFor: string | null;
+  /** The shopper's browser (`User-Agent`), kept for a sign-in; never sent otherwise. */
+  browser: string | null;
+  /**
+   * BC-27: the `User-Agent` this session sends in place of the storefront's own: the browser's,
+   * only for a sign-in (`guestSession`), so the API records the device the new session is on.
+   */
+  userAgent: string | null;
   /** What this request holds of a customer session (the refresh token's value is never read). */
   customer: { access: boolean; refresh: boolean };
   /** The kept cookies by name (a sign-in reads the guest cart cookie from it, BC-26). */
   jar: ReadonlyMap<string, string>;
 }
 
+/** A browser's `User-Agent` worth passing on: printable, and no longer than a real one gets. */
+const USER_AGENT = /^[\x20-\x7E]{1,512}$/;
+
 function build(
   kept: Map<string, string>,
   refresh: boolean,
   forwardedFor: string | null,
+  browser: string | null = null,
+  sendBrowser = false,
 ): PersonalSession {
   const access = kept.has(ACCESS_COOKIE);
   // The CSRF cookie alone authenticates nothing: it travels only beside the access cookie.
@@ -66,10 +78,14 @@ function build(
   if (!access) sent.delete(CSRF_COOKIE);
   const pairs = [...sent].map(([name, value]) => `${name}=${value}`);
   const chain = forwardedFor?.trim();
+  const agent = browser?.trim();
+  const known = agent && USER_AGENT.test(agent) ? agent : null;
   return {
     cookie: pairs.length > 0 ? pairs.join('; ') : null,
     csrf: access ? (sent.get(CSRF_COOKIE) ?? null) : null,
     forwardedFor: chain && /^[0-9a-fA-F.:, ]{1,512}$/.test(chain) ? chain : null,
+    browser: known,
+    userAgent: sendBrowser ? known : null,
     customer: { access, refresh },
     jar: kept,
   };
@@ -79,6 +95,7 @@ function build(
 export function sessionFrom(
   jar: Iterable<{ name: string; value: string }>,
   forwardedFor: string | null = null,
+  browser: string | null = null,
 ): PersonalSession {
   const kept = new Map<string, string>();
   let refresh = false;
@@ -87,7 +104,7 @@ export function sessionFrom(
     if ((SESSION_COOKIES as readonly string[]).includes(name)) kept.set(name, value);
     else if (name === REFRESH_COOKIE) refresh = true;
   }
-  return build(kept, refresh, forwardedFor);
+  return build(kept, refresh, forwardedFor, browser);
 }
 
 /** The same request with no API session at all (tracking, reset, one-time codes). */
@@ -97,17 +114,24 @@ export function anonymousSession(session: PersonalSession): PersonalSession {
 
 /**
  * The same request with only the guest cart cookie (BC-26): sign-in merges that cart and says
- * what it did in its own answer (`mergeReport`). No customer cookie travels with it.
+ * what it did in its own answer (`mergeReport`). No customer cookie travels with it; the browser's
+ * `User-Agent` does (BC-27), so "Where you're signed in" can name the device.
  */
 export function guestSession(session: PersonalSession): PersonalSession {
   const guest = session.jar.get(GUEST_COOKIE);
-  return build(new Map(guest ? [[GUEST_COOKIE, guest]] : []), false, session.forwardedFor);
+  return build(
+    new Map(guest ? [[GUEST_COOKIE, guest]] : []),
+    false,
+    session.forwardedFor,
+    session.browser,
+    true,
+  );
 }
 
 /** The current request's session (pages and route handlers). */
 export async function currentSession(): Promise<PersonalSession> {
   const [jar, list] = await Promise.all([cookies(), headers()]);
-  return sessionFrom(jar.getAll(), list.get('x-forwarded-for'));
+  return sessionFrom(jar.getAll(), list.get('x-forwarded-for'), list.get('user-agent'));
 }
 
 export interface PersonalCallOptions {
@@ -202,7 +226,7 @@ async function prepare(
   const requestHeaders: Record<string, string> = {
     accept: 'application/json',
     'x-request-id': requestId,
-    'user-agent': 'ClearWoodStorefront/1.0 (personal)',
+    'user-agent': session.userAgent ?? 'ClearWoodStorefront/1.0 (personal)',
   };
   if (session.cookie) requestHeaders.cookie = session.cookie;
   if (session.forwardedFor) requestHeaders['x-forwarded-for'] = session.forwardedFor;

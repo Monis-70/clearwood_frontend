@@ -1,14 +1,20 @@
 import type { Metadata } from 'next';
 
-import { AccountShell } from '@/components/account/account-shell';
+import type { SessionDto } from '@shared/types/auth';
+
+import { AccountShell, quietLink } from '@/components/account/account-shell';
 import { ActionForm } from '@/components/account/action-form';
+import { formatDate } from '@/components/account/order-card';
 import { PageNotice } from '@/components/account/page-notice';
 import { PasswordField } from '@/components/account/password-field';
 import { AccountUnavailable, SigningInPage } from '@/components/account/states';
 import { SignInFirst } from '@/components/layout/page-message';
 import { buttonClasses } from '@/components/ui/button';
+import { deviceName } from '@/lib/account/device';
 import { accountState, flagged, resultOf } from '@/lib/account/page';
-import { PASSWORD_RULE } from '@/lib/account/words';
+import { PASSWORD_RULE, SESSIONS_FORM } from '@/lib/account/words';
+import { currentSession } from '@/lib/api/personal';
+import { readSessions } from '@/lib/data/account';
 import { ACCOUNT_PATHS } from '@/lib/urls';
 
 export const instant = false;
@@ -20,40 +26,137 @@ export const metadata: Metadata = {
 };
 
 /**
- * Prompt 10 B3 (lead decision 9): change the password. The API has no list of the customer's
- * sessions and no "sign out others" (BC-27); changing the password does sign out every other
- * device (backend `customer-auth.service.ts:502`), so that is what the page offers, and says so.
+ * BC-27 (backend `ffd202b`): one row per signed-in device, in the handoff's words. This device is
+ * labelled; every other one can be signed out, or all of them at once.
+ */
+function Sessions({ sessions }: { sessions: readonly SessionDto[] | null }) {
+  const others = sessions?.filter((row) => !row.isCurrent).length ?? 0;
+  return (
+    <section aria-labelledby="sessions-title" className="mt-12 max-w-xl" data-sessions="">
+      <h2 id="sessions-title" className="font-display text-h3 text-ink">
+        Where you’re signed in
+      </h2>
+      {sessions === null ? (
+        <p className="mt-2 text-body text-ink-soft" data-sessions-unavailable="">
+          We couldn’t load your devices just now. Please try again in a moment.
+        </p>
+      ) : (
+        <>
+          <ul className="mt-4 divide-y divide-line border-y border-line">
+            {sessions.map((row) => {
+              const device = deviceName(row);
+              const signedIn = formatDate(row.createdAt);
+              const active = formatDate(row.lastUsedAt);
+              return (
+                <li
+                  key={row.id}
+                  className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4"
+                  data-session={row.isCurrent ? 'current' : 'other'}
+                >
+                  <div className="min-w-0">
+                    <p className="text-body font-medium text-ink">{device}</p>
+                    <p className="text-small text-ink-soft">
+                      {[
+                        signedIn ? `Signed in ${signedIn}` : null,
+                        active ? `Last active ${active}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  </div>
+                  {row.isCurrent ? (
+                    <p className="text-small font-medium text-walnut">This device</p>
+                  ) : (
+                    <ActionForm
+                      action="/_cw/account/session-end"
+                      name={`session-${row.id}`}
+                      customer
+                      label={`Sign out ${device}`}
+                      tight
+                    >
+                      <input type="hidden" name="id" value={row.id} />
+                      <button type="submit" className={quietLink}>
+                        Sign out<span className="sr-only"> {device}</span>
+                      </button>
+                    </ActionForm>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {others > 0 ? (
+            <ActionForm
+              action="/_cw/account/sessions-end-others"
+              name="sessions-others"
+              customer
+              label="Sign out everywhere else"
+              className="mt-6"
+            >
+              <div>
+                <button
+                  type="submit"
+                  className={buttonClasses({ variant: 'secondary', size: 'compact' })}
+                >
+                  Sign out everywhere else
+                </button>
+              </div>
+            </ActionForm>
+          ) : null}
+          <p className="mt-4 text-small text-ink-soft">
+            A device you sign out can stay signed in for up to 15 minutes.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Prompt 10 B3 (lead decision 9): change the password; BC-27: where the customer is signed in.
+ * The sessions are read beside `/auth/me`, not after it (no new waterfall), and only with an
+ * access cookie to read them with.
  */
 export default async function SecurityPage({
   searchParams,
 }: PageProps<'/[device]/account/security'>) {
-  const [state, search] = await Promise.all([accountState(ACCOUNT_PATHS.security), searchParams]);
+  const [state, search, sessions] = await Promise.all([
+    accountState(ACCOUNT_PATHS.security),
+    searchParams,
+    currentSession().then((session) => (session.customer.access ? readSessions(session) : null)),
+  ]);
   if (state.kind === 'refresh') return <SigningInPage next={ACCOUNT_PATHS.security} />;
   if (state.kind === 'sign-in') return <SignInFirst href={state.href} />;
   if (state.kind === 'failed') {
     return <AccountUnavailable retry={ACCOUNT_PATHS.security} heading="Security" />;
   }
   const result = resultOf(search);
+  // A sessions form's problem, sent back without JavaScript, is the page's notice.
+  const sessionsProblem = search.form === SESSIONS_FORM ? result.message : null;
   return (
     <AccountShell
       current="security"
       heading="Security"
-      notice={<PageNotice text={result.text} tone="done" signedIn={result.signedIn} />}
+      notice={
+        sessionsProblem ? (
+          <PageNotice text={sessionsProblem} tone="problem" />
+        ) : (
+          <PageNotice text={result.text} tone="done" signedIn={result.signedIn} />
+        )
+      }
     >
       <section aria-labelledby="password-title" className="max-w-xl">
         <h2 id="password-title" className="font-display text-h3 text-ink">
           Change your password
         </h2>
         <p className="mt-2 text-body text-ink-soft" data-other-devices="">
-          Changing your password signs you out on every other device, so it is also how you sign out
-          everywhere else. You stay signed in here.
+          Changing your password also signs you out on every other device. You stay signed in here.
         </p>
         <ActionForm
           action="/_cw/account/password"
           name="password"
           customer
-          message={result.message}
-          field={result.field}
+          message={sessionsProblem ? null : result.message}
+          field={sessionsProblem ? null : result.field}
           label="Change your password"
           className="mt-6"
         >
@@ -90,6 +193,7 @@ export default async function SecurityPage({
           </div>
         </ActionForm>
       </section>
+      <Sessions sessions={sessions?.status === 'ok' ? sessions.data : null} />
     </AccountShell>
   );
 }

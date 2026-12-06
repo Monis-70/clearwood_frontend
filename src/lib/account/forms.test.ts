@@ -355,6 +355,45 @@ describe('the account forms', () => {
     const unknown = await handleAccountForm(post({ ...fields, order: 'x' }), 'account', 'cancel');
     expect(unknown.headers.get('location')).toBe('/account/orders?problem=not-found');
   });
+
+  it('signs one other device out, or every other one; a row that already ended is not a problem (BC-27)', async () => {
+    jar = [
+      { name: 'cw_cus_at', value: 'a.b.c' },
+      { name: 'cw_cus_csrf', value: 'tok' },
+    ];
+    const calls: string[] = [];
+    const ended = [fail(404, 'NOT_FOUND'), ok({ revoked: true })];
+    const others = [ok({ sessionsRevoked: 2 }), fail(429, 'RATE_LIMITED')];
+    server.use(
+      http.delete(`${API}/auth/sessions/:id`, ({ request, params }) => {
+        calls.push(`DELETE ${String(params.id)} ${request.headers.get('x-csrf-token')}`);
+        return ended.shift();
+      }),
+      http.post(`${API}/auth/sessions/revoke-others`, ({ request }) => {
+        calls.push(`POST others ${request.headers.get('x-csrf-token')}`);
+        return others.shift();
+      }),
+    );
+    const gone = await handleAccountForm(post({ id: 'fam_gone' }), 'account', 'session-end');
+    expect(gone.headers.get('location')).toBe('/account/security?done=session-ended');
+    const one = await handleAccountForm(post({ id: 'fam_2' }), 'account', 'session-end');
+    expect(one.headers.get('location')).toBe('/account/security?done=session-ended');
+    const all = await handleAccountForm(post({}), 'account', 'sessions-end-others');
+    expect(all.headers.get('location')).toBe('/account/security?done=others-signed-out');
+    // Without JavaScript the problem names its form, so the page says it in its notice.
+    const limited = await handleAccountForm(post({}), 'account', 'sessions-end-others');
+    expect(limited.headers.get('location')).toBe(
+      '/account/security?problem=rate-limited&form=sessions',
+    );
+    const bad = await handleAccountForm(post({ id: 'no spaces!' }), 'account', 'session-end');
+    expect(bad.headers.get('location')).toBe('/account/security?problem=invalid&form=sessions');
+    expect(calls).toEqual([
+      'DELETE fam_gone tok',
+      'DELETE fam_2 tok',
+      'POST others tok',
+      'POST others tok',
+    ]);
+  });
 });
 
 describe('the backend’s Phase 1 answers (Prompt 12B-1: A-001, A-002)', () => {

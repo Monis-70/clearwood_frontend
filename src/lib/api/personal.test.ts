@@ -78,6 +78,29 @@ describe('guestSession and anonymousSession', () => {
       forwardedFor: '203.0.113.9',
     });
   });
+
+  it('only a sign-in names the shopper’s browser to the API, so the session knows its device (BC-27)', async () => {
+    const CHROME =
+      'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+    const agents: Array<string | null> = [];
+    const answer = ({ request }: { request: Request }) => {
+      agents.push(request.headers.get('user-agent'));
+      return HttpResponse.json({ success: true, data: {}, meta: null });
+    };
+    server.use(http.post(`${API}/auth/login`, answer), http.get(`${API}/auth/me`, answer));
+    const session = sessionFrom(jar({ cw_cus_at: 'a.b.c' }), null, CHROME);
+    await personalRequest(authRoutes.login, guestSession(session), { body: {} });
+    await personalRequest(authRoutes.me, session);
+    await personalRequest(authRoutes.me, anonymousSession(session));
+    expect(agents).toEqual([
+      CHROME,
+      'ClearWoodStorefront/1.0 (personal)',
+      'ClearWoodStorefront/1.0 (personal)',
+    ]);
+    // A header that could smuggle another, or none, leaves the storefront's own.
+    expect(guestSession(sessionFrom([], null, 'x\r\nx-evil: 1')).userAgent).toBeNull();
+    expect(guestSession(sessionFrom([], null, 'a'.repeat(513))).userAgent).toBeNull();
+  });
 });
 
 describe('personalRequest', () => {

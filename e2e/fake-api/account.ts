@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { buildPaginationMeta } from '../../src/contracts/shared/types/api';
 import { orderCancelSchema } from '../../src/contracts/shared/schemas/order';
-import type { CustomerDto } from '../../src/contracts/shared/types/auth';
+import type { CustomerDto, SessionDto } from '../../src/contracts/shared/types/auth';
 import type { AddressDto, PincodeLookupDto } from '../../src/contracts/shared/types/cart';
 import type { ShipmentTrackingDto } from '../../src/contracts/shared/types/fulfilment';
 import type {
@@ -19,6 +19,7 @@ import {
   checkAccess,
   cookieOf,
   customers,
+  families,
   refreshTokens,
   revokedFamilies,
   token,
@@ -701,6 +702,31 @@ function revokeFamily(family: string) {
   revokedFamilies.add(family);
 }
 
+const agentOf = (request: IncomingMessage) => {
+  const agent = request.headers['user-agent'];
+  return typeof agent === 'string' && agent ? agent : null;
+};
+
+/** BC-27: the customer's live sessions as `SessionDto`, latest renewal first. */
+function sessionsOf(customerId: string, current: string): SessionDto[] {
+  return [...families]
+    .filter(([id, family]) => family.customerId === customerId && !revokedFamilies.has(id))
+    .map(([id, family]) => ({
+      id,
+      familyId: id,
+      deviceLabel: family.deviceLabel,
+      ip: null,
+      userAgent: family.userAgent,
+      createdAt: family.createdAt,
+      expiresAt: new Date(
+        Date.parse(family.lastUsedAt ?? family.createdAt) + 30 * DAY,
+      ).toISOString(),
+      lastUsedAt: family.lastUsedAt,
+      isCurrent: id === current,
+    }))
+    .sort((a, b) => (b.lastUsedAt ?? b.createdAt).localeCompare(a.lastUsedAt ?? a.createdAt));
+}
+
 const tokens = { accessToken: 'fake-access', expiresIn: ACCESS_TTL_SECONDS, tokenType: 'Bearer' };
 
 /**
@@ -708,7 +734,15 @@ const tokens = { accessToken: 'fake-access', expiresIn: ACCESS_TTL_SECONDS, toke
  * the guest cart the request named (its cookie then cleared); null when it named none.
  */
 function signedIn(request: IncomingMessage, customer: Customer, status = 200, extra = {}): Reply {
-  const cookies = issue(customer.dto.id, token('fam-'), null);
+  const family = token('fam-');
+  families.set(family, {
+    customerId: customer.dto.id,
+    createdAt: new Date().toISOString(),
+    lastUsedAt: null,
+    userAgent: agentOf(request),
+    deviceLabel: null,
+  });
+  const cookies = issue(customer.dto.id, family, null);
   const guest = cookieOf(request, 'cw_cart');
   const mergeReport = guest ? mergeGuestCart(guest, customer.dto.id) : null;
   if (mergeReport) {
@@ -991,6 +1025,12 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
         cookies: clearCookies(),
       };
     }
+    // BC-27: a renewal is the session's latest use, from the device that renewed it.
+    const renewed = families.get(found.family);
+    if (renewed) {
+      renewed.lastUsedAt = new Date().toISOString();
+      renewed.userAgent = agentOf(request) ?? renewed.userAgent;
+    }
     return ok(
       { customer: customer.dto, tokens },
       200,
@@ -1159,6 +1199,45 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
         customer.dto.acceptsWhatsapp = body.acceptsWhatsapp;
       return ok({ customer: customer.dto });
     }
+  }
+  /* BC-27 (backend `customer-auth.service.ts:575-650`): the customer's own sessions. */
+  if (pathname === `${API}/auth/sessions` && method === 'GET') {
+    const page = Number(url.searchParams.get('page') ?? 1);
+    const limit = Number(url.searchParams.get('limit') ?? 20);
+    if (
+      !Number.isInteger(page) ||
+      page < 1 ||
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 100
+    ) {
+      return fail(422, 'VALIDATION_ERROR', 'Request validation failed');
+    }
+    const all = sessionsOf(customer.dto.id, authed.family);
+    return {
+      status: 200,
+      body: {
+        success: true,
+        data: all.slice((page - 1) * limit, page * limit),
+        meta: buildPaginationMeta({ page, limit, total: all.length }),
+      },
+    };
+  }
+  if (pathname === `${API}/auth/sessions/revoke-others` && method === 'POST') {
+    const others = sessionsOf(customer.dto.id, authed.family).filter((row) => !row.isCurrent);
+    for (const row of others) revokeFamily(row.id);
+    return ok({ sessionsRevoked: others.length });
+  }
+  const sessionMatch = /^\/api\/v1\/auth\/sessions\/([^/]+)$/.exec(pathname);
+  if (sessionMatch && method === 'DELETE') {
+    const id = decodeURIComponent(sessionMatch[1] ?? '');
+    // Somebody else's, or an unknown one, is 404, never 403.
+    if (families.get(id)?.customerId !== customer.dto.id) {
+      return fail(404, 'NOT_FOUND', 'Session not found');
+    }
+    revokeFamily(id);
+    // Ending this device's own session also clears its cookies, like a sign-out.
+    return ok({ revoked: true }, 200, id === authed.family ? clearCookies() : []);
   }
   if (pathname === `${API}/auth/change-password` && method === 'POST') {
     if (customer.password !== string(body.currentPassword)) {

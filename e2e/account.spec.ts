@@ -28,6 +28,9 @@ import { expect, expectNoHorizontalOverflow, test } from './support/guard';
 
 const problem = (page: Page, form: string) => page.locator(`#${form}-problem`);
 const notice = (page: Page) => page.locator('[data-page-notice]');
+/** BC-27: a second device's browser. */
+const ANDROID_CHROME =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 
 test.describe('sign-in and the account without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
@@ -315,6 +318,22 @@ test.describe('sign-in and the account without JavaScript', () => {
     );
     await expect(page.getByRole('button', { name: 'Cancel order', exact: true })).toHaveCount(0);
   });
+
+  test('sign out everywhere else without JavaScript: a form, a 303, the list again (BC-27)', async ({
+    page,
+    request,
+  }) => {
+    // Registering signed the shopper in too: that session is the other device here.
+    const shopper = await createCustomer(request);
+    await signIn(page, shopper, '/account/security');
+    const others = page.locator('[data-sessions] [data-session="other"]');
+    await expect(others).toHaveCount(1);
+    await page.getByRole('button', { name: 'Sign out everywhere else' }).click();
+    await expect(page).toHaveURL(/\/account\/security\?done=others-signed-out$/);
+    await expect(notice(page)).toHaveText('You’re signed out on your other devices.');
+    await expect(others).toHaveCount(0);
+    await expect(page.locator('[data-session="current"]')).toContainText('This device');
+  });
 });
 
 test.describe('sign-in and the account with JavaScript', () => {
@@ -534,8 +553,8 @@ test.describe('sign-in and the account with JavaScript', () => {
   }) => {
     const shopper = await createCustomer(request);
     await signIn(page, shopper, '/account/security');
-    await expect(page.locator('[data-other-devices]')).toContainText(
-      'Changing your password signs you out on every other device',
+    await expect(page.locator('[data-other-devices]')).toHaveText(
+      'Changing your password also signs you out on every other device. You stay signed in here.',
     );
     await page.getByLabel('Current password', { exact: true }).fill('not-my-password');
     await page.getByLabel('New password', { exact: true }).fill('Sheesham-Shelf-2027');
@@ -553,6 +572,46 @@ test.describe('sign-in and the account with JavaScript', () => {
     await expect(notice(page)).toHaveText(
       'Your password is changed. You’re now signed out on your other devices.',
     );
+  });
+
+  test('keyboard: where you’re signed in, by device; one signed out, then every other (BC-27)', async ({
+    page,
+    request,
+    browser,
+  }) => {
+    const shopper = await createCustomer(request);
+    // A second device, a phone, signed in through the storefront's own form: the sign-in passes
+    // its browser on, so the API knows which device the session is.
+    const phone = await browser.newContext({ userAgent: ANDROID_CHROME });
+    await signIn(await phone.newPage(), shopper);
+    await signIn(page, shopper, '/account/security');
+    const sessions = page.locator('[data-sessions]');
+    await expect(sessions.getByRole('heading', { level: 2 })).toHaveText('Where you’re signed in');
+    const here = sessions.locator('[data-session="current"]');
+    await expect(here).toContainText('Edge on Windows');
+    await expect(here).toContainText('This device');
+    await expect(here).toContainText(/Signed in \d{1,2} [A-Z][a-z]{2} \d{4}/);
+    await expect(here.getByRole('button')).toHaveCount(0);
+    await expect(sessions).toContainText(
+      'A device you sign out can stay signed in for up to 15 minutes.',
+    );
+    // The registration made a session too; the phone is the one to end first.
+    const others = sessions.locator('[data-session="other"]');
+    await expect(others).toHaveCount(2);
+    const signOutPhone = sessions.getByRole('button', { name: 'Sign out Chrome on Android' });
+    await signOutPhone.focus();
+    await page.keyboard.press('Enter');
+    await expect(notice(page)).toHaveText('That device is signed out.');
+    await expect(others).toHaveCount(1);
+    await expect(sessions.getByText('Chrome on Android')).toHaveCount(0);
+    const everywhere = sessions.getByRole('button', { name: 'Sign out everywhere else' });
+    await everywhere.focus();
+    await page.keyboard.press('Enter');
+    await expect(notice(page)).toHaveText('You’re signed out on your other devices.');
+    await expect(others).toHaveCount(0);
+    await expect(everywhere).toHaveCount(0);
+    await expect(here).toContainText('This device');
+    await phone.close();
   });
 
   test('orders: the list in words, the detail at a number with a slash (%2F)', async ({

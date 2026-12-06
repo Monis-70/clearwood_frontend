@@ -3,7 +3,7 @@
 import { clsx } from 'clsx';
 import { useEffect } from 'react';
 
-const RESULT_PARAMS = ['welcome', 'signed', 'done', 'problem', 'field', 'max'];
+const RESULT_PARAMS = ['welcome', 'signed', 'done', 'problem', 'field', 'max', 'form'];
 
 /**
  * Prompt 10 B4: a personal page's one-time result (a closed code the server put into words). It is

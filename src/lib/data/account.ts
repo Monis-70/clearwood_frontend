@@ -2,11 +2,12 @@ import 'server-only';
 
 import type { ShipmentStatus } from '@shared/enums';
 import type { PaginationMeta } from '@shared/types/api';
+import type { SessionDto } from '@shared/types/auth';
 import type { AddressDto } from '@shared/types/cart';
 import type { OrderDocumentDto, ShipmentTrackingDto } from '@shared/types/fulfilment';
 import type { OrderDto, OrderSummaryDto, OrderTimelineEntryDto } from '@shared/types/order';
 
-import { accountRoutes } from '@/lib/api/endpoints';
+import { accountRoutes, authRoutes } from '@/lib/api/endpoints';
 import { personalRequest, type PersonalSession } from '@/lib/api/personal';
 
 /**
@@ -86,6 +87,22 @@ export const readTimeline = (session: PersonalSession, orderNumber: string) =>
 
 export const readAddresses = (session: PersonalSession) =>
   read(() => personalRequest(accountRoutes.addresses, session), listOf(isAddress));
+
+/** BC-27: the most sessions "Where you're signed in" lists (the API pages them, newest first). */
+export const SESSIONS_SHOWN = 50;
+
+const isSession = (value: unknown): value is SessionDto =>
+  isRecord(value) &&
+  typeof value.id === 'string' &&
+  typeof value.createdAt === 'string' &&
+  typeof value.isCurrent === 'boolean';
+
+/** BC-27: where the customer is signed in (`GET /auth/sessions`), latest renewal first. */
+export const readSessions = (session: PersonalSession) =>
+  read(
+    () => personalRequest(authRoutes.sessions, session, { query: { limit: SESSIONS_SHOWN } }),
+    listOf(isSession),
+  );
 
 export const readAddress = (session: PersonalSession, id: string) =>
   read(() => personalRequest(accountRoutes.address, session, { params: { id } }), isAddress);

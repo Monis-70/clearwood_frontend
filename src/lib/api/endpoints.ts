@@ -197,6 +197,10 @@ export const authRoutes = {
   logout: e('POST', '/auth/logout', { auth: 'opt', csrf: true }),
   me: e('GET', '/auth/me', { auth: 'cus' }),
   updateMe: e('PATCH', '/auth/me', { auth: 'cus', csrf: true }),
+  /** BC-27: where the customer is signed in; one device signed out, or every other one. */
+  sessions: e('GET', '/auth/sessions', { auth: 'cus' }),
+  endSession: e('DELETE', '/auth/sessions/{id}', { auth: 'cus', csrf: true }),
+  endOtherSessions: e('POST', '/auth/sessions/revoke-others', { auth: 'cus', csrf: true }),
   changePassword: e('POST', '/auth/change-password', {
     auth: 'cus',
     csrf: true,

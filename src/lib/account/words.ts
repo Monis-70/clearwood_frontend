@@ -25,6 +25,9 @@ export const ACCOUNT_DONE = {
   'contact-code-sent': 'We’ve sent you a new code. Enter it below.',
   // BC-9 (backend `3fab82c`): the shopper's own cancel.
   cancelled: 'Your order is cancelled.',
+  // BC-27 (backend `ffd202b`): where the customer is signed in.
+  'session-ended': 'That device is signed out.',
+  'others-signed-out': 'You’re signed out on your other devices.',
 } as const;
 export type AccountDone = keyof typeof ACCOUNT_DONE;
 
@@ -223,6 +226,12 @@ export const CANCEL_NOTE_MAX = 500;
  * our problem codes, because its words depend on the reason the page reads from the order again.
  */
 export const NOT_CANCELLABLE = 'not-cancellable';
+
+/**
+ * BC-27: the Security page holds several forms; a 303 that names this one (`?form=sessions`)
+ * says its problem in the page's notice, not in the password form.
+ */
+export const SESSIONS_FORM = 'sessions';
 
 /**
  * BC-9 (backend `3fab82c`): why an order cannot be cancelled online, by `cancelBlockedReason`,

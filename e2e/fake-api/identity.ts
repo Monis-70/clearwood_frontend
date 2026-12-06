@@ -34,6 +34,20 @@ export const accessTokens = new Map<string, AccessToken>();
 export const refreshTokens = new Map<string, RefreshToken>();
 export const revokedFamilies = new Set<string>();
 
+/**
+ * BC-27 (backend `ffd202b`): one signed-in device, a refresh-token family, as `GET /auth/sessions`
+ * lists it: the sign-in's time, the latest renewal (null until the first), and the device the
+ * latest request named (its `User-Agent`).
+ */
+export interface Family {
+  customerId: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  userAgent: string | null;
+  deviceLabel: string | null;
+}
+export const families = new Map<string, Family>();
+
 export const token = (prefix: string) => `${prefix}${randomBytes(18).toString('base64url')}`;
 
 export function cookieOf(request: IncomingMessage, name: string): string | null {
