@@ -879,6 +879,10 @@ test.describe('sign-in and the account with JavaScript', () => {
       '/account',
       '/account/addresses/new',
       `/account/orders/${encodeURIComponent(FIXTURE_ORDER)}`,
+      // 12B: the cancel page (BC-9), the sessions on Security (BC-27), closing (BC-29).
+      `/account/orders/${encodeURIComponent(FIXTURE_ORDER)}/cancel`,
+      '/account/security',
+      '/account/security/close',
     ]) {
       const result = await measure(path);
       const summary = `${path} ${result.js.toFixed(1)} KB JS (/ ${home.js.toFixed(1)} KB), ${result.html.toFixed(1)} KB HTML`;
