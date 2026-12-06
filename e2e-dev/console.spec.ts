@@ -161,8 +161,8 @@ async function seedShopper(page: Page) {
 }
 
 /**
- * Prompt 10: a customer of this run's own, registered server to server (like `seedShopper`). The
- * API has no self-delete (BC-29): the account stays; its address is a unique, recognisable one.
+ * Prompt 10: a customer of this run's own, registered server to server (like `seedShopper`). Its
+ * address is a unique, recognisable one; the account test closes it through the page (BC-29).
  */
 async function registerCustomer(): Promise<{ email: string; password: string }> {
   const api = await request.newContext({ baseURL: `${API_ORIGIN}/api/v1/` });
@@ -173,7 +173,7 @@ async function registerCustomer(): Promise<{ email: string; password: string }> 
   });
   expect(response.status(), 'register').toBe(201);
   await api.dispose();
-  console.log(`e2e:dev customer left behind (no self-delete, BC-29): ${email}`);
+  console.log(`e2e:dev customer: ${email}`);
   return { email, password };
 }
 
@@ -259,8 +259,8 @@ test.describe('dev console (next dev, local stack)', () => {
 
   /**
    * Prompt 10, a test of its own (next dev compiles each account route on its first visit): the
-   * sign-in pages signed out, then a customer of the test's own (left behind: the API has no
-   * self-delete, BC-29) through the account and out again.
+   * sign-in pages signed out, then a customer of the test's own through the account and out again.
+   * 12B: back in, and the account closed through its page (BC-29), so nothing is left behind.
    */
   test('the sign-in and account pages log nothing', async ({ page, guard }) => {
     guard.allow(MEDIA_HINT);
@@ -270,9 +270,12 @@ test.describe('dev console (next dev, local stack)', () => {
     await visit(page, '/account');
     await expect(page).toHaveURL(/\/account\/login\?next=%2Faccount$/);
     const customer = await registerCustomer();
-    await page.getByLabel('Email or mobile number').fill(customer.email);
-    await page.getByLabel('Password', { exact: true }).fill(customer.password);
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    const signIn = async () => {
+      await page.getByLabel('Email or mobile number').fill(customer.email);
+      await page.getByLabel('Password', { exact: true }).fill(customer.password);
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    };
+    await signIn();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hello, Devika');
     for (const path of [
       '/account/profile',
@@ -291,6 +294,18 @@ test.describe('dev console (next dev, local stack)', () => {
       .getByRole('button', { name: 'Sign out' })
       .click();
     await expect(page).toHaveURL(/\/$/);
+
+    await visit(page, '/account/login?next=%2Faccount%2Fsecurity%2Fclose');
+    await signIn();
+    await page.waitForURL((url) => url.pathname === '/account/security/close');
+    await visit(page, '/account/security/close');
+    await page.getByLabel('Type CLOSE MY ACCOUNT to confirm').fill('CLOSE MY ACCOUNT');
+    await page.getByLabel('Your password', { exact: true }).fill(customer.password);
+    await page.getByRole('button', { name: 'Close my account' }).click();
+    await page.waitForURL((url) => url.pathname === '/account/closed');
+    await visit(page, '/account/closed');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your account is closed');
+    console.log(`e2e:dev customer closed through the page (BC-29): ${customer.email}`);
   });
 
   /**
