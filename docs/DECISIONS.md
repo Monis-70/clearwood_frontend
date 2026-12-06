@@ -2321,3 +2321,14 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   or a time. A status this pin does not know (a newer API) is kept by one commented cast and shown
   in the words' "In progress", as before. The fake's shipments are typed by the shared type too.
   The account order e2e is unchanged and green.
+* **BC-26** (backend `1270f13`): the sign-in answer (login, register, OTP verify) carries the
+  cart-merge report (`CustomerSignInResponse.mergeReport`). This supersedes D55's two calls:
+  * Sign-in now carries the guest cart cookie, and only that cookie (`guestSession`: no customer
+    cookie, no CSRF header).
+  * The notice reads `mergeReport` with D55's words (`mergeCodes`). Null (no guest cart, or the
+    merge could not run) adds nothing, and that cart stays on its cookie for the next sign-in.
+  * The second `POST /cart/merge` and its helper, `sessionAfter`, are gone: one call fewer per
+    sign-in with a guest cart.
+  * The fake answers `mergeReport` and clears the guest cookie only when it merged. Unit tests
+    (the cookie that travels, no merge call, a null report), and the e2e merge walk is unchanged
+    and green.

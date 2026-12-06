@@ -51,7 +51,7 @@ export interface PersonalSession {
   forwardedFor: string | null;
   /** What this request holds of a customer session (the refresh token's value is never read). */
   customer: { access: boolean; refresh: boolean };
-  /** The kept cookies by name, for a session the API has just changed (`sessionAfter`). */
+  /** The kept cookies by name (a sign-in reads the guest cart cookie from it, BC-26). */
   jar: ReadonlyMap<string, string>;
 }
 
@@ -90,42 +90,18 @@ export function sessionFrom(
   return build(kept, refresh, forwardedFor);
 }
 
-/** The same request with no API session at all (sign-in: no guest cookie, so no silent merge). */
+/** The same request with no API session at all (tracking, reset, one-time codes). */
 export function anonymousSession(session: PersonalSession): PersonalSession {
   return build(new Map(), false, session.forwardedFor);
 }
 
-const expired = (attributes: string[]) =>
-  attributes.some((attribute) => {
-    const [key = '', value = ''] = attribute.split('=').map((part) => part.trim());
-    if (/^max-age$/i.test(key)) return Number(value) <= 0;
-    if (/^expires$/i.test(key)) return Date.parse(value) <= Date.now();
-    return false;
-  });
-
 /**
- * The session as it is once the API has set or cleared cookies (pure, unit-tested): sign-in
- * merges the guest cart with the customer cookies it was just given (D55).
+ * The same request with only the guest cart cookie (BC-26): sign-in merges that cart and says
+ * what it did in its own answer (`mergeReport`). No customer cookie travels with it.
  */
-export function sessionAfter(
-  session: PersonalSession,
-  setCookies: readonly string[],
-): PersonalSession {
-  const kept = new Map(session.jar);
-  let refresh = session.customer.refresh;
-  for (const header of setCookies) {
-    const [pair = '', ...attributes] = header.split(';');
-    const index = pair.indexOf('=');
-    if (index < 1) continue;
-    const name = pair.slice(0, index).trim();
-    const value = pair.slice(index + 1).trim();
-    const gone = value === '' || expired(attributes);
-    if (name === REFRESH_COOKIE) refresh = !gone;
-    if (!(SESSION_COOKIES as readonly string[]).includes(name)) continue;
-    if (gone || !COOKIE_VALUE.test(value)) kept.delete(name);
-    else kept.set(name, value);
-  }
-  return build(kept, refresh, session.forwardedFor);
+export function guestSession(session: PersonalSession): PersonalSession {
+  const guest = session.jar.get(GUEST_COOKIE);
+  return build(new Map(guest ? [[GUEST_COOKIE, guest]] : []), false, session.forwardedFor);
 }
 
 /** The current request's session (pages and route handlers). */

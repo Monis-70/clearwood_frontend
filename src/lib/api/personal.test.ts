@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { server } from '@/tests/msw';
 
 import { accountRoutes, authRoutes, cartRoutes, catalogRoutes, wishlistRoutes } from './endpoints';
-import { anonymousSession, personalRequest, sessionAfter, sessionFrom } from './personal';
+import { anonymousSession, guestSession, personalRequest, sessionFrom } from './personal';
 
 vi.mock('next/cache', () => ({ cacheLife: () => undefined, cacheTag: () => undefined }));
 vi.mock('next/headers', () => ({ cookies: vi.fn(), headers: vi.fn() }));
@@ -55,31 +55,19 @@ describe('sessionFrom', () => {
   });
 });
 
-describe('sessionAfter and anonymousSession', () => {
-  it('takes the cookies sign-in just set, keeps the guest cookie, and forgets cleared ones', () => {
-    const guest = sessionFrom(jar({ cw_cart: GUEST }), '203.0.113.9');
-    const signedIn = sessionAfter(guest, [
-      'cw_cus_at=new.access.token; Path=/; Max-Age=900; HttpOnly; SameSite=Lax',
-      'cw_cus_rt=new-refresh; Path=/; Expires=Sat, 02 Jan 2100 00:00:00 GMT; HttpOnly',
-      'cw_cus_csrf=new-csrf; Path=/; Expires=Sat, 02 Jan 2100 00:00:00 GMT; SameSite=Lax',
-    ]);
-    expect(signedIn.cookie).toBe(
-      `cw_cart=${GUEST}; cw_cus_at=new.access.token; cw_cus_csrf=new-csrf`,
+describe('guestSession and anonymousSession', () => {
+  it('a sign-in carries only the guest cart cookie and the forwarded address (BC-26)', () => {
+    const session = sessionFrom(
+      jar({ cw_cart: GUEST, cw_cus_at: 'a.b.c', cw_cus_csrf: 'tok' }),
+      '203.0.113.9',
     );
-    expect(signedIn.csrf).toBe('new-csrf');
-    expect(signedIn.customer).toEqual({ access: true, refresh: true });
-    expect(signedIn.forwardedFor).toBe('203.0.113.9');
-
-    const merged = sessionAfter(signedIn, [
-      'cw_cart=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT',
-    ]);
-    expect(merged.cookie).toBe('cw_cus_at=new.access.token; cw_cus_csrf=new-csrf');
-    const signedOut = sessionAfter(merged, [
-      'cw_cus_at=; Path=/; Max-Age=0',
-      'cw_cus_rt=; Path=/; Max-Age=0',
-      'cw_cus_csrf=; Path=/; Max-Age=0',
-    ]);
-    expect(signedOut).toMatchObject({ cookie: null, customer: { access: false, refresh: false } });
+    expect(guestSession(session)).toMatchObject({
+      cookie: `cw_cart=${GUEST}`,
+      csrf: null,
+      forwardedFor: '203.0.113.9',
+      customer: { access: false, refresh: false },
+    });
+    expect(guestSession(sessionFrom([]))).toMatchObject({ cookie: null });
   });
 
   it('an anonymous session keeps only the forwarded address', () => {

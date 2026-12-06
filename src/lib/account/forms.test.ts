@@ -34,9 +34,9 @@ const SIGNED_IN = [
   'cw_cus_rt=new-refresh; Path=/never; Expires=Sat, 02 Jan 2100 00:00:00 GMT; HttpOnly; SameSite=Lax',
   'cw_cus_csrf=new-csrf; Path=/never; Expires=Sat, 02 Jan 2100 00:00:00 GMT; SameSite=Lax',
 ];
-const loginAnswer = (extra: Record<string, unknown> = {}) => {
+const loginAnswer = (extra: Record<string, unknown> = {}, cookies: string[] = []) => {
   const headers = new Headers();
-  for (const cookie of SIGNED_IN) headers.append('set-cookie', cookie);
+  for (const cookie of [...SIGNED_IN, ...cookies]) headers.append('set-cookie', cookie);
   return HttpResponse.json(
     {
       success: true,
@@ -52,35 +52,38 @@ beforeEach(() => {
 });
 
 describe('sign-in (lead decisions 3, 6, 7)', () => {
-  it('signs in without the guest cookie, then merges with the new cookies and says what happened', async () => {
-    jar = [{ name: 'cw_cart', value: GUEST }];
+  it('signs in with the guest cookie and says what the merge in its answer did (BC-26)', async () => {
+    jar = [
+      { name: 'cw_cart', value: GUEST },
+      { name: 'cw_cus_at', value: 'stale.access.token' },
+    ];
     const seen: Record<string, Headers> = {};
     let loginBody: unknown = null;
+    let mergeCalled = false;
+    const cleared = 'cw_cart=; Path=/never; Expires=Thu, 01 Jan 1970 00:00:00 GMT';
     server.use(
       http.post(`${API}/auth/login`, async ({ request }) => {
         seen.login = request.headers;
         loginBody = await request.json();
-        return loginAnswer();
-      }),
-      http.post(`${API}/cart/merge`, ({ request }) => {
-        seen.merge = request.headers;
-        return ok(
+        return loginAnswer(
           {
-            merged: true,
-            added: 1,
-            incremented: 1,
-            clamped: [{ lineKey: 'k', requestedQty: 5, finalQty: 2, reason: 'STOCK' }],
-            skipped: [],
-            couponOutcome: 'NONE',
-            wishlistItemsMoved: 2,
-            recentlyViewedMerged: 0,
-          },
-          {
-            headers: {
-              'set-cookie': 'cw_cart=; Path=/never; Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+            mergeReport: {
+              merged: true,
+              added: 1,
+              incremented: 1,
+              clamped: [{ lineKey: 'k', requestedQty: 5, finalQty: 2, reason: 'STOCK' }],
+              skipped: [],
+              couponOutcome: 'NONE',
+              wishlistItemsMoved: 2,
+              recentlyViewedMerged: 0,
             },
           },
+          [cleared],
         );
+      }),
+      http.post(`${API}/cart/merge`, () => {
+        mergeCalled = true;
+        return ok({});
       }),
     );
     const response = await handleAccountForm(
@@ -90,17 +93,23 @@ describe('sign-in (lead decisions 3, 6, 7)', () => {
     );
     expect(response.status).toBe(303);
     expect(response.headers.get('location')).toBe('/cart?welcome=added.lowered.saved');
-    expect(seen.login?.get('cookie')).toBeNull();
+    // Only the guest cart travels with the sign-in, never a customer cookie.
+    expect(seen.login?.get('cookie')).toBe(`cw_cart=${GUEST}`);
+    expect(seen.login?.get('x-csrf-token')).toBeNull();
     expect(loginBody).toEqual({ identifier: 'asha@example.com', password: SECRET });
-    expect(seen.merge?.get('cookie')).toBe(
-      `cw_cart=${GUEST}; cw_cus_at=new.access.token; cw_cus_csrf=new-csrf`,
+    expect(mergeCalled).toBe(false);
+    expect(response.headers.getSetCookie()).toEqual([...SIGNED_IN, cleared]);
+  });
+
+  it('a sign-in whose answer reports no merge welcomes with no merge words (BC-26)', async () => {
+    jar = [{ name: 'cw_cart', value: GUEST }];
+    server.use(http.post(`${API}/auth/login`, () => loginAnswer({ mergeReport: null })));
+    const response = await handleAccountForm(
+      post({ identifier: 'asha@example.com', password: SECRET, next: '/cart' }),
+      'auth',
+      'login',
     );
-    expect(seen.merge?.get('x-csrf-token')).toBe('new-csrf');
-    const relayed = response.headers.getSetCookie();
-    expect(relayed).toEqual([
-      ...SIGNED_IN,
-      'cw_cart=; Path=/never; Expires=Thu, 01 Jan 1970 00:00:00 GMT',
-    ]);
+    expect(response.headers.get('location')).toBe('/cart?welcome=1');
   });
 
   it('a failure says the same thing for any account and never puts the password in the address', async () => {

@@ -3,17 +3,15 @@ import 'server-only';
 import { NextResponse } from 'next/server';
 
 import { findIndianState, INDIAN_PHONE_PATTERN, INDIAN_PINCODE_PATTERN } from '@shared/constants';
-import type { CartMergeReportDto } from '@shared/types/cart';
-import type { CustomerDto, CustomerLoginResponse } from '@shared/types/auth';
+import type { CustomerDto, CustomerSignInResponse } from '@shared/types/auth';
 
 import type { EndpointDef } from '@/lib/api/endpoint';
-import { accountRoutes, authRoutes, cartRoutes } from '@/lib/api/endpoints';
+import { accountRoutes, authRoutes } from '@/lib/api/endpoints';
 import {
   anonymousSession,
   currentSession,
-  GUEST_COOKIE,
+  guestSession,
   personalRequest,
-  sessionAfter,
   type PersonalSession,
 } from '@/lib/api/personal';
 import { isSameOrigin } from '@/lib/cart/forms';
@@ -120,8 +118,10 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/;
 /* ------------------------------------------------------------------ sign-in and the merge */
 
 /**
- * Sign-in sends no guest cookie (the API would merge by itself and throw the report away, BC-26),
- * then merges with the cookies it was just given, to tell the shopper what happened (D55).
+ * BC-26 (backend `1270f13`): sign-in carries the guest cart cookie, the API merges that cart and
+ * says what it did in the sign-in answer (`mergeReport`), and the notice says it (D55's words). No
+ * second call to `POST /cart/merge`; a report of null (no guest cart, or the merge could not run)
+ * adds nothing to the welcome, and that cart stays on its cookie for the next sign-in.
  */
 async function signIn(
   def: EndpointDef,
@@ -130,25 +130,12 @@ async function signIn(
   next: string,
   isNew: boolean,
 ): Promise<Outcome> {
-  const signed = await personalRequest<CustomerLoginResponse>(def, anonymousSession(session), {
+  const signed = await personalRequest<CustomerSignInResponse>(def, guestSession(session), {
     body,
   });
   const setCookies = [...signed.setCookies];
-  let codes: MergeCode[] = [];
-  if (session.jar.has(GUEST_COOKIE)) {
-    const customer = sessionAfter(session, signed.setCookies);
-    if (customer.customer.access) {
-      try {
-        const merged = await personalRequest<CartMergeReportDto>(cartRoutes.merge, customer, {
-          body: {},
-        });
-        codes = mergeCodes(merged.data);
-        setCookies.push(...merged.setCookies);
-      } catch {
-        // Signed in either way; the guest cart stays on its cookie for the next sign-in.
-      }
-    }
-  }
+  const report = signed.data?.mergeReport ?? null;
+  const codes: MergeCode[] = report ? mergeCodes(report) : [];
   const target = safeNext(next);
   // A-001: an OTP sign-in can make an account (`isNewAccount`) or claim one (`claimed`).
   const created = isNew || signed.data?.isNewAccount === true;

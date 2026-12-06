@@ -626,16 +626,18 @@ function revokeFamily(family: string) {
 
 const tokens = { accessToken: 'fake-access', expiresIn: ACCESS_TTL_SECONDS, tokenType: 'Bearer' };
 
-/** Sign-in answers like the API: the cookies, `{customer, tokens}`, and the silent merge. */
+/**
+ * Sign-in answers like the API: the cookies, `{customer, tokens}`, and BC-26's `mergeReport` for
+ * the guest cart the request named (its cookie then cleared); null when it named none.
+ */
 function signedIn(request: IncomingMessage, customer: Customer, status = 200, extra = {}): Reply {
   const cookies = issue(customer.dto.id, token('fam-'), null);
   const guest = cookieOf(request, 'cw_cart');
-  if (guest) {
-    // The API merges a guest cart it is sent and throws the report away (BC-26).
-    mergeGuestCart(guest, customer.dto.id);
+  const mergeReport = guest ? mergeGuestCart(guest, customer.dto.id) : null;
+  if (mergeReport) {
     cookies.push('cw_cart=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax');
   }
-  return ok({ customer: customer.dto, tokens, ...extra }, status, cookies);
+  return ok({ customer: customer.dto, tokens, ...extra, mergeReport }, status, cookies);
 }
 
 const byEmail = (value: string) =>
