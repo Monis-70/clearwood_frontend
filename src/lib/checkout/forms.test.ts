@@ -323,6 +323,69 @@ const GUEST_DETAILS = {
   billingSame: 'on',
 };
 
+describe('details back from the review with "Change" (BC-33)', () => {
+  it('PATCHes the session it came from, never init; an empty note clears the old one', async () => {
+    let patched: Record<string, unknown> | null = null;
+    let initCalled = false;
+    server.use(
+      http.patch(`${API}/checkout/sess_7`, async ({ request }) => {
+        patched = (await request.json()) as Record<string, unknown>;
+        return ok({ id: 'sess_7' });
+      }),
+      http.post(`${API}/checkout/init`, () => {
+        initCalled = true;
+        return ok({ id: 'sess_x' }, 201);
+      }),
+    );
+    const response = await post('details', { ...GUEST_DETAILS, sessionId: 'sess_7', note: '' });
+    expect(response.headers.get('location')).toBe('/checkout/sess_7');
+    expect(initCalled).toBe(false);
+    expect(patched).toMatchObject({
+      contact: { email: 'meera@example.com', phone: '9812345678' },
+      shippingAddress: { pincode: '560001' },
+      sameAsShipping: true,
+      customerNote: '',
+    });
+  });
+
+  it('a pincode the PATCH refuses is said at the pincode field', async () => {
+    server.use(
+      http.patch(`${API}/checkout/sess_7`, () =>
+        fail(422, 'NOT_SERVICEABLE', { pincode: '900001' }),
+      ),
+    );
+    const response = await post('details', {
+      ...GUEST_DETAILS,
+      pincode: '900001',
+      sessionId: 'sess_7',
+    });
+    expect(response.headers.get('location')).toBe(
+      '/checkout?problem=not-serviceable&field=pincode',
+    );
+  });
+
+  it('a session that ended, or already placed its order, starts again with init', async () => {
+    const calls: string[] = [];
+    server.use(
+      http.patch(`${API}/checkout/:id`, ({ params }) => {
+        calls.push(`patch ${String(params.id)}`);
+        return params.id === 'sess_gone'
+          ? fail(404, 'NOT_FOUND', { sessionId: 'sess_gone' })
+          : fail(409, 'CHECKOUT_ALREADY_PLACED');
+      }),
+      http.post(`${API}/checkout/init`, () => {
+        calls.push('init');
+        return ok({ id: 'sess_8' }, 201);
+      }),
+    );
+    for (const sessionId of ['sess_gone', 'sess_done']) {
+      const response = await post('details', { ...GUEST_DETAILS, sessionId });
+      expect(response.headers.get('location')).toBe('/checkout/sess_8');
+    }
+    expect(calls).toEqual(['patch sess_gone', 'init', 'patch sess_done', 'init']);
+  });
+});
+
 describe('details: billing, the note and what init answers', () => {
   it('a guest’s own billing address travels as billingAddress; a broken one names its field', async () => {
     let body: Record<string, unknown> = {};

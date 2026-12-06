@@ -101,6 +101,28 @@ async function deliversTo(pincode: string): Promise<boolean> {
   }
 }
 
+/**
+ * BC-33: the details "Change" sends to the session it came from. Null when that session is gone,
+ * not this shopper's, or already placed its order: init then starts one (any other refusal is
+ * the details' to say, as init's are).
+ */
+async function patchSession(
+  session: PersonalSession,
+  sessionId: string,
+  body: Record<string, unknown>,
+) {
+  try {
+    return await personalRequest<CheckoutSessionDto>(checkoutRoutes.update, session, {
+      params: { sessionId },
+      body,
+    });
+  } catch (error) {
+    const { status, code } = errorOf(error);
+    if (status === 404 || code === 'CHECKOUT_ALREADY_PLACED') return null;
+    throw error;
+  }
+}
+
 async function detailsOutcome(fields: Fields, session: PersonalSession): Promise<Outcome> {
   const fail = (problem: CheckoutProblem, field?: string, extra: Record<string, string> = {}) => ({
     location: withQuery(CHECKOUT_PATH, { problem, ...extra }),
@@ -159,12 +181,29 @@ async function detailsOutcome(fields: Fields, session: PersonalSession): Promise
       setCookies.push(...created.setCookies);
       shippingAddressId = created.data.id;
     }
+    const address = shippingAddressId
+      ? { shippingAddressId }
+      : { shippingAddress: (shipping as { body: Record<string, unknown> }).body };
+    // BC-33 (backend `8e8f0db`): back from the review with "Change", the session itself takes the
+    // new details, and PATCH checks the pincode as init does. An empty note clears the old one.
+    const back = sessionIdOf(fields.sessionId);
+    const patched = back
+      ? await patchSession(session, back, {
+          ...(contact ? { contact } : {}),
+          ...address,
+          sameAsShipping: same,
+          ...(billing ?? {}),
+          customerNote: note,
+        })
+      : null;
+    if (patched) {
+      setCookies.push(...patched.setCookies);
+      return { location: reviewPath(patched.data.id), setCookies };
+    }
     const result = await personalRequest<CheckoutSessionDto>(checkoutRoutes.init, session, {
       body: {
         ...(contact ? { contact } : {}),
-        ...(shippingAddressId
-          ? { shippingAddressId }
-          : { shippingAddress: (shipping as { body: Record<string, unknown> }).body }),
+        ...address,
         sameAsShipping: same,
         ...(billing ?? {}),
         ...(note ? { customerNote: note } : {}),

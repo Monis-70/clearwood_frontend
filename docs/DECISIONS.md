@@ -2246,3 +2246,21 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   the details with "Change", the note field is prefilled from it, as the address already was. The
   note still travels with init or `PATCH`, and place sends none. Proved in the no-JavaScript guest
   walk.
+* **BC-33** (backend `8e8f0db`): `PATCH /checkout/{id}` now checks a new delivery pincode as init
+  does (422 `NOT_SERVICEABLE`). Init resolves the address first and checks the cart against that
+  pincode, so the trap of D58's last bullet is gone: a pincode typed into the cart's delivery
+  check no longer blocks a good address. This supersedes D58's "details always calls init":
+  * Back from the review with "Change" (`/checkout?session={id}`), the details form carries that
+    session's id while the session is ACTIVE, and the handler PATCHes it with the contact, the
+    address, billing and the note (an empty note clears the old one).
+  * A refusal is said as init's are: `NOT_SERVICEABLE` at the pincode field (or at the chosen
+    address) in the existing words.
+  * A session that is gone, not this shopper's (404), or already placed its order
+    (`CHECKOUT_ALREADY_PLACED`) starts again with init.
+  * Without JavaScript a refusal lands on `/checkout?problem=…` without the session, as init's
+    did. The next submit then runs init, which reuses the cart's ACTIVE session: the same
+    checkout.
+  * A customer's new address is still checked with the public serviceability call before it
+    joins the book, so a refused pincode never leaves an address behind.
+  * Unit tests (PATCH not init; the refusal; the fallbacks) and a no-JavaScript e2e. The fake
+    PATCHes addresses, contact and the note, and init runs in the backend's new order.

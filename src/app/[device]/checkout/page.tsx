@@ -287,9 +287,10 @@ function PincodeHelp({ settings, message }: { settings: SiteSettings; message: s
  * Prompt 11 B1 (decisions 1 and 2, D58): `/checkout`, the shopper's details. A guest gives an
  * email and a mobile number and fills the address (sign-in offered, never required); a customer
  * picks from the address book, default first, or adds one to it. Billing is the delivery address
- * unless unticked; an optional note travels with init (F8). Submitting always calls init (never
- * PATCH: only init checks the pincode, F9), then 303s to the review. Without JavaScript every part
- * is a plain form; with it, a problem is said in place and nothing typed is lost.
+ * unless unticked; an optional note travels with init (F8). Submitting calls init, then 303s to
+ * the review; back from the review with "Change" (`?session=`), it PATCHes that session instead,
+ * which checks the pincode as init does (BC-33, D74). Without JavaScript every part is a plain
+ * form; with it, a problem is said in place and nothing typed is lost.
  */
 export default async function CheckoutPage({ searchParams }: PageProps<'/[device]/checkout'>) {
   const search = await searchParams;
@@ -352,6 +353,9 @@ export default async function CheckoutPage({ searchParams }: PageProps<'/[device
           className="max-w-2xl gap-8"
         >
           <input type="hidden" name="key" value={randomUUID()} />
+          {prefill?.status === 'ACTIVE' ? (
+            <input type="hidden" name="sessionId" value={prefill.id} />
+          ) : null}
           {customer && book?.status === 'ok' ? (
             <CustomerAddresses
               book={book.data}

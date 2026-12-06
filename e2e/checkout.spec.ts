@@ -146,6 +146,35 @@ test.describe('checkout without JavaScript', () => {
     }
   });
 
+  test('"Change" updates the same checkout; a pincode it doesn’t serve is said there (BC-33)', async ({
+    page,
+  }) => {
+    await add(page, LOUNGE);
+    const session = await guestReview(page);
+    await page.getByRole('link', { name: 'Change address' }).click();
+    await expect(page).toHaveURL(`/checkout?session=${session}`);
+    await delivery(page).getByLabel('Pincode').fill('900001');
+    await page.getByRole('button', { name: 'Continue to review' }).click();
+    await expect(page).toHaveURL('/checkout?problem=not-serviceable&field=pincode');
+    await expect(page.locator('#details-problem')).toHaveText(
+      'We don’t deliver to this pincode yet. Talk to us and we’ll find a way.',
+    );
+
+    // A served pincode without cash on delivery: the same checkout, the new address, the panel.
+    await page.goto(`/checkout?session=${session}`);
+    const address = delivery(page);
+    await address.getByLabel('House, flat, building and street').fill('21 Residency Road');
+    await address.getByLabel('Pincode').fill('110001');
+    await page.getByRole('button', { name: 'Continue to review' }).click();
+    await expect(page).toHaveURL(`/checkout/${session}`);
+    await expect(page.locator('[data-review-address]')).toContainText('21 Residency Road');
+    await expect(page.locator('[data-assisted-panel]')).toHaveAttribute(
+      'data-assisted-panel',
+      'address',
+    );
+    expect((await steerCheckout(page.request, session)).orders).toBe(0);
+  });
+
   test('a double submit places one order', async ({ page }) => {
     await add(page, LOUNGE);
     const session = await guestReview(page);

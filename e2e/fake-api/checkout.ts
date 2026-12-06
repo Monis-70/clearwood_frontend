@@ -340,17 +340,8 @@ function init(request: IncomingMessage, body: Record<string, unknown>): Reply {
   if (!cart || activeLines(cart) === 0) {
     return fail(422, 'CART_EMPTY', 'There is nothing in your cart to check out');
   }
-  const issues = issuesOf(cart);
-  if (issues.some((issue) => issue.severity === 'BLOCKING')) {
-    return fail(
-      422,
-      'CART_NOT_CHECKOUT_READY',
-      'Some items need attention before you can check out',
-      {
-        issues,
-      },
-    );
-  }
+  // BC-33 (backend `8e8f0db`): the address first, so the cart is checked against the pincode the
+  // order goes to, never one typed earlier into the cart's delivery check.
   const resolved = resolveAddresses(body, customerId);
   if ('reply' in resolved) return resolved.reply;
   const contact = (body.contact ?? {}) as { email?: unknown; phone?: unknown };
@@ -369,6 +360,17 @@ function init(request: IncomingMessage, body: Record<string, unknown>): Reply {
     });
   }
   setCartPincode(cart, resolved.shipping.pincode);
+  const issues = issuesOf(cart);
+  if (issues.some((issue) => issue.severity === 'BLOCKING')) {
+    return fail(
+      422,
+      'CART_NOT_CHECKOUT_READY',
+      'Some items need attention before you can check out',
+      {
+        issues,
+      },
+    );
+  }
   const money = breakdownOf(cart);
   const existing = [...checkouts.values()].find(
     (candidate) => candidate.cart === cart && candidate.status !== 'COMPLETED',
@@ -408,6 +410,35 @@ function patch(checkout: Checkout, body: Record<string, unknown>): Reply {
   if (checkout.orderId) {
     return fail(409, 'CHECKOUT_ALREADY_PLACED', 'This checkout already created an order');
   }
+  const addressKeys = [
+    'shippingAddressId',
+    'shippingAddress',
+    'billingAddressId',
+    'billingAddress',
+  ];
+  if (addressKeys.some((key) => body[key] !== undefined)) {
+    const resolved = resolveAddresses(
+      { ...body, sameAsShipping: body.sameAsShipping ?? checkout.sameAsShipping },
+      checkout.customerId,
+    );
+    if ('reply' in resolved) return resolved.reply;
+    // BC-33 (backend `checkout.service.ts` `patch`): a new delivery pincode is refused here.
+    if (
+      resolved.shipping.pincode !== checkout.shipping.pincode &&
+      !serviceability(resolved.shipping.pincode).isServiceable
+    ) {
+      return fail(422, 'NOT_SERVICEABLE', 'We do not deliver to that pincode yet', {
+        pincode: resolved.shipping.pincode,
+      });
+    }
+    checkout.shipping = resolved.shipping;
+    checkout.billing = resolved.billing;
+    setCartPincode(checkout.cart, resolved.shipping.pincode);
+  }
+  if (typeof body.sameAsShipping === 'boolean') checkout.sameAsShipping = body.sameAsShipping;
+  const contact = (body.contact ?? {}) as { email?: unknown; phone?: unknown };
+  if (typeof contact.email === 'string') checkout.contactEmail = contact.email.toLowerCase();
+  if (typeof contact.phone === 'string') checkout.contactPhone = contact.phone;
   if (typeof body.customerNote === 'string') checkout.note = body.customerNote;
   // F9: any valid body re-quotes and stores the new agreed hash.
   const money = breakdownOf(checkout.cart);
