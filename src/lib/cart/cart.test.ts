@@ -342,6 +342,18 @@ describe('actions', () => {
     expect(problemOf(new Error('boom'))).toBe('failed');
   });
 
+  it('says an option the chosen piece doesn’t carry in our words (A-006)', () => {
+    const mismatch = {
+      status: 422,
+      code: 'VARIANT_OPTIONS_MISMATCH',
+      details: { variantId: 'v1', invalid: ['av9'] },
+    };
+    expect(problemOf(mismatch)).toBe('options');
+    expect(problemWords('options')).toBe(
+      'That option isn’t available for this piece. Please choose again.',
+    );
+  });
+
   it('"Fix my cart" says it fixed something when a line changed or the API dropped the coupon (BC-25)', () => {
     const plan = planCartAction('fix', {});
     if ('problem' in plan) throw new Error('planned');

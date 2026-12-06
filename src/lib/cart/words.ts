@@ -98,6 +98,8 @@ export const PROBLEM_WORDS = {
   'not-found': 'That piece is no longer here. Here is your list as it is now.',
   'cart-empty': 'Add something to your cart before using a coupon.',
   unavailable: 'That piece can’t be added right now.',
+  // A-006 (backend `dcd74fa`): an option the chosen piece doesn't carry (we add by slug today).
+  options: 'That option isn’t available for this piece. Please choose again.',
   failed: 'We couldn’t do that just now. Please try again.',
   // Prompt 11: back from checkout (decisions 1 and 4).
   'checkout-issues':

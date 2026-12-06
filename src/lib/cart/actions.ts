@@ -158,6 +158,7 @@ export function problemOf(error: unknown): ProblemCode {
   if (status === 409) return 'conflict';
   if (status === 429 || code === 'RATE_LIMITED_PROXY') return 'rate-limited';
   if (code === 'CART_EMPTY') return 'cart-empty';
+  if (code === 'VARIANT_OPTIONS_MISMATCH') return 'options';
   if (status === 404) return 'not-found';
   if (status === 400 || status === 422) return 'invalid';
   return 'failed';
