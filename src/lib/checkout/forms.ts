@@ -250,6 +250,9 @@ function placeFailure(error: unknown, sessionId: string, key: string, shown: unk
     return { ...at('cod-limit', { max: maxPaise ? String(maxPaise) : undefined }), maxPaise };
   }
   if (code === 'COD_UNAVAILABLE') return at('cod-unavailable');
+  // A-003: another submit still holds this checkout after the API's wait. Said, never resent:
+  // the order may appear in a moment (no `retry`, so the island does not send it again).
+  if (code === 'CHECKOUT_PLACEMENT_IN_PROGRESS') return at('in-progress');
   if (code === 'INSUFFICIENT_STOCK') {
     return { location: withQuery(CART_PATH, { problem: 'checkout-stock' }), setCookies: [] };
   }

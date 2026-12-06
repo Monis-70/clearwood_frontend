@@ -18,6 +18,9 @@ export const CHECKOUT_PROBLEM = {
   'session-ended': 'This checkout has ended. Please start again from your details.',
   'price-changed': 'The total changed. Please check it before you place your order.',
   placing: 'Still placing your order… This can take a moment. Please keep this page open.',
+  // A-003 (backend `dcd74fa`): another submit is still placing this checkout; never resent.
+  'in-progress':
+    'Your order is still being placed. Check your orders in a moment before trying again.',
   'cod-limit': 'This order is above the cash-on-delivery limit.',
   'cod-unavailable': 'Cash on delivery isn’t available for this order.',
   'rate-limited': 'That was a lot of tries in a minute. Please wait a moment and try again.',

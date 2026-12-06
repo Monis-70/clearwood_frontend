@@ -9,6 +9,7 @@ import {
   changedFrom,
   changedLines,
   checkoutLines,
+  isOpen,
   isPlaced,
   orderMessage,
   orderNumberOf,
@@ -90,6 +91,16 @@ describe('contact and identifiers', () => {
     expect(isPlaced({ status: 'COMPLETED', orderId: null })).toBe(true);
     expect(isPlaced({ status: 'ACTIVE', orderId: 'o1' })).toBe(true);
     expect(isPlaced({ status: 'ACTIVE', orderId: null })).toBe(false);
+  });
+
+  it('keeps a session another submit is placing as open as an active one (A-003)', () => {
+    expect(isOpen({ status: 'ACTIVE' })).toBe(true);
+    expect(isOpen({ status: 'PLACING' })).toBe(true);
+    expect(isOpen({ status: 'EXPIRED' })).toBe(false);
+    expect(isOpen({ status: 'ABANDONED' })).toBe(false);
+    expect(checkoutProblemText('in-progress')).toBe(
+      'Your order is still being placed. Check your orders in a moment before trying again.',
+    );
   });
 });
 

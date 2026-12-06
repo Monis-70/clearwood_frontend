@@ -123,6 +123,13 @@ export function changedFrom(value: unknown, breakdown: Pick<PriceBreakdown, 'lin
 export const isPlaced = (session: Pick<CheckoutSessionDto, 'status' | 'orderId'>) =>
   session.status === 'COMPLETED' || session.orderId !== null;
 
+/**
+ * A-003 (backend `dcd74fa`): a session another submit is placing reads PLACING; it is as open as
+ * an ACTIVE one, and its own place answers 409 CHECKOUT_PLACEMENT_IN_PROGRESS if it still is.
+ */
+export const isOpen = (session: Pick<CheckoutSessionDto, 'status'>) =>
+  session.status === 'ACTIVE' || session.status === 'PLACING';
+
 /** The assisted-order message: the pieces and their quantities, never prices or contact. */
 export function orderMessage(lines: ReadonlyArray<{ name: string; qty: number }>): string {
   const shown = lines.slice(0, 12).map((line) => `${line.qty} × ${line.name}`);

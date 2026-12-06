@@ -32,7 +32,7 @@ export async function guestReview(page: Page, pincode = '560001'): Promise<strin
   return REVIEW.exec(new URL(page.url()).pathname)?.[1] ?? '';
 }
 
-/** Steers one checkout session in the fake API; answers its order number and order count. */
+/** Steers one checkout session in the fake API; answers its order number and counts. */
 export async function steerCheckout(
   request: APIRequestContext,
   session: string,
@@ -40,5 +40,9 @@ export async function steerCheckout(
 ) {
   const response = await request.post(`${FAKE_API}/__checkout`, { data: { session, ...change } });
   expect(response.ok(), JSON.stringify(change)).toBe(true);
-  return ((await response.json()) as { data: { orderNumber: string | null; orders: number } }).data;
+  return (
+    (await response.json()) as {
+      data: { orderNumber: string | null; orders: number; places: number };
+    }
+  ).data;
 }

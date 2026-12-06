@@ -382,6 +382,31 @@ test.describe('checkout with JavaScript', () => {
     expect(await axe(page), 'placed review').toEqual([]);
   });
 
+  test('a placement already running is said once and never sent again (A-003)', async ({
+    page,
+  }) => {
+    await add(page, LOUNGE);
+    const session = await guestReview(page);
+    // Another submit holds the session: it reads PLACING, and the review stays open.
+    await steerCheckout(page.request, session, { placing: true });
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Review your order');
+    await placeButton(page).click();
+    await page.waitForURL(new RegExp(`/checkout/${session}\\?problem=in-progress$`));
+    const said = page.locator('[data-review-problem="in-progress"]');
+    await expect(said).toHaveText(
+      'Your order is still being placed. Check your orders in a moment before trying again.',
+    );
+    await expect(said).toHaveAttribute('role', 'status');
+    expect(await steerCheckout(page.request, session)).toMatchObject({ places: 1, orders: 0 });
+
+    // The other submit is done (here: it let go); pressing again places the order once.
+    await steerCheckout(page.request, session, { placing: false });
+    await placeButton(page).click();
+    await page.waitForURL(PLACED);
+    expect(await steerCheckout(page.request, session)).toMatchObject({ places: 2, orders: 1 });
+  });
+
   test('a price change marks the lines that differ from what the page showed', async ({ page }) => {
     await add(page, LOUNGE);
     await add(page, SHELF);

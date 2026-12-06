@@ -457,6 +457,27 @@ describe('place: every answer has its way on', () => {
     });
   });
 
+  it('a placement still running elsewhere is said once and never sent again (A-003)', async () => {
+    let calls = 0;
+    server.use(
+      http.post(`${API}/checkout/sess_1/place`, () => {
+        calls += 1;
+        return fail(409, 'CHECKOUT_PLACEMENT_IN_PROGRESS', { sessionId: 'sess_1' });
+      }),
+    );
+    const response = await post('place', { sessionId: 'sess_1', key: KEY }, true);
+    expect(calls).toBe(1);
+    expect(await response.json()).toEqual({
+      ok: false,
+      problem: 'in-progress',
+      message:
+        'Your order is still being placed. Check your orders in a moment before trying again.',
+      field: null,
+      location: '/checkout/sess_1?problem=in-progress',
+      retry: false,
+    });
+  });
+
   it('a form without a session, without a key, or behind the trap never calls the API', async () => {
     let called = false;
     server.use(

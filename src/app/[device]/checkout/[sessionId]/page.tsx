@@ -21,6 +21,7 @@ import { toCartView } from '@/lib/cart/model';
 import {
   changedFrom,
   checkoutLines,
+  isOpen,
   isPlaced,
   orderMessage,
   paymentChoice,
@@ -49,6 +50,8 @@ const sectionTitle = 'font-display text-h3 text-ink';
 
 /** Problems with their own place on the page (the price banner, the panel) aren't repeated. */
 const OWN_PLACE = new Set(['price-changed', 'cod-limit', 'cod-unavailable']);
+/** Problems that say what is happening rather than what went wrong. */
+const STATUS_ONLY = new Set(['placing', 'in-progress']);
 
 function refusalOf(result: CheckoutResult): CodRefusal | null {
   if (result.problem === 'cod-limit') {
@@ -125,7 +128,7 @@ export default async function ReviewPage({
       />
     );
   }
-  if (checkout.status !== 'ACTIVE') return ended;
+  if (!isOpen(checkout)) return ended;
   if (checkout.breakdown.lines.length === 0) return <BackToCart />;
   if (!checkout.isCheckoutReady) return <BackToCart issues />;
   if (cart.status === 'failed') return <CheckoutUnavailable retry={path} />;
@@ -151,7 +154,7 @@ export default async function ReviewPage({
       </div>
       {notice ? (
         <p
-          role={notice.problem === 'placing' ? 'status' : 'alert'}
+          role={STATUS_ONLY.has(notice.problem ?? '') ? 'status' : 'alert'}
           className="mt-6 max-w-2xl rounded-sm border-l-3 border-danger bg-cream px-4 py-3 text-body text-ink"
           data-review-problem={notice.problem ?? ''}
         >

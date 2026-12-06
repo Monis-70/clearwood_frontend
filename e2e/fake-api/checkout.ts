@@ -75,6 +75,8 @@ interface Checkout {
   codOff: boolean;
   /** How many orders this session made: the double-place tests expect exactly one (A-003). */
   orders: number;
+  /** How many place requests reached this session: a placement in progress is sent once (A-003). */
+  places: number;
 }
 const checkouts = new Map<string, Checkout>();
 const keys = new Map<
@@ -379,6 +381,7 @@ function init(request: IncomingMessage, body: Record<string, unknown>): Reply {
     slowPlaceMs: existing?.slowPlaceMs ?? 0,
     codOff: existing?.codOff ?? false,
     orders: existing?.orders ?? 0,
+    places: existing?.places ?? 0,
   };
   checkouts.set(checkout.id, checkout);
   return ok(toDto(checkout), 201);
@@ -430,6 +433,7 @@ function placeRefusal(code: string, checkout: Checkout): Reply {
 }
 
 async function place(checkout: Checkout, body: Record<string, unknown>): Promise<Reply> {
+  checkout.places += 1;
   if (checkout.orderId && checkout.orderNumber) {
     // Backend `checkout.service.ts:935-949`: the session's own order, said as RAZORPAY (A-080).
     const result: PlaceOrderResultDto = {
@@ -604,7 +608,12 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
     }
     if (typeof body.slowPlaceMs === 'number') checkout.slowPlaceMs = body.slowPlaceMs;
     if (typeof body.codOff === 'boolean') checkout.codOff = body.codOff;
-    return ok({ steered: checkout.id, orderNumber: checkout.orderNumber, orders: checkout.orders });
+    return ok({
+      steered: checkout.id,
+      orderNumber: checkout.orderNumber,
+      orders: checkout.orders,
+      places: checkout.places,
+    });
   }
 
   if (pathname === `${API}/orders/track` && method === 'POST') {
