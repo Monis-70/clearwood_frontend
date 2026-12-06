@@ -141,44 +141,49 @@ test.describe('what only a message can prove (real stack, the development outbox
     expect(old.status()).toBe(401);
   });
 
-  test('wrong codes until the API burns the code: said in our words (A-002)', async ({
+  test('wrong codes spend a code, and the hour’s guesses run out: each in our words (A-002)', async ({
     page,
     request,
   }) => {
+    // Two waits on the API's own clocks: OTP_RESEND_COOLDOWN_SECONDS (45 by default) between codes
+    // to one address, and the credential limiter's minute (10 guesses a minute per address).
+    test.setTimeout(240_000);
     const email = fresh('attempts');
-    const code = await askForCode(page, request, email);
-    const wrong = code === '000000' ? '111111' : '000000';
     const problem = page.locator('#otp-problem');
-    // The API allows OTP_MAX_ATTEMPTS (5 by default) guesses; the one after says the code is spent.
-    for (let attempt = 0; attempt < 8; attempt += 1) {
-      await page.getByLabel('Code', { exact: true }).fill(wrong);
-      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-      await expect(problem).not.toHaveText('');
-      if ((await problem.innerText()).startsWith('Too many wrong codes')) break;
-      await expect(problem).toHaveText(
-        'That code isn’t right or has expired. Please try again, or ask for a new code.',
+    /** One guess, answered: the island's JSON says which of our problems it was. */
+    const guess = async (value: string) => {
+      await page.getByLabel('Code', { exact: true }).fill(value);
+      const answered = page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/_cw/auth/otp-verify') && response.request().method() === 'POST',
       );
-    }
-    await expect(problem).toHaveText('Too many wrong codes. Please ask for a new code.');
-  });
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      return ((await (await answered).json()) as { problem?: string }).problem ?? null;
+    };
+    /** Wrong guesses until the API spends the code (OTP_MAX_ATTEMPTS, 5 by default). */
+    const spend = async (code: string) => {
+      const wrong = code === '000000' ? '111111' : '000000';
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        const said = await guess(wrong);
+        if (said === 'otp-attempts') return;
+        expect(said, `guess ${attempt + 1}`).toBe('otp-code');
+      }
+      throw new Error('The API never spent the code.');
+    };
 
-  test('asking for more codes than the hour allows: said in our words (A-002)', async ({
-    page,
-  }) => {
-    const email = fresh('limit');
-    const code = page.getByLabel('Code', { exact: true });
-    const refused = page.locator('#otp-problem[data-form-problem]');
-    // The API sends OTP_MAX_PER_HOUR (5 by default) codes to one destination; the next is refused.
-    for (let asked = 0; asked < 8; asked += 1) {
-      await page.goto('/account/otp');
-      await page.getByLabel('Email or mobile number', { exact: true }).fill(email);
-      await page.getByRole('button', { name: 'Send the code' }).click();
-      await expect(code.or(refused)).toBeVisible();
-      if (await refused.isVisible()) break;
-    }
-    await expect(refused).toHaveText(
+    await spend(await askForCode(page, request, email));
+    await expect(problem).toHaveText('Too many wrong codes. Please ask for a new code.');
+    await page.waitForTimeout(61_000);
+    // A second code is sent; its wrong guesses use up the hour's (two codes' worth, A-002).
+    await spend(await askForCode(page, request, email));
+    await page.waitForTimeout(61_000);
+    await page.goto('/account/otp');
+    await page.getByLabel('Email or mobile number', { exact: true }).fill(email);
+    await page.getByRole('button', { name: 'Send the code' }).click();
+    await expect(problem).toHaveText(
       'You’ve asked for several codes already. Please wait a few minutes and try again.',
     );
+    await expect(page.getByLabel('Code', { exact: true })).toHaveCount(0);
   });
 
   test('a new email is saved only with the code sent to it (A-001)', async ({ page, request }) => {
