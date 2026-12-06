@@ -23,12 +23,20 @@ import { enquiryPath } from '@/lib/urls';
 export const instant = false;
 
 async function offeredForm(formKey: string, device: Device): Promise<OfferedForm | null> {
-  const [tree, home, ...menus] = await Promise.all([
+  const [tree, home, settings, ...menus] = await Promise.all([
     getCategoryTree().catch(() => []),
     getCmsHome(device).catch(() => null),
+    getSettings().catch(() => null),
     ...FORM_MENUS.map((key) => getMenu(key).catch(() => null)),
   ]);
-  return offeredForms({ menus, tree, blocks: home?.blocks ?? [] }).get(formKey) ?? null;
+  return (
+    offeredForms({
+      menus,
+      tree,
+      blocks: home?.blocks ?? [],
+      assisted: settings?.assistedEnquiryForm ?? null,
+    }).get(formKey) ?? null
+  );
 }
 
 export async function generateMetadata({

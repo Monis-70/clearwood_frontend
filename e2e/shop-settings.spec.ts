@@ -1,4 +1,5 @@
 import { LOUNGE, SOFA, add } from './support/cart';
+import { guestReview } from './support/checkout';
 import { setScenario } from './support/cms';
 import { expect, test } from './support/guard';
 
@@ -10,9 +11,15 @@ import { expect, test } from './support/guard';
 test.describe.configure({ mode: 'serial' });
 
 const TYPICAL = 'Usually delivered in 3–6 days';
+const ASSISTED = 'assisted-order';
 
 test.beforeAll(async ({ request }) => {
-  await setScenario(request, { settings: { 'shipping.typical_eta_days': { min: 3, max: 6 } } });
+  await setScenario(request, {
+    settings: {
+      'shipping.typical_eta_days': { min: 3, max: 6 },
+      'checkout.assisted_enquiry_form': ASSISTED,
+    },
+  });
 });
 
 test.afterAll(async ({ request }) => {
@@ -49,5 +56,23 @@ test.describe('the typical delivery estimate (BC-38)', () => {
       'Delivers to Fixture City in 3–6 days. Cash on delivery is available.',
     );
     await expect(summary.locator('[data-delivery-typical]')).toHaveCount(0);
+  });
+});
+
+test.describe('the assisted-order enquiry (BC-35)', () => {
+  test('the panel offers it with the pieces typed in; its page opens too', async ({ page }) => {
+    await add(page, SOFA);
+    await guestReview(page);
+    const panel = page.locator('[data-assisted-panel]');
+    await expect(panel).toHaveAttribute('data-assisted-panel', 'limit');
+    await panel.getByRole('button', { name: 'Send us an enquiry' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Complete your order with us' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel('Message')).toHaveValue(/1 × Fixture sofa/);
+
+    const response = await page.goto(`/enquiry/${ASSISTED}`);
+    expect(response?.status()).toBe(200);
+    await expect(page).toHaveTitle(/^Complete your order with us/);
+    await expect(page.getByRole('button', { name: 'Send enquiry' })).toBeVisible();
   });
 });

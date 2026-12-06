@@ -2298,3 +2298,16 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     `shop-settings` (after `otp-off`), switches it on through the fake's scenario control and
     proves all three places.
   * The settings fixture drops the retired `site.free_shipping_threshold` (backend `6cb0fc9`).
+* **BC-35** (backend `2fb2c74`): `checkout.assisted_enquiry_form` in the public settings, a form
+  key (read only in the shared `leadFormKeySchema` shape).
+  * When it is set, the assisted-order panel adds a third way beside WhatsApp and the phone: an
+    `EnquiryButton` with that key, "Send us an enquiry". Its dialog is titled "Complete your
+    order with us" and opens with the panel's `orderMessage` (names and quantities only) as the
+    message. Absent, the panel is as before.
+  * `offeredForms` offers the key with that title, so `/enquiry/{key}` opens too: the proxy reads
+    the settings beside the menus, tree and home it already read (one call more, in its 60-second
+    store), and so does the page. A surface that already offers the same key keeps its own title.
+  * The button's code loads only where the panel is drawn with the setting on, and the dialog only
+    on click (`next/dynamic`).
+  * Unit tests; the `shop-settings` e2e opens the panel's dialog with the pieces typed in and the
+    form's own page.

@@ -2,7 +2,9 @@ import 'server-only';
 
 import { z } from 'zod';
 
+import { leadFormKeySchema } from '@shared/schemas/catalogAdmin';
 import {
+  ASSISTED_ENQUIRY_FORM_SETTING,
   TYPICAL_ETA_DAYS_SETTING,
   typicalEtaDaysSchema,
   type TypicalEtaDays,
@@ -40,6 +42,8 @@ export interface SiteSettings {
   catalogPageSize: number | null;
   /** BC-38 `shipping.typical_eta_days`: the shop-wide estimate shown until a pincode is known. */
   typicalEtaDays: TypicalEtaDays | null;
+  /** BC-35 `checkout.assisted_enquiry_form`: the form key the assisted-order panel offers. */
+  assistedEnquiryForm: string | null;
 }
 
 export const SOCIAL_NETWORKS = [
@@ -99,6 +103,8 @@ export function readSettings(input: unknown): SiteSettings {
     freeShippingThresholdPaise: paise(map['pricing.free_shipping_threshold_paise']),
     catalogPageSize: pageSize(map['catalog.default_page_size']),
     typicalEtaDays: typicalEtaDaysSchema.safeParse(map[TYPICAL_ETA_DAYS_SETTING]).data ?? null,
+    assistedEnquiryForm:
+      leadFormKeySchema.safeParse(map[ASSISTED_ENQUIRY_FORM_SETTING]).data ?? null,
   };
 }
 

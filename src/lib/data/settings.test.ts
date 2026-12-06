@@ -60,4 +60,11 @@ describe('readSettings', () => {
     }
     expect(readSettings({}).typicalEtaDays).toBeNull();
   });
+
+  it('reads the assisted-order form key only when it is one (BC-35)', () => {
+    const assisted = (value: unknown) =>
+      readSettings({ 'checkout.assisted_enquiry_form': value }).assistedEnquiryForm;
+    expect(assisted('assisted-order')).toBe('assisted-order');
+    for (const bad of ['Assisted Order', '', 7, null]) expect(assisted(bad)).toBeNull();
+  });
 });

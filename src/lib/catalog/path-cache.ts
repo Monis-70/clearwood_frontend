@@ -1,5 +1,6 @@
 import type { CategoryNode, NavigationMenuDto } from '@shared/types/catalog';
 import type { ResolveResultDto } from '@shared/types/storefront';
+import { ASSISTED_ENQUIRY_FORM_SETTING } from '@shared/schemas/cms';
 
 import { catalogRoutes, contentRoutes, systemRoutes } from '@/lib/api/endpoints';
 import { proxyGet } from '@/lib/api/proxy-client';
@@ -81,19 +82,23 @@ export function helpExists(
 /** The enquiry form keys a live surface offers now (menus, categories, the home's CTA blocks). */
 export function offeredFormKeys(apiOrigin: string): Promise<ReadonlySet<string>> {
   return remembered('forms', async () => {
-    const [tree, home, ...menus] = await Promise.all([
+    const [tree, home, settings, ...menus] = await Promise.all([
       proxyGet<CategoryNode[]>(apiOrigin, catalogRoutes.tree),
       proxyGet<{ blocks?: unknown }>(apiOrigin, contentRoutes.home, undefined, {
         device: 'DESKTOP',
       }),
+      // BC-35: the assisted-order panel's form, from the public settings.
+      proxyGet<Record<string, unknown>>(apiOrigin, systemRoutes.settings).catch(() => null),
       ...FORM_MENUS.map((key) =>
         proxyGet<NavigationMenuDto>(apiOrigin, systemRoutes.navigation, { key }),
       ),
     ]);
+    const assisted = settings?.[ASSISTED_ENQUIRY_FORM_SETTING];
     const forms = offeredForms({
       menus,
       tree: Array.isArray(tree) ? tree : [],
       blocks: parseBlocks(home?.blocks),
+      assisted: typeof assisted === 'string' ? assisted : null,
     });
     return new Set(forms.keys());
   });
