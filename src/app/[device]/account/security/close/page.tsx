@@ -130,6 +130,7 @@ export default async function CloseAccountPage({
               tight
             >
               <input type="hidden" name="destination" value={destination ?? ''} />
+              {codeStep ? <input type="hidden" name="step" value={CLOSE_CODE_STEP} /> : null}
               <div>
                 <button type="submit" className={quietLink}>
                   {codeStep ? 'Send me a new code' : 'Send me a code'}

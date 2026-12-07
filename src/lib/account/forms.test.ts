@@ -499,6 +499,47 @@ describe('the account forms', () => {
     expect(blank.headers.get('location')).toBe(`${step}&problem=otp-code&field=code`);
     expect(closes).toHaveLength(2);
   });
+
+  it('keeps the code step without JavaScript: a code already out, or a refused new one (BC-29)', async () => {
+    jar = [
+      { name: 'cw_cus_at', value: 'a.b.c' },
+      { name: 'cw_cus_csrf', value: 'tok' },
+    ];
+    const answers = [
+      fail(429, 'OTP_RESEND_TOO_SOON', { resendAfterSeconds: 31 }),
+      fail(429, 'OTP_RATE_LIMITED'),
+      fail(429, 'OTP_RATE_LIMITED'),
+    ];
+    server.use(
+      http.get(`${API}/version`, () => ok({ drivers: { mail: 'log', otp: 'sms' } })),
+      http.post(`${API}/auth/otp/request`, () => answers.shift()),
+    );
+    // The code sent a moment ago still stands (backend `otp.service.ts`): the step opens.
+    const again = await handleAccountForm(
+      post({ destination: '919876543210' }),
+      'account',
+      'close-code',
+    );
+    expect(again.headers.get('location')).toBe('/account/security/close?step=code&done=close-code');
+    // "Send me a new code" from the code step: refused, and the code field stays.
+    const fromStep = await handleAccountForm(
+      post({ destination: '919876543210', step: 'code' }),
+      'account',
+      'close-code',
+    );
+    expect(fromStep.headers.get('location')).toBe(
+      '/account/security/close?step=code&problem=otp-requests',
+    );
+    // From the password form, a refusal stays there.
+    const fromPassword = await handleAccountForm(
+      post({ destination: '919876543210' }),
+      'account',
+      'close-code',
+    );
+    expect(fromPassword.headers.get('location')).toBe(
+      '/account/security/close?problem=otp-requests',
+    );
+  });
 });
 
 describe('the backend’s Phase 1 answers (Prompt 12B-1: A-001, A-002)', () => {

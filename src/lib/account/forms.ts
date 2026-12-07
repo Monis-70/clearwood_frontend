@@ -779,21 +779,29 @@ async function accountOutcome(action: string, fields: Fields): Promise<Outcome> 
     }
     case 'close-code': {
       // BC-29: a code for closing, to the account's own phone, else its email (the page names it).
+      // Asked from the code step ("Send me a new code"), a refusal comes back to that step, so
+      // the code field stays; a code sent a moment ago (OTP_RESEND_TOO_SOON) still stands.
+      const back =
+        fields.step === CLOSE_CODE_STEP
+          ? withQuery(PAGE.close, { step: CLOSE_CODE_STEP })
+          : PAGE.close;
       const address = email(fields.destination);
       const mobile = address ? null : phone(fields.destination);
-      if (!address && !mobile) return fail(PAGE.close, 'failed');
+      if (!address && !mobile) return fail(back, 'failed');
+      const sent = {
+        location: withQuery(PAGE.close, { step: CLOSE_CODE_STEP, done: CLOSE_CODE_SENT }),
+        setCookies: [],
+      };
       try {
         await personalRequest(authRoutes.otpRequest, anonymousSession(session), {
           body: address
             ? { email: address, purpose: 'ACCOUNT_CLOSE' }
             : { phone: mobile, purpose: 'ACCOUNT_CLOSE' },
         });
-        return {
-          location: withQuery(PAGE.close, { step: CLOSE_CODE_STEP, done: CLOSE_CODE_SENT }),
-          setCookies: [],
-        };
+        return sent;
       } catch (error) {
-        return fail(PAGE.close, accountProblemOf(error, 'otp-request'));
+        if (errorCode(error) === 'OTP_RESEND_TOO_SOON') return sent;
+        return fail(back, accountProblemOf(error, 'otp-request'));
       }
     }
     default:
