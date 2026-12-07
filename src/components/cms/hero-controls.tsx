@@ -150,13 +150,14 @@ export function HeroControls({
   const go = (next: number) => show((next + count) % count, true);
   const button =
     'inline-flex size-11 items-center justify-center rounded-pill text-ink hover:bg-ink/6';
-  // Phones (down to 320 px) fit four dots beside the buttons; beyond that, a counter.
-  const dotsOnPhones = showDots && count <= 4;
 
   return (
     <div ref={bar} className="flex w-full items-center justify-between gap-4">
+      {/* 14A (UX_AUDIT_14 F10): 44 px dots do not fit beside the buttons on a phone, and smaller
+          ones are below RULES §8's targets: below 768 the bar says "1 / 3" (previous and next do
+          the dots' work). */}
       {showDots ? (
-        <div className={cn('items-center', dotsOnPhones ? 'flex' : 'hidden md:flex')}>
+        <div className="hidden items-center md:flex">
           {Array.from({ length: count }, (_, position) => (
             <button
               key={position}
@@ -164,7 +165,7 @@ export function HeroControls({
               aria-label={`Show slide ${position + 1}`}
               aria-current={position === index ? 'true' : undefined}
               onClick={() => go(position)}
-              className="group inline-flex size-8 items-center justify-center md:size-11"
+              className="group inline-flex size-11 items-center justify-center"
             >
               <span
                 aria-hidden="true"
@@ -177,14 +178,12 @@ export function HeroControls({
           ))}
         </div>
       ) : null}
-      {!dotsOnPhones ? (
-        <p
-          className={cn('text-small text-ink-soft tabular', showDots && 'md:hidden')}
-          aria-hidden="true"
-        >
-          {index + 1} / {count}
-        </p>
-      ) : null}
+      <p
+        className={cn('text-small text-ink-soft tabular', showDots && 'md:hidden')}
+        aria-hidden="true"
+      >
+        {index + 1} / {count}
+      </p>
       <div className="flex items-center gap-1">
         <button
           type="button"

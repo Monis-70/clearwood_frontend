@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { axe, heroHydrated, LAYOUT_SHIFT_SCRIPT } from './support/cms';
 import { expect, expectNoHorizontalOverflow, test } from './support/guard';
+import { smallTargets } from './support/targets';
 
 /**
  * Prompt 07 on the fake API (e2e/fake-api/cms.ts), default scenario: the fallback home stays,
@@ -583,7 +584,11 @@ test.describe('CMS blocks on a phone', () => {
     const box = await frame.boundingBox();
     expect(box?.width).toBe(390);
     expect(Math.round((box?.height ?? 0) * 4)).toBe(Math.round(390 * 5));
-    await expect(page.getByRole('button', { name: 'Show slide 1' })).toBeVisible();
+    // 14A (UX_AUDIT_14 F10): below 768 the bar says "1 / 3" instead of 32 px dots, so every
+    // control of the hero is a 44 px touch target.
+    await expect(page.getByRole('button', { name: 'Show slide 1' })).toBeHidden();
+    await expect(page.locator('[data-hero]').getByText('1 / 3')).toBeVisible();
+    expect(await smallTargets(page.locator('[data-hero] button'))).toEqual([]);
     expect(await page.evaluate(() => (window as unknown as Probe).__cls)).toBe(0);
   });
 });
