@@ -237,7 +237,7 @@ function FilterForm({
               href={`${basePath}${serializeListingParams({ ...EMPTY_LISTING, q: params.q, sort: params.sort })}`}
               prefetch={false}
               rel="nofollow"
-              className="text-small font-medium text-action underline underline-offset-4"
+              className="cw-hit text-small font-medium text-action underline underline-offset-4"
             >
               Clear all filters
             </Link>
@@ -359,7 +359,7 @@ export function ListingView({
                 href={chip.href}
                 prefetch={false}
                 rel="nofollow"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-pill bg-cream px-3 text-small text-ink hover:bg-oat"
+                className="cw-hit inline-flex min-h-9 items-center gap-1.5 rounded-pill bg-cream px-3 text-small text-ink hover:bg-oat"
               >
                 {chip.label}
                 <Icon icon={X} size={16} />
@@ -372,7 +372,7 @@ export function ListingView({
               href={`${basePath}${serializeListingParams({ ...EMPTY_LISTING, q: params.q, sort: params.sort })}`}
               prefetch={false}
               rel="nofollow"
-              className="inline-flex min-h-9 items-center px-2 text-small font-medium text-action underline underline-offset-4"
+              className="cw-hit inline-flex min-h-9 items-center px-2 text-small font-medium text-action underline underline-offset-4"
             >
               Clear all
             </Link>

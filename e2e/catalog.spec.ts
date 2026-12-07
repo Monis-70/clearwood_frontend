@@ -10,6 +10,7 @@ import {
   listingCards,
 } from './fake-api/fixtures';
 import { expect, test } from './support/guard';
+import { smallTargets } from './support/targets';
 
 /** Prompt 05 A7: catalog routing decided in the proxy, SEO output, and the no-JavaScript paths. */
 test.describe('catalog routing (fake API)', () => {
@@ -343,6 +344,17 @@ test.describe('listing quality', () => {
     await page.locator('[data-open-filters]').click();
     await expect(page.locator('[data-filters]')).toHaveAttribute('data-open', '');
     expect(await axe(page)).toEqual([]);
+  });
+
+  test('@mobile applied filters and "Clear all" are 44 px touch targets (UX_AUDIT_14 F2)', async ({
+    page,
+  }) => {
+    await page.goto(`/fixture-seating?attributeValueIds=fin-walnut,${EMPTY_FINISH}`);
+    const applied = page.getByRole('list', { name: 'Applied filters' }).getByRole('link');
+    await expect(applied).toHaveCount(3);
+    expect(await smallTargets(applied)).toEqual([]);
+    await page.locator('[data-open-filters]').click();
+    expect(await smallTargets(page.getByRole('link', { name: 'Clear all filters' }))).toEqual([]);
   });
 
   test('@mobile the open filter sheet is a modal dialog: the page behind is out of reach (UX_AUDIT_14 F1)', async ({
