@@ -568,6 +568,29 @@ test.describe('header badges and the mini cart', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your cart');
     await expect(drawer).toBeHidden();
   });
+
+  test('the badge’s digit is on the type scale, and the badge holds "99+" (UX_AUDIT_12 row 19)', async ({
+    page,
+  }) => {
+    await page.goto('/products/fixture-card-1');
+    await page.locator('[data-main-action]').getByRole('button', { name: 'Add to cart' }).click();
+    const drawer = page.getByRole('dialog', { name: /Your cart/ });
+    await expect(drawer).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    const badge = page.locator('a[data-counter="cart"] [data-count]');
+    await expect(badge).toHaveText('1');
+    // 13A (D82): `--text-micro` (12 px), the smallest size on the scale; it was 11 px.
+    expect(await badge.evaluate((element) => getComputedStyle(element).fontSize)).toBe('12px');
+    for (const text of ['42', '99+']) {
+      const fits = await badge.evaluate((element, value) => {
+        element.textContent = value;
+        const box = element.getBoundingClientRect();
+        return element.scrollWidth <= element.clientWidth && box.height <= 18.5;
+      }, text);
+      expect(fits, text).toBe(true);
+    }
+  });
 });
 
 test.describe('hearts and the wishlist', () => {

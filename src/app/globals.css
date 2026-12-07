@@ -837,7 +837,8 @@ html.js [data-wishlist-page] .cw-heart {
   }
 }
 
-/* Prompt 09 B3: the header's cart and wishlist counts, filled after hydration (never shifts). */
+/* Prompt 09 B3: the header's cart and wishlist counts, filled after hydration (never shifts).
+   13A (D82, UX_AUDIT_12 row 19): the digit is on the type scale (micro, 12 px; it was 11). */
 .cw-count {
   position: absolute;
   top: 0.125rem;
@@ -848,7 +849,7 @@ html.js [data-wishlist-page] .cw-heart {
   border-radius: var(--r-pill);
   background: var(--cw-ink);
   color: var(--cw-ivory);
-  font-size: 0.6875rem;
+  font-size: var(--text-micro);
   font-weight: 600;
   line-height: 1.125rem;
   text-align: center;
