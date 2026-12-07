@@ -63,9 +63,11 @@ export default function StickyBar({
     >
       <div className="flex min-h-13 items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-small text-ink-soft">{name}</p>
+          {/* 14A (UX_AUDIT_14 F5): below 360 px the price and the stock word take both lines
+              (the name, cut to a few letters there, is the page's own heading). */}
+          <p className="truncate text-small text-ink-soft max-[359.98px]:hidden">{name}</p>
           {pricePaise !== null || said ? (
-            <p className="flex items-baseline gap-2">
+            <p className="flex flex-wrap items-baseline gap-x-2">
               {pricePaise !== null ? (
                 <span className="text-body font-medium text-ink tabular">
                   {formatPaise(pricePaise)}
@@ -74,7 +76,7 @@ export default function StickyBar({
               {said ? (
                 <span
                   data-sticky-stock={stock ?? undefined}
-                  className={cn('truncate text-small font-medium', said.className)}
+                  className={cn('text-small font-medium whitespace-nowrap', said.className)}
                 >
                   {said.word}
                 </span>

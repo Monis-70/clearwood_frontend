@@ -365,6 +365,31 @@ test.describe('product page on a phone', () => {
     expect(footerEnd).toBeLessThanOrEqual(barTop + 2);
   });
 
+  test('@mobile at 320 the sticky bar says the whole stock word, at its usual height (UX_AUDIT_14 F5)', async ({
+    page,
+  }) => {
+    for (const [slug, word] of [
+      ['fixture-card-2', 'Only a few left'],
+      ['fixture-card-6', 'Made to order'],
+    ] as const) {
+      const barHeight = async (width: number) => {
+        await page.setViewportSize({ width, height: 700 });
+        await page.goto(`/products/${slug}`);
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        const bar = page.locator('[data-sticky-bar][data-shown]');
+        await expect(bar).toBeVisible();
+        const stock = bar.locator('[data-sticky-stock]');
+        await expect(stock).toHaveText(word);
+        expect(await stock.evaluate((node) => node.scrollWidth <= node.clientWidth), slug).toBe(
+          true,
+        );
+        return (await bar.boundingBox())?.height ?? 0;
+      };
+      // The page reserves the bar's height (globals.css): at 320 it is the height it has at 390.
+      expect(await barHeight(320), slug).toBe(await barHeight(390));
+    }
+  });
+
   test('@mobile nothing shifts on arrival or while choosing (CLS 0)', async ({ page }) => {
     await page.goto(PDP);
     await page.getByRole('radio', { name: /^Ash/ }).click();
