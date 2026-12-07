@@ -2835,3 +2835,34 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     (D79, finding 1), and the contact-change step as before (D70).
   * Tests: `account.test.ts` and `forms.test.ts`; on the real API, the outbox test "a new
     sign-in code asked at once" at the STACK GATE.
+* **UX_AUDIT_12 rows 19, 20, 23, 24 and 27** (rows 17, 18, 21 and 22 stay with Prompt 14: a
+  decision, the owner's logo, the copy pass). Each has its own commit and a test that fails
+  without it. A baseline moved only after its old and new images were compared; the 1%
+  tolerance had hidden some of these changes, so the affected images were re-recorded on purpose
+  and diffed region by region.
+  * **19, the badge's digit** (`2189ba2`): `--text-micro` (12 px) instead of 11 px; the 18 px
+    pill holds "42" and "99+" unclipped (e2e). Images: `cart-1440`, `cart-issues-1440`,
+    `wishlist-1440`, an 8 × 10 px box each.
+  * **20, the text tiles' label** (`73970b1`, `32cfc55`): `text-body-lg` (18 px at 1440, about 17
+    at 390) instead of an arbitrary 17 px, on the home's text cards and the CMS block's.
+    Images: `mini-cart-1440` and `-390` (the dimmed page behind the drawer), `home-1440` and
+    `-390` (four labels).
+  * **23, the floating button on the cart** (`be8b80b`): below 1024 the cart's summary runs full
+    width and the button sat over its amounts (the old `cart-390` shows it over a price). The
+    summary carries its own "WhatsApp us", so the button steps aside while the page has one
+    (`[data-fab]:has([data-cart-summary])`, CSS only); an empty cart and 1024 and wider keep it.
+    Images: `cart-390`, `cart-issues-390`.
+  * **24, the 404's late element** (`7ef98af`): measured frame by frame. The page streams, and
+    the browser painted while the parser was past the navigation's long markup (its panels) but
+    before the header's icons. The navigation took their 200 px, then shrank, and its centred
+    row jumped 100 px (0.0032 of the 0.0036). From 1024 the bar is a grid whose last track is
+    the icons' own width (four 44 px links, 11rem); it exists before they do. The 7 px font
+    swap that remains (about 0.0004) is the fallback metrics' to keep small. No image moved.
+  * **27, the stock word in the sticky bar** (`cd29505`): the bar says the chosen option's stock
+    beside the price, in short forms of the panel's words; the words live in its lazy chunk, and
+    the product page stays 149.6 KB. Images: `pdp-in-stock-390`, `pdp-made-to-order-390`.
+  * **Found on the way** (`83f712e`): `account-home-1440` still drew the floating button that
+    D67 (12A) took off `/account`; 12A re-recorded the phone baselines only. Re-recorded after
+    comparing.
+  * Not moved, after comparing: `checkout-placed-390` (the masked order number's width changes
+    every run) and `pdp-out-of-stock-390` (7 px of noise on its last row).
