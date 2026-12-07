@@ -1,9 +1,10 @@
 # PROMPT 13A — Push 12B, the public shipment-tracking page, per-shopper limits, small open items
 
-> **Status: DONE (2026-12-07)**, pending its STACK GATE runs (see `docs/PROGRESS.md`). The lead's
-> binding brief of 2026-12-07, run beside the admin's pass 3 and the backend's Phase 3 on the
-> same machine: built against the fake API; its real-API proofs wait for the lead's STACK GATE.
-> Decisions D78 – D83; the record in [`docs/PROGRESS.md`](../PROGRESS.md).
+> **Status: DONE (2026-12-07).** Its real-API runs did not run: asked once at the STACK GATE, the
+> lead was not available, so the stack was never confirmed free; they are 13B's Step 0 (see
+> `docs/PROGRESS.md`). The lead's binding brief of 2026-12-07, run beside the admin's pass 3 and
+> the backend's Phase 3 on the same machine, against the fake API. Decisions D78 – D83; the
+> record in [`docs/PROGRESS.md`](../PROGRESS.md).
 
 ## Why
 

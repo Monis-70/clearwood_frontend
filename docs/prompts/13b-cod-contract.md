@@ -9,9 +9,9 @@
 
 ## Step 0
 
-* **The real-API runs 13A owed** (its STACK GATE; `docs/PROGRESS.md` lists which, if any):
-  `npm run e2e:real` (the shipment page, D79's close step, D82's resend words), `npm run
-  e2e:dev`, and D81's per-shopper proof on a second API.
+* **The real-API runs 13A owed** (all three: its STACK GATE got no answer, so none ran;
+  `docs/PROGRESS.md`): `npm run e2e:real` (the shipment page, D79's close step, D82's resend
+  words), `npm run e2e:dev`, and D81's per-shopper proof on a second API.
 * **The register ids** (D78): BC-43 (`hasPassword`), BC-44 (free delivery said) and the
   renditions ask, against the backend's `docs/BC_REGISTER.md` on its `origin/main`.
 * **The re-pin**: the backend's `main` clean and equal to `origin/main`, then `npm run

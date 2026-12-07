@@ -2890,3 +2890,6 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   starts with a Step 0: the runs the previous prompt owed, the register re-checked (register ids
   only, D78), the re-pin (the backend's `main` clean and equal to `origin/main`; never a branch).
 * **13B's Step 0** carries whatever 13A's STACK GATE could not run (`docs/PROGRESS.md` says which).
+  At 13A's STACK GATE (asked once, 2026-12-07) the lead was not available to answer, so the
+  stack was never confirmed free and none ran: `npm run e2e:real` (the shipment page, D79's
+  close step, D82's words), `npm run e2e:dev` and D81's per-shopper proof are all owed.

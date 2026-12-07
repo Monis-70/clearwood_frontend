@@ -212,7 +212,7 @@ its Razorpay work moves to Phase 9. Prompt 13 is split (D83):
 
 | # | Prompt | When | Status |
 | --- | --- | --- | --- |
-| 13A | [13a-tracking-limits.md](13a-tracking-limits.md): push 12B after an independent review, the register's ids (D78), the public shipment-tracking page, one rate-limit budget per shopper, the small open items | now, fake API (its real-API proofs at the lead's STACK GATE) | DONE (2026-12-07; D78–D83) |
+| 13A | [13a-tracking-limits.md](13a-tracking-limits.md): push 12B after an independent review, the register's ids (D78), the public shipment-tracking page, one rate-limit budget per shopper, the small open items | now, fake API (its real-API proofs at the lead's STACK GATE) | DONE (2026-12-07; D78–D83); its real-API runs not run (no answer at the STACK GATE): 13B's Step 0 |
 | 13B | [13b-cod-contract.md](13b-cod-contract.md): the cash-on-delivery contract (COD caps and their words, the refund state from `paymentStatus` (A-078), the place replay and reset (A-080), BC-43 `hasPassword`, A-076's re-pin) | after the backend's Phase 3 is pushed | DRAFT |
 | 13C | [13c-shipping-returns.md](13c-shipping-returns.md): manual shipping in words (RTO, LOST, cancellations) and shoppers' returns (A-047, A-017's `COMPLETING`) | after the backend's Phases 4 and 5 | DRAFT |
 | 14 | [14-hardening-launch.md](14-hardening-launch.md): hardening and a cash-on-delivery launch rehearsal, minus what 13A closed | after the backend's Phases 6 and 7 | DRAFT |

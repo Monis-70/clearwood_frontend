@@ -4,6 +4,101 @@
 
 ---
 
+## 2026-12-07 — Prompt 13A (12B reviewed and pushed, the shipment page, one budget per shopper, the small items, the plan)
+
+**Complete.** Run beside the admin's pass 3 and the backend's Phase 3 on one machine (its CPU at
+76 to 93%), under the lead's hard limits: the backend and the admin read-only (the backend's
+checkout `main` `a143814`, clean, never fetched, merged or checked out); no real-API run before
+the lead's STACK GATE; no process stopped that this session did not start (the API on :7181,
+started by 12B, left running; the admin's :3000 and the user's `next dev` on :3001 untouched);
+no secret printed; no deploy. Every build and gate before the STACK GATE ran against the fake API
+(:7998).
+
+**Gates** (final tree):
+* `npm run verify` against the fake API: 570 tests in 71 files (558 in 69 at the first push, 550
+  in 68 at 12B), 8/8 gates, contracts and coverage checks, every page within budget, `/` 146.6
+  KB JS and 16.4 KB CSS.
+* `npm run e2e -- --workers=2` three passes in a row, no retries: 289 passed in 9.3, 7.7 and
+  7.6 min (281 at the first push, 280 at 12B). Two workers on the shared machine (D66).
+* `npm run contracts:check -- --against-backend` green: 29 shared files, 123 routes, backend
+  `a143814`, matching its working tree.
+* `fake:fidelity`, fake against fake (item 3): 55 steps, 0 differences.
+
+**Item 1, 12B reviewed and pushed** (D79): an independent review of `d07b78e..f4791bd` (39
+commits). Five findings, each fixed in its own commit with a test that fails without it:
+`0eb2e17` the production nginx site answered 404 for every form (high, outside the range; also
+found in 13A's own reading), `a3440cc` the close page's code step stays when a new code is
+refused (medium), `0652970` a cancel that crossed a change says what changed, `219efbd`
+`/account/closed` is never a sign-in's `next`, `61fb0a0` the cancel and close pages say a
+sign-in's welcome; `c33b85f` D79. **First push**: `d07b78e..c33b85f`, 45 commits, fast-forward,
+after `verify` (558 tests) and `e2e` (281 passed). `1b8a65f` adds finding 1's real-API test
+(through the outbox).
+
+**Item 2, the register's ids** `b9c5e50` (D78): "BC-40" is BC-43 (`hasPassword`), "BC-41" is
+BC-44 (free delivery said in the breakdown), "BC-42" is the renditions ask (not registered yet).
+Register ids only from now on.
+
+**Item 3, the public shipment-tracking page** `591daa8` (D80, BC-32): `/track-order/shipment?awb=`,
+a GET form and a server-rendered answer, the same with or without JavaScript and no script of its
+own; noindex, `private, no-store`. Found: the status in D62's words, the courier, "Delivered" or
+"Expected" (only on its way), the events. A malformed or unknown number at the field; the 429 and
+a failure above the form. Asked as the shopper (D81); a found answer kept two minutes (D61's
+store). `/track-order` links to it. The fake API answers the route as the backend does.
+
+**Item 4, one rate-limit budget per shopper** `90a8254` (D81, BC-5's second half, Prompt 14's
+item 1): the audit of every server-side call to a named-limiter route found each already sent
+as the shopper. So that it stays so, the anonymous senders refuse those routes, and the
+forwarded chain keeps its address entries (the nearest ten) instead of being dropped whole.
+DEPLOY.md: nginx's `X-Forwarded-For` and the API's `TRUST_PROXY=loopback`
+(`verify-production.sh` warns). The proof: `scripts/e2e/per-shopper-proof.mjs`.
+
+**Item 5, the small items** (D82): `ca96f82` `OTP_RESEND_TOO_SOON` says how long to wait;
+UX_AUDIT_12 rows 19 `2189ba2`, 20 `73970b1` and `32cfc55`, 23 `be8b80b`, 24 `7ef98af` (the
+404's late element, measured frame by frame), 27 `cd29505`; `83f712e` `account-home-1440`,
+stale since D67; `9d26150` D82. Images re-recorded only after comparing old and new, region by
+region: `cart-1440`, `cart-issues-1440`, `wishlist-1440` (19), `mini-cart-1440` and `-390`,
+`home-1440` and `-390` (20), `cart-390`, `cart-issues-390` (23), `pdp-in-stock-390`,
+`pdp-made-to-order-390` (27), `account-home-1440`.
+
+**Item 6, the plan** `6cc9018` (D83, PLAN-NEXT-PROMPTS §1j): the cash-on-delivery shop first,
+the integrations last. 13 SUPERSEDED, kept for its inputs; this prompt's record
+`13a-tracking-limits.md`; drafts 13B (after the backend's Phase 3), 13C (Phases 4 and 5), 15
+(Phase 9) and 16 (Phase 10); 14 re-headed (after Phases 6 and 7, a cash-on-delivery launch
+rehearsal, minus what 13A took).
+
+**JS per route** (gzip, against 12B): `/` 146.6 (146.6), the product page 149.6 (149.6), `/cart`
+150.4 (150.4), the review 145.2 (145.2), `/account` 144.7 (144.7), the cancel page 145.6
+(145.6), `/account/security` and `/account/security/close` 146.4 (146.4), `/account/closed`
+143.5 (143.5); new: `/track-order/shipment` 143.5, with 15.0 to 15.8 KB of HTML. No route grew.
+
+**The STACK GATE**: asked once, after the fake-API gates; the lead was not
+available to answer, so the stack was never confirmed free and nothing ran against it: no
+`e2e:real`, no `e2e:dev`, no second API, no outbox read. **Owed to 13B's Step 0**, all written
+and type-checked, none yet run on the real API:
+* `npm run e2e:real`, which now holds `e2e-real/track-shipment.spec.ts` (item 3: from
+  `/track-order`, a number nobody has is a miss in our words, axe-clean; a malformed one is
+  refused at the field), the outbox test "a new sign-in code asked at once" (D82's words) and
+  `1b8a65f`'s close-page code step (D79, finding 1), besides the fidelity run (50 steps against
+  the real API at 12B; one step added since, the unknown tracking number).
+* `npm run e2e:dev` (6 tests at 12B).
+* D81's proof: a second API on :7188 (`TRUST_PROXY=loopback`, its own Redis prefix, 3 lookups a
+  minute, from a session script), the production build, then `node
+  scripts/e2e/per-shopper-proof.mjs`; expected "with the address A: answered ×3, limited; then
+  B: answered", "without it A: answered ×3, limited; then B: limited".
+
+**Raised for the lead** (register ids only, D78): BC-43 (13B's) and BC-44 (14 or the backend);
+the renditions ask (not registered yet); the shared `PublicShipmentTrackingDto` with its OpenAPI
+schema (D80, not registered yet). No ask for the per-shopper limits (D81: nothing needed one).
+
+**Pushed** (the second of 13A's two pushes, fast-forward, `origin/main` an ancestor):
+`c33b85f..` this entry's commit, 15 commits (the 14 above and this record), after the gates
+above. A push deploys nothing.
+
+**Next**: 13B after the backend's Phase 3 is pushed (`docs/prompts/13b-cod-contract.md`; its
+Step 0: the three runs above, the register re-checked, the re-pin).
+
+---
+
 ## 2026-12-06 — Prompt 12B (backend alignment and account completeness, FINAL)
 
 **Complete.** Run on a free local stack after the backend's Phase 2 (`origin/main` `a143814`,
