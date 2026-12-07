@@ -90,9 +90,15 @@ export function SiteHeader({
       <UtilityBar items={topBar} phone={phone} whatsapp={whatsapp} />
       <div data-header-bar className="relative border-b border-line bg-ivory">
         <Container width="wide" className="flex h-(--cw-header-h) items-center gap-2 lg:gap-6">
+          {/*
+           * 13A (D82, UX_AUDIT_12 row 24): from 1024 a grid whose last track is the icons' own
+           * width (four 44 px links, 11rem). A streamed page can paint before the parser reaches
+           * the icons, which come after the navigation's long markup (its panels); with flex the
+           * navigation first took their space too, then shrank, and its centred row jumped.
+           */}
           <div
             data-header-bar-inner
-            className="flex w-full items-center gap-2 transition-transform duration-(--d-2) lg:gap-6"
+            className="flex w-full items-center gap-2 transition-transform duration-(--d-2) lg:grid lg:grid-cols-[auto_minmax(0,1fr)_11rem] lg:gap-6"
           >
             <MobileNav
               data={{
