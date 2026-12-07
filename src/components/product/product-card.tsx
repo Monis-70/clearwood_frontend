@@ -8,9 +8,9 @@ import { ResponsiveImage } from '@/components/media/responsive-image';
 import { Badge } from '@/components/ui/badge';
 import { Price } from '@/components/ui/price';
 import { normaliseHex } from '@/lib/color';
-import { plural } from '@/lib/format';
 import { resolveImage, srcSetOf, type ResolvedImage } from '@/lib/media/resolve';
 import { sizesFor } from '@/lib/media/sizes';
+import { leadTimeText } from '@/lib/product/display';
 import { PRODUCT_PAGES_LIVE, productPath } from '@/lib/urls';
 
 /** 1 × 1 transparent GIF: what a touch device "loads" instead of the hover image. */
@@ -62,17 +62,18 @@ export interface Status {
   text: string;
 }
 
-/** One status line, one message, by priority (03B T3). */
+/** One status line, one message, by priority (03B T3); lead times as everywhere (`leadTimeText`). */
 export function statusOf(card: ProductCardDto): Status | null {
   if (card.stockStatus === 'OUT_OF_STOCK') return { kind: 'out-of-stock', text: 'Out of stock' };
   if (card.stockStatus === 'LOW_STOCK') return { kind: 'low-stock', text: 'Only a few left' };
+  // 14A (UX_AUDIT_14 F6, docs/COPY_GLOSSARY.md): a card's short forms of the panel's words.
+  const lead = leadTimeText(card.leadTimeDays);
   if (card.isMadeToOrder || card.stockStatus === 'MADE_TO_ORDER') {
-    const text = card.leadTimeDays
-      ? `Made to order · ships in ~${plural(card.leadTimeDays, { one: 'day', other: 'days' })}`
-      : 'Made to order';
-    return { kind: 'made-to-order', text };
+    return { kind: 'made-to-order', text: lead ? `Made to order · ${lead}` : 'Made to order' };
   }
-  if (card.stockStatus === 'PREORDER') return { kind: 'pre-order', text: 'Available to pre-order' };
+  if (card.stockStatus === 'PREORDER') {
+    return { kind: 'pre-order', text: lead ? `Pre-order · ${lead}` : 'Pre-order' };
+  }
   return null;
 }
 
@@ -216,7 +217,11 @@ export function ProductCard({
           />
         </div>
         <div className="min-w-0">
-          {status ? <p className="truncate text-small text-ink-soft">{status.text}</p> : null}
+          {status ? (
+            <p data-card-status="" className="line-clamp-2 text-small text-ink-soft">
+              {status.text}
+            </p>
+          ) : null}
         </div>
       </Link>
       <HeartButton productId={card.id} name={card.name} />

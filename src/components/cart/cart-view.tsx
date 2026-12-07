@@ -19,6 +19,7 @@ import { Icon } from '@/components/ui/icon';
 import { announce } from '@/lib/announce';
 import type { CartView as View, IssueView, LineView } from '@/lib/cart/model';
 import { formatPaise, plural } from '@/lib/format/number';
+import { leadTimeText } from '@/lib/product/display';
 import { CART_PATH, CHECKOUT_PAGE_LIVE, CHECKOUT_PATH, productPath } from '@/lib/urls';
 
 /** The browser side of the actions loads on the first one (`src/lib/cart/runtime.ts`). */
@@ -370,9 +371,7 @@ function Line({
             {line.madeToOrder ? (
               <p className="mt-1 text-small text-walnut">
                 Made to order
-                {line.leadTimeDays
-                  ? ` · ships in about ${plural(line.leadTimeDays, { one: 'day', other: 'days' })}`
-                  : ''}
+                {line.leadTimeDays ? ` · ready to ship in ${leadTimeText(line.leadTimeDays)}` : ''}
               </p>
             ) : null}
           </div>

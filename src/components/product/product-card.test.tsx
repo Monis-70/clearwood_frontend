@@ -19,9 +19,16 @@ describe('card v2 rules (03B T3)', () => {
       'Only a few left',
     );
     expect(statusOf(productCard({ isMadeToOrder: true, leadTimeDays: 21 }))?.text).toBe(
-      'Made to order · ships in ~21 days',
+      'Made to order · about 3 weeks',
     );
-    expect(statusOf(productCard({ stockStatus: 'PREORDER' }))?.kind).toBe('pre-order');
+    // 14A (UX_AUDIT_14 F6): the panel's lead-time words, in a card's short form.
+    expect(statusOf(productCard({ isMadeToOrder: true, leadTimeDays: 10 }))?.text).toBe(
+      'Made to order · about 10 days',
+    );
+    expect(statusOf(productCard({ stockStatus: 'PREORDER', leadTimeDays: 10 }))?.text).toBe(
+      'Pre-order · about 10 days',
+    );
+    expect(statusOf(productCard({ stockStatus: 'PREORDER' }))?.text).toBe('Pre-order');
     expect(statusOf(productCard())).toBeNull();
   });
 

@@ -45,8 +45,9 @@ test.describe('the cart without JavaScript', () => {
       'noindex, nofollow',
     );
     await expect(line(page, 'Fixture lounge chair')).toContainText('Walnut · Linen');
+    // 14A (UX_AUDIT_14 F6): the product page's lead-time words (21 days is "about 3 weeks").
     await expect(line(page, 'Fixture sofa')).toContainText(
-      'Made to order · ships in about 21 days',
+      'Made to order · ready to ship in about 3 weeks',
     );
     await expect(summaryRow(page, 'subtotal')).toHaveText('₹93,499');
     await expect(summaryRow(page, 'delivery')).toHaveText('₹1,596');

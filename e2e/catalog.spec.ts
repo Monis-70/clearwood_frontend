@@ -362,6 +362,26 @@ test.describe('listing quality', () => {
     expect(await axe(page)).toEqual([]);
   });
 
+  test('@mobile at 320 a card says its status whole, on two lines at most (UX_AUDIT_14 F6)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('/fixture-seating');
+    const statuses = page.locator('[data-card-status]');
+    await expect(
+      statuses.filter({ hasText: 'Made to order · about 3 weeks' }).first(),
+    ).toBeVisible();
+    const cut = await statuses.evaluateAll((nodes) =>
+      nodes
+        .filter(
+          (node) =>
+            node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1,
+        )
+        .map((node) => node.textContent),
+    );
+    expect(cut).toEqual([]);
+  });
+
   test('@mobile applied filters and "Clear all" are 44 px touch targets (UX_AUDIT_14 F2)', async ({
     page,
   }) => {
