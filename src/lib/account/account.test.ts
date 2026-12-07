@@ -60,6 +60,10 @@ describe('safeNext (lead decision 2)', () => {
     ['malformed encoding', '/cart%E0%A4%A'],
     ['too long', `/${'a'.repeat(512)}`],
     ['back into sign-in', '/account/login?next=/cart'],
+    // 13A (D79): the page after closing an account would greet a signed-in shopper with "Your
+    // account is closed" and clear their hints.
+    ['the closed-account page', '/account/closed'],
+    ['the closed-account page, encoded', '/account/%63losed?x=1'],
   ])('refuses %s', (_label, value) => {
     expect(safeNext(value)).toBe('/account');
   });
