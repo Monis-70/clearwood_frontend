@@ -23,7 +23,9 @@ export default defineConfig({
   // only queue behind it, and the slower hydration that follows races tests that act right after
   // a page load. On a busy, shared machine run `npm run e2e -- --workers=2` (12A ran so, beside
   // the backend's suite). A long walk is split into tests that run side by side rather than given
-  // more time: one keeps `test.slow()`, with its cause written beside it.
+  // more time: one keeps `test.slow()`, with its cause written beside it. The keyboard journeys
+  // (14A Q3) are the exception: a journey walked a key press at a time cannot be split, so their
+  // describe gives each 90 s (written beside it).
   workers: 4,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
