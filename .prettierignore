@@ -1,6 +1,7 @@
 .next
 .next-e2e
 .next-dev-e2e
+.next-seo
 out
 node_modules
 coverage

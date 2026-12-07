@@ -96,6 +96,7 @@ export default defineConfig([
     '.next/**',
     '.next-e2e/**',
     '.next-dev-e2e/**',
+    '.next-seo/**',
     'out/**',
     'coverage/**',
     'playwright-report/**',
