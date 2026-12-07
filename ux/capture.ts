@@ -224,7 +224,8 @@ export function audit(deep: boolean) {
       parentText.length > nameOf(node).length + 12;
     const input = node as HTMLInputElement;
     const choice = input.type === 'checkbox' || input.type === 'radio';
-    if ((width < 44 || height < 44) && !inline && !choice) {
+    // Half a pixel of tolerance: a 44 px control often measures 43.99 after sub-pixel layout.
+    if ((width < 43.5 || height < 43.5) && !inline && !choice) {
       small.push({
         tag: node.tagName.toLowerCase(),
         text: nameOf(node),
