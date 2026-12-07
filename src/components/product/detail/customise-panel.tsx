@@ -34,7 +34,7 @@ export default function CustomisePanel({
         Customise this
       </h2>
       <p className="mt-1 text-small text-ink-soft">
-        Want a different size, wood or fabric? Talk to our workshop.
+        Want a different size, wood or fabric? Our workshop can make it.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {whatsapp ? (
@@ -44,7 +44,7 @@ export default function CustomisePanel({
             rel="noopener noreferrer"
             className={buttonClasses({ variant: 'secondary', size: 'compact' })}
           >
-            WhatsApp the workshop
+            WhatsApp us
           </a>
         ) : null}
         {phone ? (
@@ -59,7 +59,7 @@ export default function CustomisePanel({
             context={{ productSlug: data.slug, message }}
             className={buttonClasses({ variant: 'quiet', size: 'compact' })}
           >
-            Send a request
+            Enquire now
           </EnquiryButton>
         ) : null}
       </div>

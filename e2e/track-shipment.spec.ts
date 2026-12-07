@@ -90,7 +90,7 @@ test.describe('tracking a shipment without JavaScript', () => {
 
     await track(page, 'UNAVAILABLE');
     await expect(formProblem(page)).toHaveText(
-      "Something went wrong on our side. It isn't you. Please try again in a moment.",
+      'Something went wrong on our side. It isn’t you. Please try again in a moment.',
     );
   });
 });

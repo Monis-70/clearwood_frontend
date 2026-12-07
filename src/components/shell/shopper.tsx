@@ -126,7 +126,8 @@ export function attachShopper(header: HTMLElement, router: Router): () => void {
   const toggle = async (button: HTMLButtonElement) => {
     const productId = button.dataset.heart ?? '';
     if (!productId || busy.has(productId)) return;
-    const name = (button.getAttribute('aria-label') ?? '').replace(/^Save /, '');
+    // The piece's own name (the button's label is a sentence around it, which copy may change).
+    const name = button.dataset.heartName ?? '';
     const saving = button.getAttribute('aria-pressed') !== 'true';
     busy.add(productId);
     hearts(productId).forEach((heart) => heart.setAttribute('aria-busy', 'true'));

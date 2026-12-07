@@ -22,25 +22,32 @@ describe('describeError', () => {
     [400, 'VALIDATION_ERROR', 'validation', 'fix-fields', 'Please check the highlighted details'],
     [422, 'VALIDATION_ERROR', 'validation', 'fix-fields', 'Please check the highlighted details'],
     [401, 'UNAUTHENTICATED', 'unauthenticated', 'sign-in', 'Please sign in again'],
-    [403, 'FORBIDDEN', 'forbidden', 'go-back', "You don't have access to this"],
-    [404, 'NOT_FOUND', 'not-found', 'not-found', "We couldn't find that"],
+    [403, 'FORBIDDEN', 'forbidden', 'go-back', 'You don’t have access to this'],
+    [404, 'NOT_FOUND', 'not-found', 'not-found', 'We couldn’t find that'],
     [409, 'CONFLICT', 'conflict', 'refresh', 'This changed while you were here'],
-    [413, 'PAYLOAD_TOO_LARGE_PROXY', 'too-large', 'fix-fields', 'That file is too large'],
+    [
+      413,
+      'PAYLOAD_TOO_LARGE_PROXY',
+      'too-large',
+      'fix-fields',
+      'That was too much to send at once',
+    ],
     [
       415,
       'UNSUPPORTED_MEDIA_TYPE',
       'unsupported-type',
       'fix-fields',
-      "That file type isn't supported",
+      'That file type isn’t supported',
     ],
-    [429, 'RATE_LIMITED', 'rate-limited', 'wait', 'Too many requests'],
+    // 14A (docs/COPY_GLOSSARY.md): one sentence for a limit, wherever it is met.
+    [429, 'RATE_LIMITED', 'rate-limited', 'wait', 'That was a lot of tries in a minute'],
     [500, 'INTERNAL_ERROR', 'server', 'retry', 'Something went wrong on our side'],
     [502, 'UPSTREAM_UNAVAILABLE', 'server', 'retry', 'Something went wrong on our side'],
     [503, 'UPSTREAM_UNAVAILABLE', 'server', 'retry', 'Something went wrong on our side'],
     [504, 'GATEWAY_TIMEOUT', 'timeout', 'retry', 'This is taking longer than usual'],
     [0, 'TIMEOUT', 'timeout', 'retry', 'This is taking longer than usual'],
     [0, 'NETWORK_ERROR', 'server', 'retry', 'Something went wrong on our side'],
-    [0, 'OFFLINE', 'offline', 'wait-for-connection', "You're offline"],
+    [0, 'OFFLINE', 'offline', 'wait-for-connection', 'You’re offline'],
   ])('%i %s → %s / %s', (status, code, kind, action, title) => {
     const described = describeError(make(status, code));
     expect(described).toMatchObject({ kind, action, title });
@@ -84,7 +91,7 @@ describe('describeError', () => {
       }),
     );
     expect(described.fields).toEqual({
-      email: "This doesn't look right.",
+      email: 'This doesn’t look right.',
       phone: 'Please check this.',
       name: 'Please check this.',
     });

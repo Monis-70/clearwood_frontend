@@ -25,8 +25,6 @@ export interface EnquiryContext {
   message?: string;
 }
 
-const RATE_LIMITED = "We've had a lot of enquiries in the last minute — please try again shortly.";
-
 const FIELDS = [
   'formKey',
   'name',
@@ -106,8 +104,8 @@ const resolver: typeof checkForm = async (values, context, options) => {
 
 const FIELD_MESSAGES: Partial<Record<Field, string>> = {
   name: 'Please tell us your name.',
-  email: 'Please check this email address.',
-  phone: 'Give an email address or a phone number so we can reply.',
+  email: 'Please check this email.',
+  phone: 'Give an email or a mobile number so we can reply.',
   pincode: 'Enter a 6-digit pincode.',
   quantity: 'Enter a whole number of pieces, like 12.',
   budgetRupees: 'Enter an amount in rupees, like 50000.',
@@ -208,9 +206,11 @@ export function useEnquiryForm(formKey: string, context?: EnquiryContext) {
         }
       }
       setProblem(
-        described.kind === 'rate-limited'
-          ? RATE_LIMITED
-          : `${described.title}. ${described.message}${described.reference ? ` Reference: ${described.reference}` : ''}`,
+        `${described.title}. ${described.message}${
+          described.reference && described.kind !== 'rate-limited'
+            ? ` Reference: ${described.reference}`
+            : ''
+        }`,
       );
     }
   });
@@ -261,7 +261,7 @@ export function EnquiryFormBody({ form }: { form: ReturnType<typeof useEnquiryFo
         {...register('name')}
       />
       <TextField
-        label="Phone"
+        label="Mobile number"
         type="tel"
         inputMode="tel"
         autoComplete="tel"
@@ -276,7 +276,7 @@ export function EnquiryFormBody({ form }: { form: ReturnType<typeof useEnquiryFo
         inputMode="email"
         autoComplete="email"
         enterKeyHint="next"
-        optionalLabel="(optional if you gave a phone)"
+        optionalLabel="(optional if you gave a mobile number)"
         error={message('email')}
         {...register('email')}
       />

@@ -85,7 +85,7 @@ function PriceBlock({ note }: { note: string | null }) {
       ) : null}
       {status === 'failed' ? (
         <p role="alert" className="mt-1 text-small text-danger">
-          We couldn&apos;t load the price for this choice.{' '}
+          We couldn&rsquo;t load the price for this choice.{' '}
           <button
             type="button"
             onClick={retry}

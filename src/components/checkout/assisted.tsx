@@ -59,7 +59,7 @@ export function AssistedPanel({
             context={message ? { message } : undefined}
             className={buttonClasses({ variant: 'secondary' })}
           >
-            Send us an enquiry
+            Enquire now
           </EnquiryButton>
         ) : null}
         {!settings.whatsapp && !settings.phone && settings.email ? (

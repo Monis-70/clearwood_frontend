@@ -10,8 +10,8 @@ import type { PanelReason } from './model';
 export const CHECKOUT_PROBLEM = {
   invalid: 'Please check the details below and try again.',
   contact:
-    'Please give an email address and a 10-digit mobile number, so we can reach you about your order.',
-  'not-serviceable': 'We don’t deliver to this pincode yet. Talk to us and we’ll find a way.',
+    'Please give an email and a 10-digit mobile number, so we can reach you about your order.',
+  'not-serviceable': 'We don’t deliver to this pincode yet. Please contact us and we’ll help.',
   'address-missing': 'That address is no longer in your address book. Please choose another.',
   'address-limit':
     'Your address book is full. Please choose a saved address, or remove one in your account.',

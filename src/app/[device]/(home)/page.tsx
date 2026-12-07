@@ -126,7 +126,7 @@ async function FallbackHome({ description }: { description: string | null }) {
                   title={enquiry.label}
                   className={buttonClasses({ variant: 'secondary' })}
                 >
-                  Talk to our workshop
+                  Enquire now
                 </EnquiryButton>
               ) : null}
             </div>

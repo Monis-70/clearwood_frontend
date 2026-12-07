@@ -31,7 +31,7 @@ const ROW =
   'flex min-h-13 w-full items-center justify-between gap-3 px-5 text-left text-body text-ink hover:bg-cream';
 
 const UTILITIES = [
-  { href: '/track-order', label: 'Track order', icon: Truck },
+  { href: '/track-order', label: 'Track an order', icon: Truck },
   { href: '/help', label: 'Help', icon: CircleHelp },
   { href: '/account', label: 'Account', icon: User },
   { href: '/wishlist', label: 'Wishlist', icon: Heart },

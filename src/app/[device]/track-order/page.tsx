@@ -39,7 +39,7 @@ export default async function TrackOrderPage({ searchParams }: PageProps<'/[devi
       <div className="max-w-(--cw-prose)">
         <h1 className="font-display text-h1 text-ink">Track an order</h1>
         <p className="mt-3 text-body-lg text-ink-soft">
-          Enter your order number and the email address or mobile number you ordered with.
+          Enter your order number and the email or mobile number you ordered with.
         </p>
       </div>
       <div className="mt-8">

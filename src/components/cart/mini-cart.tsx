@@ -69,7 +69,7 @@ export function cartProblem(error: unknown): string {
       return 'Your cart changed in another tab. Here it is as it is now.';
     }
     if (error.status === 400 || error.status === 409 || error.status === 422) {
-      return "We couldn't add that quantity. Please try a smaller number.";
+      return 'We couldn’t add that quantity. Please try a smaller number.';
     }
   }
   const described = describeError(error);

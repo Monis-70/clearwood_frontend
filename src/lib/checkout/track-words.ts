@@ -30,7 +30,7 @@ export const TRACK_WORDS = {
   failed: 'We couldn’t look that up just now. Please try again in a moment.',
   expired: 'That answer is no longer here. Please look your order up again.',
   orderNumber: 'Please enter the order number from your confirmation, like CW/2026-27/000123.',
-  contact: 'Please enter the email address or the 10-digit mobile number you ordered with.',
+  contact: 'Please enter the email or the 10-digit mobile number you ordered with.',
 } as const;
 
 export function trackMessage(state: TrackState): string | null {

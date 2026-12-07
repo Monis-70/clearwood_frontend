@@ -16,7 +16,7 @@ type Result =
 
 function describe(result: ServiceabilityResult, madeToOrder: boolean): string[] {
   if (!result.isServiceable) {
-    return [`We don't deliver to ${result.pincode} yet. Call or WhatsApp us and we'll help.`];
+    return [`We don’t deliver to ${result.pincode} yet. Call or WhatsApp us and we’ll help.`];
   }
   const place = result.city ? ` to ${result.city}` : '';
   const { etaMinDays: min, etaMaxDays: max } = result;
@@ -101,7 +101,7 @@ export default function DeliveryLive({
         result?.kind === 'invalid' ? (
           <p className="text-danger">Please enter a 6-digit pincode, for example 560034.</p>
         ) : result?.kind === 'failed' ? (
-          <p className="text-danger">We couldn&apos;t check that pincode. Please try again.</p>
+          <p className="text-danger">We couldn&rsquo;t check that pincode. Please try again.</p>
         ) : result?.kind === 'ok' ? (
           describe(result.data, madeToOrder).map((line) => (
             <p key={line} className={result.data.isServiceable ? 'text-ink' : 'text-ink-soft'}>

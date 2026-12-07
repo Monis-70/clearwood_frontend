@@ -27,7 +27,7 @@ async function sendEnquiry(contact: EnquiryContact) {
     </EnquiryContactProvider>,
   );
   await user.type(screen.getByLabelText('Name'), 'A Shopper');
-  await user.type(screen.getByLabelText(/^Phone/), '+91 00000 00000');
+  await user.type(screen.getByLabelText(/^Mobile number/), '+91 00000 00000');
   await user.click(screen.getByRole('button', { name: 'Send enquiry' }));
   return screen.findByText('Thank you — our workshop will contact you soon.');
 }
@@ -95,7 +95,7 @@ describe('EnquiryDialog fields', () => {
       </EnquiryContactProvider>,
     );
     await user.type(screen.getByLabelText('Name'), 'A Shopper');
-    await user.type(screen.getByLabelText(/^Phone/), '+91 00000 00000');
+    await user.type(screen.getByLabelText(/^Mobile number/), '+91 00000 00000');
     await user.click(screen.getByText('Buying for a business?'));
     const quantity = screen.getByLabelText(/^Quantity/);
     const budget = screen.getByLabelText(/^Budget/);

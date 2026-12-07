@@ -119,12 +119,12 @@ const COPY: Record<ErrorKind, { title: string; message: string; action: Recovery
     action: 'sign-in',
   },
   forbidden: {
-    title: "You don't have access to this",
-    message: "This isn't available to your account.",
+    title: 'You don’t have access to this',
+    message: 'This isn’t available to your account.',
     action: 'go-back',
   },
   'not-found': {
-    title: "We couldn't find that",
+    title: 'We couldn’t find that',
     message: 'It may have moved or is no longer available.',
     action: 'not-found',
   },
@@ -133,24 +133,27 @@ const COPY: Record<ErrorKind, { title: string; message: string; action: Recovery
     message: 'Refresh to see the latest details.',
     action: 'refresh',
   },
+  // 14A Q6: the storefront sends no files; a form's text is what could be too much (a read's 413
+  // is a proxy's failure, said as our side's: `kindOf`).
   'too-large': {
-    title: 'That file is too large',
-    message: 'Please choose a smaller file.',
+    title: 'That was too much to send at once',
+    message: 'Please shorten it and try again.',
     action: 'fix-fields',
   },
   'unsupported-type': {
-    title: "That file type isn't supported",
+    title: 'That file type isn’t supported',
     message: 'Please choose a different file.',
     action: 'fix-fields',
   },
+  // 14A (docs/COPY_GLOSSARY.md): the limit in the words every flow uses (BC-32's).
   'rate-limited': {
-    title: 'Too many requests',
+    title: 'That was a lot of tries in a minute',
     message: 'Please wait a moment and try again.',
     action: 'wait',
   },
   server: {
     title: 'Something went wrong on our side',
-    message: "It isn't you. Please try again in a moment.",
+    message: 'It isn’t you. Please try again in a moment.',
     action: 'retry',
   },
   timeout: {
@@ -159,8 +162,8 @@ const COPY: Record<ErrorKind, { title: string; message: string; action: Recovery
     action: 'retry',
   },
   offline: {
-    title: "You're offline",
-    message: "We'll carry on as soon as your connection is back.",
+    title: 'You’re offline',
+    message: 'We’ll carry on as soon as your connection is back.',
     action: 'wait-for-connection',
   },
 };
@@ -169,7 +172,7 @@ const COPY: Record<ErrorKind, { title: string; message: string; action: Recovery
 const FIELD_COPY: Record<string, string> = {
   too_small: 'This is too short.',
   too_big: 'This is too long.',
-  invalid_string: "This doesn't look right.",
+  invalid_string: 'This doesn’t look right.',
   invalid_type: 'Please fill this in.',
   invalid_enum_value: 'Please choose one of the options.',
   custom: 'Please check this.',

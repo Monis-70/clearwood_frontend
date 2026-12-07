@@ -133,7 +133,7 @@ test.describe('product page: options, price and availability', () => {
     guard.allow(/status of 500/);
     await page.goto(PDP);
     await page.getByRole('radio', { name: /^Oak/ }).click();
-    await expect(page.getByText("We couldn't load the price for this choice.")).toBeVisible();
+    await expect(page.getByText('We couldn’t load the price for this choice.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
     await expect(addButton(page)).toHaveAttribute('aria-disabled', 'true');
     await expect(page.locator('body')).not.toContainText(/raw backend text|INTERNAL_ERROR/);
@@ -236,7 +236,7 @@ test.describe('product page: gallery, details and delivery', () => {
     await expect(form.getByText('Delivers to Fixture City in 3–6 days.')).toBeVisible();
     await field.fill('999999');
     await page.getByRole('button', { name: 'Check', exact: true }).click();
-    await expect(form.getByText("We don't deliver to 999999 yet.", { exact: false })).toBeVisible();
+    await expect(form.getByText('We don’t deliver to 999999 yet.', { exact: false })).toBeVisible();
   });
 });
 
@@ -297,7 +297,7 @@ test.describe('product page: cart, customise and the phone bar', () => {
   }) => {
     await page.goto('/products/fixture-card-6');
     const panel = page.getByRole('region', { name: 'Customise this' });
-    const whatsapp = panel.getByRole('link', { name: 'WhatsApp the workshop' });
+    const whatsapp = panel.getByRole('link', { name: 'WhatsApp us' });
     const href = decodeURIComponent((await whatsapp.getAttribute('href')) ?? '');
     expect(href).toContain('https://wa.me/910000000000?text=');
     expect(href).toContain('Fixture sofa (3-seater)');

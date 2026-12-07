@@ -89,7 +89,7 @@ export default async function RegisterPage({
           <Checkbox name="marketingOptIn" label="Tell me about new pieces and offers by email" />
         </fieldset>
         <button type="submit" className={buttonClasses({ variant: 'primary' })}>
-          Create account
+          Create an account
         </button>
       </ActionForm>
       <p className="mt-8 border-t border-line pt-6 text-body text-ink-soft">

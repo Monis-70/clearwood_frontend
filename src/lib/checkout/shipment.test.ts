@@ -127,7 +127,7 @@ describe('the shipment words (13A, D80)', () => {
       text: 'That was a lot of tries in a minute. Please wait a moment and try again.',
     });
     expect(unavailableWords(new Error('boom'))).toBe(
-      "Something went wrong on our side. It isn't you. Please try again in a moment.",
+      'Something went wrong on our side. It isn’t you. Please try again in a moment.',
     );
   });
 });
@@ -194,7 +194,7 @@ describe('shipmentState: the page’s one read (13A, D80, D81)', () => {
     const down = {
       kind: 'failed',
       awb: 'FX404',
-      message: "Something went wrong on our side. It isn't you. Please try again in a moment.",
+      message: 'Something went wrong on our side. It isn’t you. Please try again in a moment.',
     };
     expect(await shipmentState('FX404')).toEqual(down);
     expect(await shipmentState('FX404')).toEqual(down);

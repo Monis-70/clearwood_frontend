@@ -40,9 +40,9 @@ export const ACCOUNT_PROBLEM = {
   'rate-limited': 'That was a lot of tries in a minute. Please wait a moment and try again.',
   exists:
     'We couldn’t create an account with those details. If you already have one, please sign in instead.',
-  'contact-taken': 'We couldn’t save that email or phone number. Please check it, or use another.',
+  'contact-taken': 'We couldn’t save that email or mobile number. Please check it, or use another.',
   'password-weak':
-    'Please choose a stronger password: at least 10 characters, not a common password, and not your email or phone number.',
+    'Please choose a stronger password: at least 10 characters, not a common password, and not your email or mobile number.',
   // A-001 (backend `dcd74fa`): the register form always sends a password; said if it ever doesn't.
   'password-required': 'Please choose a password to create your account.',
   // A-001: a new email or mobile number needs a code sent to it (12B-1).
@@ -87,7 +87,7 @@ export const isAccountProblem = (value: unknown): value is AccountProblem =>
 
 /** The API's password rule (backend `password.service.ts:117-152`), said before submitting. */
 export const PASSWORD_RULE =
-  'At least 10 characters. Not a common password, and not your email or phone number.';
+  'At least 10 characters. Not a common password, and not your email or mobile number.';
 
 /**
  * A problem in words, with the API's own number where it gave one: the address limit, or how
@@ -261,12 +261,12 @@ export const SESSIONS_FORM = 'sessions';
 /** BC-29 (backend `657f09d`): closing the account, in the handoff's words (and two of ours). */
 export const CLOSE_WORDS = {
   explain:
-    'Closing your account signs you out everywhere and erases your name, email, phone number, password, addresses, wishlist and cart. Your past orders and their invoices are kept, as Indian tax law requires. This can’t be undone.',
+    'Closing your account signs you out everywhere and erases your name, email, mobile number, password, addresses, wishlist and cart. Your past orders and their invoices are kept, as Indian tax law requires. This can’t be undone.',
   /** "Your account is closed." is the page's heading; this follows it. */
   thanks: 'Thank you for shopping with ClearWood.',
   /** Ours (the lead's 12B): what was removed and what was kept, said once it is done. */
   erased:
-    'We’ve erased your name, email, phone number, password, addresses, wishlist and cart. Your past orders and their invoices are kept, as Indian tax law requires.',
+    'We’ve erased your name, email, mobile number, password, addresses, wishlist and cart. Your past orders and their invoices are kept, as Indian tax law requires.',
 } as const;
 
 /** BC-29: the code step of the close page (`?step=code`), and its notice (`?done=close-code`). */

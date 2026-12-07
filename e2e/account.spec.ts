@@ -106,7 +106,7 @@ test.describe('sign-in and the account without JavaScript', () => {
     await page.getByLabel('Full name', { exact: true }).fill('Asha Again');
     await page.getByLabel('Email', { exact: true }).fill(ASHA.email);
     await page.getByLabel('Password', { exact: true }).fill(NEW_PASSWORD);
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByRole('button', { name: 'Create an account' }).click();
     await expect(page).toHaveURL(/\/account\/register\?problem=exists$/);
     await expect(problem(page, 'register')).toHaveText(
       'We couldn’t create an account with those details. If you already have one, please sign in instead.',
@@ -116,7 +116,7 @@ test.describe('sign-in and the account without JavaScript', () => {
       .getByLabel('Email', { exact: true })
       .fill(`e2e-${Date.now().toString(36)}@example.com`);
     await page.getByLabel('Password', { exact: true }).fill('password123');
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByRole('button', { name: 'Create an account' }).click();
     await expect(page).toHaveURL(/problem=password-weak&field=password$/);
     // The field to fix is marked, points at the message and has the keyboard.
     const password = page.getByLabel('Password', { exact: true });
@@ -128,7 +128,7 @@ test.describe('sign-in and the account without JavaScript', () => {
       .getByLabel('Email', { exact: true })
       .fill(`e2e-${Date.now().toString(36)}k@example.com`);
     await password.fill(NEW_PASSWORD);
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByRole('button', { name: 'Create an account' }).click();
     await expect(page).toHaveURL(/\/account\?welcome=new$/);
     await expect(notice(page)).toHaveText('Welcome to ClearWood. Your account is ready.');
   });
@@ -343,7 +343,7 @@ test.describe('sign-in and the account without JavaScript', () => {
     await signIn(page, shopper, '/account/security');
     const section = page.locator('[data-close-section]');
     await expect(section).toContainText(
-      'Closing your account signs you out everywhere and erases your name, email, phone number, password, addresses, wishlist and cart. Your past orders and their invoices are kept, as Indian tax law requires. This can’t be undone.',
+      'Closing your account signs you out everywhere and erases your name, email, mobile number, password, addresses, wishlist and cart. Your past orders and their invoices are kept, as Indian tax law requires. This can’t be undone.',
     );
     await section.getByRole('link', { name: 'Close my account' }).click();
     await expect(page).toHaveURL(/\/account\/security\/close$/);
@@ -369,7 +369,7 @@ test.describe('sign-in and the account without JavaScript', () => {
     const closed = page.locator('[data-account-closed] p');
     await expect(closed.nth(0)).toHaveText('Thank you for shopping with ClearWood.');
     await expect(closed.nth(1)).toHaveText(
-      'We’ve erased your name, email, phone number, password, addresses, wishlist and cart. Your past orders and their invoices are kept, as Indian tax law requires.',
+      'We’ve erased your name, email, mobile number, password, addresses, wishlist and cart. Your past orders and their invoices are kept, as Indian tax law requires.',
     );
     // Signed out here, and the old details sign nobody in.
     expect(await cookie(page.context(), 'cw_cus_at')).toBeNull();

@@ -65,7 +65,7 @@ test.describe('the assisted-order enquiry (BC-35)', () => {
     await guestReview(page);
     const panel = page.locator('[data-assisted-panel]');
     await expect(panel).toHaveAttribute('data-assisted-panel', 'limit');
-    await panel.getByRole('button', { name: 'Send us an enquiry' }).click();
+    await panel.getByRole('button', { name: 'Enquire now' }).click();
     const dialog = page.getByRole('dialog', { name: 'Complete your order with us' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel('Message')).toHaveValue(/1 × Fixture sofa/);

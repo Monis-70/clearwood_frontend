@@ -8,7 +8,7 @@ import type { NavEntry } from '@/lib/navigation';
 
 export { telHref, whatsappHref };
 
-/** §5.2 utility bar (≥ 1024 only): TOP_BAR items left; phone, WhatsApp, Track order right. */
+/** §5.2 utility bar (≥ 1024 only): TOP_BAR items left; phone, WhatsApp, Track an order right. */
 export function UtilityBar({
   items,
   phone,
@@ -77,7 +77,7 @@ export function UtilityBar({
               prefetch={false}
               className="cw-hit inline-flex h-10 items-center hover:text-ink"
             >
-              Track order
+              Track an order
             </Link>
           </li>
         </ul>

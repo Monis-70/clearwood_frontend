@@ -109,7 +109,7 @@ function MegaPanel({
             title={enquiry.label}
             className={buttonClasses({ variant: 'secondary', size: 'compact' })}
           >
-            Talk to our workshop
+            Enquire now
           </EnquiryButton>
         </div>
       ) : null}

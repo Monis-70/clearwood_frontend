@@ -615,7 +615,8 @@ test.describe('hearts and the wishlist', () => {
     await page.goto('/fixture-seating');
     const heart = page.locator('button[data-heart]').first();
     await expect(heart).toBeVisible();
-    const name = (await heart.getAttribute('aria-label'))?.replace(/^Save /, '') ?? '';
+    const name =
+      (await heart.getAttribute('aria-label'))?.replace(/^Save (.+) to your wishlist$/, '$1') ?? '';
     await expect(page.locator('a[data-search-trigger][aria-haspopup="dialog"]')).toBeVisible();
     expect(calls('GET', /\/api\/v1\/wishlists$/)).toBe(0);
     await heart.click();
@@ -645,7 +646,7 @@ test.describe('hearts and the wishlist', () => {
     await page.goto('/products/fixture-card-6');
     const heart = page.locator('.cw-pdp-panel button[data-heart]');
     await expect(heart).toBeVisible();
-    await expect(heart).toHaveAccessibleName('Save Fixture sofa');
+    await expect(heart).toHaveAccessibleName('Save Fixture sofa to your wishlist');
     // The hearts are wired with the header's lazy chunk (`attachHeader`): a click before it lands
     // is the browser's alone (12B: a pass under load clicked first).
     await expect(page.locator('a[data-search-trigger][aria-haspopup="dialog"]')).toBeVisible();
