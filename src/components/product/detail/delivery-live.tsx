@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
 import type { ServiceabilityResult } from '@shared/types/pricing';
 
@@ -74,11 +74,15 @@ export default function DeliveryLive({
     }
   };
 
+  useLayoutEffect(() => {
+    // The first tap or focus on the server's field is what loaded this, and it may have replaced
+    // that field: hand over in the same task as the swap, before a key press can reach the page.
+    restoreTouchedFocus(field.current);
+  }, []);
+
   useEffect(() => {
     // Hydrated: from here on, Check works (tests wait for this; no state, so no extra render).
     field.current?.form?.setAttribute('data-ready', '');
-    // The first tap or focus on the server's field is what loaded this; it may have replaced it.
-    restoreTouchedFocus(field.current);
     const saved = rememberedPincode();
     if (!saved || !isPincode(saved) || !field.current) return;
     if (!field.current.value) field.current.value = saved;

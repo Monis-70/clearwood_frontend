@@ -42,6 +42,37 @@ const price = (page: Page) => page.locator('.cw-pdp-panel [aria-busy] > p').firs
 const addButton = (page: Page) =>
   page.locator('[data-main-action]').getByRole('button', { name: 'Add to cart' });
 
+/**
+ * UX_AUDIT_14 F12: watches the delivery field for being replaced while its live check loads, and
+ * notes where the keyboard is the moment it is. A MutationObserver runs before anything else can
+ * (a key press), so a field that took over only later would lose what was typed in between.
+ */
+async function watchDeliverySwap(page: Page) {
+  // React's streamed segments are revealed first: that swap belongs to the page's loading.
+  await page.waitForFunction(() => !document.querySelector('div[hidden][id^="S:"]'));
+  await page.evaluate(() => {
+    const old = document.querySelector<HTMLInputElement>(
+      'form[data-delivery] input[name="pincode"]',
+    );
+    const probe = window as typeof window & { __cwSwap?: Promise<string> };
+    probe.__cwSwap = new Promise((resolve) => {
+      const observer = new MutationObserver(() => {
+        if (!old || old.isConnected) return;
+        observer.disconnect();
+        const now = document.activeElement;
+        resolve(now instanceof HTMLInputElement && now.id === old.id ? 'its field' : 'the page');
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+  });
+}
+
+const deliverySwap = (page: Page) =>
+  page.evaluate(() => {
+    const probe = window as typeof window & { __cwSwap?: Promise<string> };
+    return Promise.race([probe.__cwSwap, Promise.resolve('no swap')]);
+  });
+
 test.describe('product page routing and SEO (fake API)', () => {
   test('renders on the server with an absolute canonical, Product + Offer and breadcrumbs', async ({
     page,
@@ -255,14 +286,36 @@ test.describe('product page: gallery, details and delivery', () => {
   }) => {
     await page.goto(PDP);
     const field = page.getByLabel('Check delivery to your pincode');
-    // The first focus loads the live check, which replaces the server's form, field and all.
+    // The first focus loads the live check, which hydrates the server's field where it is. On a
+    // phone the sticky bar's first render used to make React drop the server's form instead.
+    await watchDeliverySwap(page);
     await field.focus();
     await page.keyboard.type('5600');
     await expect(page.locator('form[data-delivery][data-ready]')).toBeAttached();
+    expect(await deliverySwap(page), 'the server’s field replaced').toBe('no swap');
     await expect(field).toBeFocused();
     await expect(field).toHaveValue('5600');
     await page.keyboard.type('34');
     await expect(field).toHaveValue('560034');
+  });
+
+  test('@mobile after a visit from a listing, the live check’s own field takes the keyboard as it replaces the form (UX_AUDIT_14 F12)', async ({
+    page,
+  }) => {
+    await page.goto('/fixture-seating');
+    await page.locator(`[data-product-card] > a[href^="${PDP}"]`).first().click();
+    await expect(page).toHaveURL(new RegExp(`${PDP}(\\?|$)`));
+    const field = page.getByLabel('Check delivery to your pincode');
+    await expect(field).toBeVisible();
+    // A client-side visit shows the form drawn on the server until the live check arrives and
+    // replaces it, field and all.
+    await watchDeliverySwap(page);
+    await field.focus();
+    await page.keyboard.type('5600');
+    await expect(page.locator('form[data-delivery][data-ready]')).toBeAttached();
+    expect(await deliverySwap(page), 'the keyboard as the field was replaced').toBe('its field');
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue('5600');
   });
 });
 

@@ -70,7 +70,8 @@ export function whenTouched(selector: string, now: boolean, ms = 4_000): Promise
  * field (the same id) takes over from the one whose touch or focus opened the gate: what the
  * shopper typed meanwhile (the replaced node still holds it), and the keyboard, if it fell to the
  * page with the old field. Else the first tap on a field closed a phone's keyboard and lost the
- * first digits.
+ * first digits. Call it from a layout effect: a passive one may run a task after the swap, and a
+ * key pressed in between reaches the page.
  */
 export function restoreTouchedFocus(field: HTMLInputElement | null): void {
   const old = touchedField;

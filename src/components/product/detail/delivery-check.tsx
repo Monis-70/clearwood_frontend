@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, type ReactNode } from 'react';
+import { memo, Suspense, type ReactNode } from 'react';
 
 import { gatedLazy, whenTouched } from '@/lib/lazy-hydrate';
 import { rememberedPincode } from '@/lib/preferences';
@@ -16,7 +16,13 @@ const DeliveryLive = gatedLazy(
   () => whenTouched('form[data-delivery]', Boolean(rememberedPincode())),
 );
 
-export function DeliveryCheck({
+/**
+ * Memoised (14A, UX_AUDIT_14 F12): until the live check has loaded, its boundary is the server's
+ * HTML, and an update reaching it makes React drop that HTML and render the boundary afresh, the
+ * field the shopper may be typing in included. The buy box re-renders for its own reasons (on a
+ * phone, the sticky bar appearing right after load), never with new props for this.
+ */
+export const DeliveryCheck = memo(function DeliveryCheck({
   formId,
   madeToOrder,
   fallback,
@@ -32,4 +38,4 @@ export function DeliveryCheck({
       <DeliveryLive formId={formId} madeToOrder={madeToOrder} typical={typical} />
     </Suspense>
   );
-}
+});
