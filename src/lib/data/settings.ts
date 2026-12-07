@@ -11,6 +11,7 @@ import {
 } from '@shared/schemas/cms';
 
 import { systemRoutes } from '@/lib/api/endpoints';
+import { isApiError } from '@/lib/api/errors';
 import { serverGet } from '@/lib/api/server';
 import { safeHref } from '@/lib/urls';
 
@@ -108,8 +109,17 @@ export function readSettings(input: unknown): SiteSettings {
   };
 }
 
-/** Cached for 300 s and tagged `settings` (RULES §8); deduplicated within a render. */
+/**
+ * Cached for 300 s and tagged `settings` (RULES §8); deduplicated within a render. When the API
+ * can't answer, no settings (every key unset, so whatever one switches on stays off): the shell's
+ * rule since Prompt 03, now every page's, so a page never fails for want of them (14A Q6, D88).
+ */
 export async function getSettings(): Promise<SiteSettings> {
-  const { data } = await serverGet<unknown>(systemRoutes.settings);
-  return readSettings(data);
+  try {
+    const { data } = await serverGet<unknown>(systemRoutes.settings);
+    return readSettings(data);
+  } catch (error) {
+    if (!isApiError(error)) throw error;
+    return readSettings(null);
+  }
 }

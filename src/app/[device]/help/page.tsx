@@ -2,8 +2,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { Container } from '@/components/layout/container';
+import { LoadProblem } from '@/components/layout/page-message';
 import { Breadcrumbs } from '@/components/seo/structured-data';
 import { getHelpOverview } from '@/lib/data/cms';
+import { getSettings } from '@/lib/data/settings';
+import { orUnavailable, UNAVAILABLE } from '@/lib/data/unavailable';
+import { pageOpenGraph } from '@/lib/open-graph';
 import { HELP_PATH, helpArticlePath, helpCategoryPath } from '@/lib/urls';
 
 /**
@@ -12,13 +16,37 @@ import { HELP_PATH, helpArticlePath, helpCategoryPath } from '@/lib/urls';
  */
 export const instant = false;
 
-export const metadata: Metadata = {
-  title: 'Help centre',
-  alternates: { canonical: HELP_PATH },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSettings();
+  return {
+    title: 'Help centre',
+    alternates: { canonical: HELP_PATH },
+    openGraph: pageOpenGraph({
+      title: 'Help centre',
+      description: settings.description,
+      path: HELP_PATH,
+      siteName: settings.name,
+    }),
+  };
+}
 
 export default async function HelpPage() {
-  const { categories, featured } = await getHelpOverview();
+  const overview = await orUnavailable(getHelpOverview(), 'help centre');
+  if (overview === UNAVAILABLE) {
+    return (
+      <Container className="pt-6 pb-(--cw-section-y)">
+        <Breadcrumbs
+          trail={[
+            { name: 'Home', path: '/' },
+            { name: 'Help centre', path: HELP_PATH },
+          ]}
+        />
+        <h1 className="mt-6 font-display text-h1 text-ink">Help centre</h1>
+        <LoadProblem what="the help centre" retry={HELP_PATH} className="mt-8 max-w-(--cw-prose)" />
+      </Container>
+    );
+  }
+  const { categories, featured } = overview;
   return (
     <Container className="pt-6 pb-(--cw-section-y)">
       <Breadcrumbs

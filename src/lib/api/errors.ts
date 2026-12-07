@@ -188,7 +188,7 @@ function kindOf(error: ApiError): ErrorKind {
   if (error.status === 403) return 'forbidden';
   if (error.status === 404) return 'not-found';
   if (error.status === 409) return 'conflict';
-  if (error.status === 413) return 'too-large';
+  if (error.status === 413) return error.method === 'GET' ? 'server' : 'too-large';
   if (error.status === 415) return 'unsupported-type';
   if (error.status === 429) return 'rate-limited';
   return 'server';

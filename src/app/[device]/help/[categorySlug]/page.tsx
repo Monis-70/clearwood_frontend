@@ -2,9 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { Container } from '@/components/layout/container';
+import { PageUnavailable } from '@/components/layout/page-message';
 import { Breadcrumbs } from '@/components/seo/structured-data';
 import { NotFoundPage } from '@/components/shell/not-found-content';
 import { getHelpCategory } from '@/lib/data/cms';
+import { getSettings } from '@/lib/data/settings';
+import { orUnavailable, UNAVAILABLE } from '@/lib/data/unavailable';
+import { pageOpenGraph } from '@/lib/open-graph';
+import { UNAVAILABLE_METADATA } from '@/lib/seo';
 import { HELP_PATH, helpArticlePath, helpCategoryPath } from '@/lib/urls';
 
 /** Prompt 07: one help category, its sub-topics and its articles (unknown slugs 404 in the proxy). */
@@ -14,21 +19,34 @@ export async function generateMetadata({
   params,
 }: PageProps<'/[device]/help/[categorySlug]'>): Promise<Metadata> {
   const { categorySlug } = await params;
-  const found = await getHelpCategory(categorySlug);
-  return found
-    ? {
-        title: found.category.name,
-        description: found.category.description ?? undefined,
-        alternates: { canonical: helpCategoryPath(found.category.slug) },
-      }
-    : {};
+  const [found, settings] = await Promise.all([
+    orUnavailable(getHelpCategory(categorySlug), 'help topic'),
+    getSettings(),
+  ]);
+  if (found === UNAVAILABLE) return UNAVAILABLE_METADATA;
+  if (!found) return {};
+  const description = found.category.description ?? null;
+  return {
+    title: found.category.name,
+    ...(description ? { description } : {}),
+    alternates: { canonical: helpCategoryPath(found.category.slug) },
+    openGraph: pageOpenGraph({
+      title: found.category.name,
+      description: description ?? settings.description,
+      path: helpCategoryPath(found.category.slug),
+      siteName: settings.name,
+    }),
+  };
 }
 
 export default async function HelpCategoryPage({
   params,
 }: PageProps<'/[device]/help/[categorySlug]'>) {
   const { categorySlug } = await params;
-  const found = await getHelpCategory(categorySlug);
+  const found = await orUnavailable(getHelpCategory(categorySlug), 'help topic');
+  if (found === UNAVAILABLE) {
+    return <PageUnavailable what="this help topic" retry={helpCategoryPath(categorySlug)} />;
+  }
   if (!found) return <NotFoundPage />;
   const { category, articles } = found;
   return (

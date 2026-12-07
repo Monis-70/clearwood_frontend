@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 
 import { CmsBlocks } from '@/components/cms/cms-blocks';
 import { Container } from '@/components/layout/container';
+import { PageUnavailable } from '@/components/layout/page-message';
 import { ResponsiveImage } from '@/components/media/responsive-image';
 import { Breadcrumbs } from '@/components/seo/structured-data';
 import { NotFoundPage } from '@/components/shell/not-found-content';
@@ -9,10 +10,12 @@ import { renders } from '@/lib/cms/blocks';
 import { cmsPageMetadata } from '@/lib/cms/seo';
 import { config } from '@/lib/config';
 import { getCmsPage } from '@/lib/data/cms';
+import { getSettings } from '@/lib/data/settings';
+import { orUnavailable, UNAVAILABLE } from '@/lib/data/unavailable';
 import { isDevice } from '@/lib/device';
 import { formatDate } from '@/lib/format';
 import { resolveImage } from '@/lib/media/resolve';
-import { isIndexable } from '@/lib/seo';
+import { isIndexable, UNAVAILABLE_METADATA } from '@/lib/seo';
 import { pagePath } from '@/lib/urls';
 
 /**
@@ -29,13 +32,24 @@ export async function generateMetadata({
   params,
 }: PageProps<'/[device]/pages/[slug]'>): Promise<Metadata> {
   const { device, slug } = await params;
-  const page = await getCmsPage(slug, deviceOf(device));
-  return page ? cmsPageMetadata(page, { indexable: isIndexable(), siteUrl: config.siteUrl }) : {};
+  const [page, settings] = await Promise.all([
+    orUnavailable(getCmsPage(slug, deviceOf(device)), 'page'),
+    getSettings(),
+  ]);
+  if (page === UNAVAILABLE) return UNAVAILABLE_METADATA;
+  return page
+    ? cmsPageMetadata(page, {
+        indexable: isIndexable(),
+        siteUrl: config.siteUrl,
+        siteName: settings.name,
+      })
+    : {};
 }
 
 export default async function CmsPageRoute({ params }: PageProps<'/[device]/pages/[slug]'>) {
   const { device, slug } = await params;
-  const page = await getCmsPage(slug, deviceOf(device));
+  const page = await orUnavailable(getCmsPage(slug, deviceOf(device)), 'page');
+  if (page === UNAVAILABLE) return <PageUnavailable what="this page" retry={pagePath(slug)} />;
   if (!page) return <NotFoundPage />;
 
   const opensWithHero = page.blocks.find(renders)?.type === 'HERO_SLIDER';

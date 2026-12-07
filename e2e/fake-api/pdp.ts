@@ -428,6 +428,8 @@ export function productDetail(slug: string): ProductDetailDto | null {
         '@type': 'Product',
         name: base.name,
         sku: base.sku,
+        // As the backend's (pdp.service.ts `jsonLd`): the gallery's picture URLs.
+        image: fixture.gallery.filter((item) => item.role !== 'VIDEO').map((item) => item.url),
         offers: { '@type': 'Offer', price: '0.00', url: `/products/${base.slug}` },
       },
     ],

@@ -3,11 +3,16 @@ import Link from 'next/link';
 
 import { CmsHtml } from '@/components/cms/cms-html';
 import { Container } from '@/components/layout/container';
+import { PageUnavailable } from '@/components/layout/page-message';
 import { Breadcrumbs } from '@/components/seo/structured-data';
 import { NotFoundPage } from '@/components/shell/not-found-content';
 import { repeatsBody } from '@/lib/cms/excerpt';
 import { getHelpArticle, getHelpOverview, type HelpCategory } from '@/lib/data/cms';
+import { getSettings } from '@/lib/data/settings';
+import { orUnavailable, UNAVAILABLE } from '@/lib/data/unavailable';
 import { formatDate } from '@/lib/format';
+import { pageOpenGraph } from '@/lib/open-graph';
+import { UNAVAILABLE_METADATA } from '@/lib/seo';
 import { HELP_PATH, helpArticlePath, helpCategoryPath } from '@/lib/urls';
 
 /**
@@ -21,14 +26,25 @@ export async function generateMetadata({
   params,
 }: PageProps<'/[device]/help/articles/[slug]'>): Promise<Metadata> {
   const { slug } = await params;
-  const article = await getHelpArticle(slug);
-  return article
-    ? {
-        title: article.seoTitle ? { absolute: article.seoTitle } : article.title,
-        description: article.seoDescription ?? article.excerpt ?? undefined,
-        alternates: { canonical: helpArticlePath(article.slug) },
-      }
-    : {};
+  const [article, settings] = await Promise.all([
+    orUnavailable(getHelpArticle(slug), 'help article'),
+    getSettings(),
+  ]);
+  if (article === UNAVAILABLE) return UNAVAILABLE_METADATA;
+  if (!article) return {};
+  const description = article.seoDescription ?? article.excerpt ?? null;
+  return {
+    title: article.seoTitle ? { absolute: article.seoTitle } : article.title,
+    ...(description ? { description } : {}),
+    alternates: { canonical: helpArticlePath(article.slug) },
+    openGraph: pageOpenGraph({
+      title: article.title,
+      description: description ?? settings.description,
+      path: helpArticlePath(article.slug),
+      siteName: settings.name,
+      type: 'article',
+    }),
+  };
 }
 
 function findCategory(nodes: readonly HelpCategory[], id: string | null): HelpCategory | null {
@@ -45,7 +61,14 @@ export default async function HelpArticlePage({
   params,
 }: PageProps<'/[device]/help/articles/[slug]'>) {
   const { slug } = await params;
-  const [article, overview] = await Promise.all([getHelpArticle(slug), getHelpOverview()]);
+  const [article, overview] = await Promise.all([
+    orUnavailable(getHelpArticle(slug), 'help article'),
+    // Only for the breadcrumb's topic: without it the trail skips that step.
+    getHelpOverview().catch(() => ({ categories: [] as HelpCategory[] })),
+  ]);
+  if (article === UNAVAILABLE) {
+    return <PageUnavailable what="this article" retry={helpArticlePath(slug)} />;
+  }
   if (!article) return <NotFoundPage />;
   const category = findCategory(overview.categories, article.categoryId);
   return (

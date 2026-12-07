@@ -70,6 +70,17 @@ test.describe('product page routing and SEO (fake API)', () => {
     ]);
   });
 
+  test('a piece shared on WhatsApp shows its own name, address and picture (14A Q5, D90)', async ({
+    page,
+  }) => {
+    await page.goto(PDP);
+    const og = (property: string) => page.locator(`meta[property="og:${property}"]`);
+    await expect(og('title')).toHaveAttribute('content', 'Fixture lounge chair');
+    await expect(og('url')).toHaveAttribute('content', `${SITE}${PDP}`);
+    await expect(og('type')).toHaveAttribute('content', 'website');
+    await expect(og('image')).toHaveAttribute('content', /^https?:\/\/.+/);
+  });
+
   test('a renamed slug 301s with its query; unknown products are the server-rendered 404', async ({
     request,
     browser,

@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
+import type { CategoryNode } from '@shared/types/catalog';
+
 import { Container } from '@/components/layout/container';
+import { PageUnavailable } from '@/components/layout/page-message';
 import { HeartButton } from '@/components/cart/heart-button';
 import { BuyBox, type SwatchImages } from '@/components/product/detail/buy-box';
 import { DeliveryForm, typicalDelivery } from '@/components/product/detail/delivery-form';
@@ -25,12 +28,15 @@ import { getCategoryTree } from '@/lib/data/catalog';
 import { getCmsPage } from '@/lib/data/cms';
 import { getGallery, getProduct, getProductFaqs, getProductPrice } from '@/lib/data/product';
 import { getSettings } from '@/lib/data/settings';
+import { orUnavailable, UNAVAILABLE } from '@/lib/data/unavailable';
 import { typicalEtaWords } from '@/lib/checkout/words';
 import { dimensionSheets, gallerySlides } from '@/lib/media/gallery';
 import { resolveImage } from '@/lib/media/resolve';
 import { availabilityOf, priceView } from '@/lib/product/display';
 import { customisationFormKey, productJsonLd, productTrail } from '@/lib/product/seo';
 import { initialVariant, variantParam } from '@/lib/product/variants';
+import { pageOpenGraph } from '@/lib/open-graph';
+import { UNAVAILABLE_METADATA } from '@/lib/seo';
 import { absoluteUrl, CANCELLATION_PAGE_SLUG, pagePath, productPath } from '@/lib/urls';
 
 /**
@@ -45,12 +51,32 @@ export async function generateMetadata({
   params,
 }: PageProps<'/[device]/products/[slug]'>): Promise<Metadata> {
   const { slug } = await params;
-  const detail = await getProduct(slug);
+  const [detail, settings] = await Promise.all([
+    orUnavailable(getProduct(slug), 'product'),
+    getSettings(),
+  ]);
+  if (detail === UNAVAILABLE) return UNAVAILABLE_METADATA;
   if (!detail) return {};
+  const description = detail.seo.description || detail.shortDescription || null;
+  const product = detail.jsonLd.find((entry) => entry['@type'] === 'Product');
+  const pictured = [product?.image].flat()[0] as unknown;
+  const image =
+    typeof pictured === 'string'
+      ? pictured
+      : typeof (pictured as { url?: unknown } | undefined)?.url === 'string'
+        ? (pictured as { url: string }).url
+        : null;
   return {
     title: detail.seo.title ? { absolute: detail.seo.title } : detail.name,
-    description: detail.seo.description || detail.shortDescription || undefined,
+    ...(description ? { description } : {}),
     alternates: { canonical: productPath(detail.slug) },
+    openGraph: pageOpenGraph({
+      title: detail.name,
+      description,
+      path: productPath(detail.slug),
+      siteName: settings.name,
+      image: image ? { url: image, alt: detail.name } : null,
+    }),
   };
 }
 
@@ -59,7 +85,14 @@ export default async function ProductPage({
   searchParams,
 }: PageProps<'/[device]/products/[slug]'>) {
   const [{ device, slug }, search] = await Promise.all([params, searchParams]);
-  const detail = await getProduct(slug);
+  const detail = await orUnavailable(getProduct(slug), 'product');
+  if (detail === UNAVAILABLE) {
+    const retry =
+      typeof search.variant === 'string'
+        ? `${productPath(slug)}?variant=${encodeURIComponent(search.variant)}`
+        : productPath(slug);
+    return <PageUnavailable what="this piece" retry={retry} />;
+  }
   if (!detail) return <NotFoundPage />;
 
   const deviceClass = device === 'mobile' ? 'mobile' : 'desktop';
@@ -79,7 +112,8 @@ export default async function ProductPage({
     getProductPrice(detail.slug, variantId),
     getProductFaqs(detail.slug),
     getSettings(),
-    getCategoryTree(),
+    // The trail and the customise form's key only: without the tree they fall back (D88).
+    getCategoryTree().catch((): CategoryNode[] => []),
     // Prompt 07: the made-to-order notice links the live cancellation page, when there is one.
     madeToOrder ? getCmsPage(CANCELLATION_PAGE_SLUG, deviceClass).catch(() => null) : null,
   ]);

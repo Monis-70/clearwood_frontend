@@ -623,8 +623,23 @@ export function cmsPage(slug: string) {
 /** A renamed page as the resolver reports it since BC-19 was fixed (backend d75b0f7). */
 export const RENAMED_PAGE = { from: 'old-fixture-story', to: 'fixture-story' };
 
+/**
+ * The resolver's page answers: the renamed page's 301, and since BC-19 a live page itself
+ * (`redirect.service.ts` `findEntity`: PAGE, 200), so the proxy rewrites it without asking the
+ * page API (14A Q6: that fallback check then never stands in for the resolver's answer).
+ */
 export function resolvePage(path: string): ResolveResultDto | null {
   const last = path.split('/').filter(Boolean).pop() ?? '';
+  const livePage = cmsPage(last);
+  if (livePage) {
+    return {
+      type: 'PAGE',
+      path,
+      entity: { id: livePage.id, slug: livePage.slug, name: livePage.title, type: 'PAGE' },
+      redirectTo: null,
+      statusCode: 200,
+    };
+  }
   if (last !== RENAMED_PAGE.from) return null;
   return {
     type: 'REDIRECT',

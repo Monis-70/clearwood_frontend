@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 
 import type { CmsPage } from '@/lib/data/cms';
 import { resolveImage } from '@/lib/media/resolve';
+import { pageOpenGraph } from '@/lib/open-graph';
 import { pagePath } from '@/lib/urls';
 
 /**
@@ -14,24 +15,26 @@ import { pagePath } from '@/lib/urls';
  */
 export function cmsPageMetadata(
   page: Pick<CmsPage, 'slug' | 'title' | 'excerpt' | 'seo'>,
-  options: { indexable: boolean; siteUrl: string },
+  options: { indexable: boolean; siteUrl: string; siteName: string | null },
 ): Metadata {
   const title =
     page.seo.title && page.seo.title !== page.title ? { absolute: page.seo.title } : page.title;
-  const description = page.seo.description ?? page.excerpt ?? undefined;
+  const description = page.seo.description ?? page.excerpt ?? null;
   const og = resolveImage(page.seo.ogImage, { frame: 'natural', slot: 'og-image' });
+  const canonical = canonicalFor(page, options.siteUrl);
   return {
     title,
-    description,
+    ...(description ? { description } : {}),
     keywords: page.seo.keywords ?? undefined,
-    alternates: { canonical: canonicalFor(page, options.siteUrl) },
-    openGraph: og
-      ? {
-          title: typeof title === 'string' ? title : title.absolute,
-          description,
-          images: [{ url: og.src, width: og.width, height: og.height, alt: og.alt || undefined }],
-        }
-      : undefined,
+    alternates: { canonical },
+    // 14A Q5 (D90): always the page's own; `openGraph: undefined` used to drop every og tag.
+    openGraph: pageOpenGraph({
+      title: typeof title === 'string' ? title : title.absolute,
+      description,
+      path: canonical,
+      siteName: options.siteName,
+      image: og ? { url: og.src, width: og.width, height: og.height, alt: og.alt } : null,
+    }),
     robots: page.seo.noIndex ? { index: false, follow: options.indexable } : undefined,
   };
 }

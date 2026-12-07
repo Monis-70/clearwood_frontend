@@ -12,7 +12,14 @@ import {
 } from './endpoints';
 import { ApiError } from './errors';
 import { proxyGet } from './proxy-client';
-import { SERVER_TIMEOUT_MS, sendFromServer, serverGet, serverGetOrNull } from './server';
+import {
+  FAILED_READ_LIFE,
+  forgetKeptAnswers,
+  SERVER_TIMEOUT_MS,
+  sendFromServer,
+  serverGet,
+  serverGetOrNull,
+} from './server';
 
 const cacheCalls = vi.hoisted(() => ({ life: [] as unknown[], tags: [] as string[][] }));
 vi.mock('next/cache', () => ({
@@ -175,6 +182,65 @@ describe('server client', () => {
     await expect(
       serverGet(systemRoutes.navigation, { params: { key: 'MOBILE' } }),
     ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+  });
+
+  describe('a failed cached read (14A Q6, D88)', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('is kept briefly as a value and thrown only outside the cache', async () => {
+      server.use(http.get(`${API}/navigation/:key`, () => apiError(500, 'INTERNAL_ERROR')));
+      await expect(
+        serverGet(systemRoutes.navigation, { params: { key: 'FAILING' } }),
+      ).rejects.toMatchObject({ status: 500, code: 'INTERNAL_ERROR' });
+      // Not a missing menu: an optional read still says the API failed.
+      await expect(
+        serverGetOrNull(systemRoutes.navigation, { params: { key: 'FAILING' } }),
+      ).rejects.toMatchObject({ status: 500 });
+      expect(cacheCalls.life).toContainEqual(FAILED_READ_LIFE);
+    });
+
+    it('serves the last answer instead, within the read’s own expire', async () => {
+      let calls = 0;
+      server.use(
+        http.get(`${API}/navigation/:key`, () => {
+          calls += 1;
+          return calls === 1 ? ok({ key: 'BLIP', items: [] }) : apiError(503, 'UNAVAILABLE');
+        }),
+      );
+      const options = { params: { key: 'BLIP' } };
+      await expect(serverGet(systemRoutes.navigation, options)).resolves.toMatchObject({
+        data: { key: 'BLIP' },
+      });
+      await expect(serverGet(systemRoutes.navigation, options)).resolves.toMatchObject({
+        data: { key: 'BLIP' },
+      });
+      expect(cacheCalls.life.at(-1)).toEqual(FAILED_READ_LIFE);
+
+      // Past the read's expire (3600 s for a 300 s menu), the failure is said, not the old answer.
+      const now = performance.now();
+      vi.spyOn(performance, 'now').mockReturnValue(now + 3_601_000);
+      await expect(serverGet(systemRoutes.navigation, options)).rejects.toMatchObject({
+        status: 503,
+      });
+    });
+
+    it('is not covered by an answer whose tag was revalidated since', async () => {
+      let calls = 0;
+      server.use(
+        http.get(`${API}/navigation/:key`, () => {
+          calls += 1;
+          return calls === 1 ? ok({ key: 'CHANGED', items: [] }) : apiError(500, 'INTERNAL_ERROR');
+        }),
+      );
+      const options = { params: { key: 'CHANGED' } };
+      await serverGet(systemRoutes.navigation, options);
+      forgetKeptAnswers(['nav:CHANGED']);
+      await expect(serverGet(systemRoutes.navigation, options)).rejects.toMatchObject({
+        status: 500,
+      });
+    });
   });
 
   it('refuses to read customer data or mutate from the server', async () => {

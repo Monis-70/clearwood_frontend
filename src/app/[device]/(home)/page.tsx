@@ -5,6 +5,7 @@ import { CmsBlocks } from '@/components/cms/cms-blocks';
 import { CategoryCard, CategoryTile } from '@/components/catalog/category-tile';
 import { EnquiryButton } from '@/components/enquiry/enquiry-button';
 import { Container } from '@/components/layout/container';
+import { PageUnavailable } from '@/components/layout/page-message';
 import { Rail } from '@/components/layout/rail';
 import { Section } from '@/components/layout/section';
 import { ProductRail } from '@/components/product/product-rail';
@@ -14,9 +15,11 @@ import { getBestSellers, getNewArrivals, getRootCategories } from '@/lib/data/ca
 import { getCmsHome } from '@/lib/data/cms';
 import { getMenu } from '@/lib/data/navigation';
 import { getSettings } from '@/lib/data/settings';
+import { orUnavailable, UNAVAILABLE } from '@/lib/data/unavailable';
 import { isDevice } from '@/lib/device';
 import { devWarn } from '@/lib/log';
 import { megaLayout, toNavEntries } from '@/lib/navigation';
+import { pageOpenGraph } from '@/lib/open-graph';
 
 const RAIL_SIZE = 8;
 
@@ -38,11 +41,21 @@ async function soft<T>(what: string, read: Promise<T>, fallback: T): Promise<T> 
 
 export async function generateMetadata({ params }: PageProps<'/[device]'>): Promise<Metadata> {
   const { device } = await params;
-  const home = isDevice(device) ? await soft('home', getCmsHome(device), null) : null;
+  const [home, settings] = await Promise.all([
+    isDevice(device) ? soft('home', getCmsHome(device), null) : null,
+    getSettings(),
+  ]);
+  const description = home?.seo.description ?? settings.description;
   return {
     title: home?.seo.title ? { absolute: home.seo.title } : undefined,
-    description: home?.seo.description ?? undefined,
+    ...(home?.seo.description ? { description: home.seo.description } : {}),
     alternates: { canonical: '/' },
+    openGraph: pageOpenGraph({
+      title: home?.seo.title ?? settings.name ?? '',
+      description,
+      path: '/',
+      siteName: settings.name,
+    }),
   };
 }
 
@@ -56,8 +69,8 @@ export async function generateMetadata({ params }: PageProps<'/[device]'>): Prom
 export default async function HomePage({ params }: PageProps<'/[device]'>) {
   const { device } = await params;
   const safeDevice = isDevice(device) ? device : 'desktop';
-  const home = await soft('home content', getCmsHome(safeDevice), null);
-  if (home && home.blocks.some(isSubstantive)) {
+  const home = await orUnavailable(getCmsHome(safeDevice), 'home content');
+  if (home !== UNAVAILABLE && home && home.blocks.some(isSubstantive)) {
     return (
       <>
         <h1 className="sr-only">{home.title}</h1>
@@ -65,7 +78,12 @@ export default async function HomePage({ params }: PageProps<'/[device]'>) {
       </>
     );
   }
-  return <FallbackHome description={home?.seo.description ?? null} />;
+  return (
+    <FallbackHome
+      description={home === UNAVAILABLE ? null : (home?.seo.description ?? null)}
+      contentFailed={home === UNAVAILABLE}
+    />
+  );
 }
 
 /**
@@ -74,14 +92,27 @@ export default async function HomePage({ params }: PageProps<'/[device]'>) {
  * (D22), and both product sections are one-row rails. Every section hides itself when its
  * data is empty; nothing is invented.
  */
-async function FallbackHome({ description }: { description: string | null }) {
-  const [settings, categories, newArrivals, bestSellers, main] = await Promise.all([
+async function FallbackHome({
+  description,
+  contentFailed,
+}: {
+  description: string | null;
+  contentFailed: boolean;
+}) {
+  const [settings, rootRead, arrivalsRead, sellersRead, mainRead] = await Promise.all([
     getSettings(),
-    soft('categories', getRootCategories(), []),
-    soft('new arrivals', getNewArrivals(RAIL_SIZE), []),
-    soft('best sellers', getBestSellers(RAIL_SIZE), []),
-    soft('menu', getMenu('MAIN'), null),
+    orUnavailable(getRootCategories(), 'categories'),
+    orUnavailable(getNewArrivals(RAIL_SIZE), 'new arrivals'),
+    orUnavailable(getBestSellers(RAIL_SIZE), 'best sellers'),
+    orUnavailable(getMenu('MAIN'), 'menu'),
   ]);
+  const failed =
+    contentFailed ||
+    [rootRead, arrivalsRead, sellersRead, mainRead].some((read) => read === UNAVAILABLE);
+  const categories = rootRead === UNAVAILABLE ? [] : rootRead;
+  const newArrivals = arrivalsRead === UNAVAILABLE ? [] : arrivalsRead;
+  const bestSellers = sellersRead === UNAVAILABLE ? [] : sellersRead;
+  const main = mainRead === UNAVAILABLE ? null : mainRead;
 
   const items = toNavEntries(main?.items);
   const mega = items.find((item) => item.children.some((child) => child.children.length > 0));
@@ -98,6 +129,16 @@ async function FallbackHome({ description }: { description: string | null }) {
   );
   // Tiles as soon as one category has an image; the others keep their typographic tile (D22).
   const someCategoryHasImage = shelves.some((category) => category.iconMedia !== null);
+  // 14A Q6 (D88): with the API down nothing above has anything to show; say so, never a blank page.
+  if (
+    failed &&
+    !headline &&
+    shelves.length === 0 &&
+    newArrivals.length === 0 &&
+    bestSellers.length === 0
+  ) {
+    return <PageUnavailable what="the shop" retry="/" />;
+  }
 
   return (
     <>

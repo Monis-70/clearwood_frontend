@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { CatalogHeader, PlainDescription } from '@/components/catalog/catalog-header';
 import { ListingView } from '@/components/catalog/listing';
 import { Container } from '@/components/layout/container';
+import { PageUnavailable } from '@/components/layout/page-message';
 import { NotFoundPage } from '@/components/shell/not-found-content';
 import {
   expandedGroup,
@@ -10,9 +11,13 @@ import {
   listingQuery,
   pageWindow,
   parseListingParams,
+  serializeListingParams,
 } from '@/lib/catalog/listing-params';
 import { getCollection } from '@/lib/data/catalog';
 import { getSettings } from '@/lib/data/settings';
+import { orUnavailable, UNAVAILABLE } from '@/lib/data/unavailable';
+import { pageOpenGraph } from '@/lib/open-graph';
+import { UNAVAILABLE_METADATA } from '@/lib/seo';
 import { collectionPath } from '@/lib/urls';
 
 /** Blocks on its runtime data rather than streaming, so it works without JavaScript (D28). */
@@ -22,8 +27,11 @@ async function load(slug: string, search: Record<string, string | string[] | und
   const { params } = parseListingParams(search);
   const settings = await getSettings();
   const window = pageWindow(params.page, settings.catalogPageSize);
-  const data = await getCollection(slug, listingQuery(params, {}, window));
-  return { params, settings, window, data, expanded: expandedGroup(search) };
+  const data = await orUnavailable(
+    getCollection(slug, listingQuery(params, {}, window)),
+    'collection',
+  );
+  return { params, settings, window, data, expanded: expandedGroup(search) } as const;
 }
 
 export async function generateMetadata({
@@ -31,12 +39,20 @@ export async function generateMetadata({
   searchParams,
 }: PageProps<'/[device]/collections/[slug]'>): Promise<Metadata> {
   const { slug } = await params;
-  const { params: listing, data } = await load(slug, await searchParams);
+  const { params: listing, data, settings } = await load(slug, await searchParams);
+  if (data === UNAVAILABLE) return UNAVAILABLE_METADATA;
   if (!data) return {};
+  const description = data.collection.description ?? null;
   return {
     title: data.collection.name,
-    description: data.collection.description ?? undefined,
+    ...(description ? { description } : {}),
     alternates: { canonical: collectionPath(data.collection.slug) },
+    openGraph: pageOpenGraph({
+      title: data.collection.name,
+      description,
+      path: collectionPath(data.collection.slug),
+      siteName: settings.name,
+    }),
     ...(isIndexable(listing) ? {} : { robots: { index: false, follow: true } }),
   };
 }
@@ -54,6 +70,14 @@ export default async function CollectionPage({
     data,
     expanded,
   } = await load(slug, await searchParams);
+  if (data === UNAVAILABLE) {
+    return (
+      <PageUnavailable
+        what="this collection"
+        retry={`${collectionPath(slug)}${serializeListingParams(listingParams)}`}
+      />
+    );
+  }
   // The proxy already 404s unknown collections (D27); this covers one removed a moment ago.
   if (!data) return <NotFoundPage />;
   const { collection, listing } = data;

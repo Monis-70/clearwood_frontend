@@ -3,10 +3,14 @@ import Link from 'next/link';
 
 import { CmsHtml } from '@/components/cms/cms-html';
 import { Container } from '@/components/layout/container';
+import { LoadProblem } from '@/components/layout/page-message';
 import { Breadcrumbs, JsonLd } from '@/components/seo/structured-data';
 import { buttonClasses, textLinkClasses } from '@/components/ui/button';
 import { faqAnchor, faqSections } from '@/lib/cms/faq';
 import { getFaqGroups, getFaqs } from '@/lib/data/cms';
+import { getSettings } from '@/lib/data/settings';
+import { orUnavailable, UNAVAILABLE } from '@/lib/data/unavailable';
+import { pageOpenGraph } from '@/lib/open-graph';
 import { isIndexable } from '@/lib/seo';
 import { absoluteUrl, FAQ_PATH } from '@/lib/urls';
 
@@ -23,10 +27,20 @@ const queryOf = (value: string | string[] | undefined) =>
 export async function generateMetadata({
   searchParams,
 }: PageProps<'/[device]/faq'>): Promise<Metadata> {
-  const q = queryOf((await searchParams).q);
+  const [q, settings] = await Promise.all([
+    searchParams.then((search) => queryOf(search.q)),
+    getSettings(),
+  ]);
+  const title = q ? `Questions about “${q}”` : 'Frequently asked questions';
   return {
-    title: q ? `Questions about “${q}”` : 'Frequently asked questions',
+    title,
     alternates: { canonical: FAQ_PATH },
+    openGraph: pageOpenGraph({
+      title,
+      description: settings.description,
+      path: FAQ_PATH,
+      siteName: settings.name,
+    }),
     robots: q ? { index: false, follow: isIndexable() } : undefined,
   };
 }
@@ -39,7 +53,29 @@ const plain = (html: string) =>
 
 export default async function FaqPage({ searchParams }: PageProps<'/[device]/faq'>) {
   const q = queryOf((await searchParams).q);
-  const [groups, faqs] = await Promise.all([getFaqGroups(), getFaqs(q || undefined)]);
+  const found = await orUnavailable(
+    Promise.all([getFaqGroups(), getFaqs(q || undefined)]),
+    'questions',
+  );
+  if (found === UNAVAILABLE) {
+    return (
+      <Container className="pt-6 pb-(--cw-section-y)">
+        <Breadcrumbs
+          trail={[
+            { name: 'Home', path: '/' },
+            { name: 'Questions', path: FAQ_PATH },
+          ]}
+        />
+        <h1 className="mt-6 font-display text-h1 text-ink">Frequently asked questions</h1>
+        <LoadProblem
+          what="the questions"
+          retry={q ? `${FAQ_PATH}?${new URLSearchParams({ q }).toString()}` : FAQ_PATH}
+          className="mt-8 max-w-(--cw-prose)"
+        />
+      </Container>
+    );
+  }
+  const [groups, faqs] = found;
   const sections = faqSections(groups, faqs);
   const count = sections.reduce((total, section) => total + section.faqs.length, 0);
 

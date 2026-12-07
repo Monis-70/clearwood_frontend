@@ -59,6 +59,13 @@ describe('describeError', () => {
     expect(describeError(make(500, 'X')).reference).toBe('req-00000001');
   });
 
+  it('says a 413 on a read is our side’s failure: nothing the shopper sent can be shortened (14A Q6)', () => {
+    expect(describeError(make(413, 'PAYLOAD_TOO_LARGE_PROXY', { method: 'GET' }))).toMatchObject({
+      kind: 'server',
+      title: 'Something went wrong on our side',
+    });
+  });
+
   it('tells a rate-limited shopper how long to wait', () => {
     expect(describeError(make(429, 'RATE_LIMITED', { retryAfterSeconds: 30 }))).toMatchObject({
       message: 'Please wait 30 seconds and try again.',

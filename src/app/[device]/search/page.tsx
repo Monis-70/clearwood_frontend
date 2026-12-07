@@ -6,6 +6,7 @@ import { CatalogHeader } from '@/components/catalog/catalog-header';
 import { ListingView } from '@/components/catalog/listing';
 import { EnquiryButton } from '@/components/enquiry/enquiry-button';
 import { Container } from '@/components/layout/container';
+import { LoadProblem } from '@/components/layout/page-message';
 import { CategoryChips, ContactOptions, SearchForm } from '@/components/search/recovery';
 import { KeepWhileQuery, RememberSearch } from '@/components/search/results-islands';
 import { SearchExtras } from '@/components/search/search-extras';
@@ -16,11 +17,13 @@ import {
   listingQuery,
   pageWindow,
   parseListingParams,
+  serializeListingParams,
 } from '@/lib/catalog/listing-params';
 import { getListing, getRootCategories } from '@/lib/data/catalog';
 import { getMenu } from '@/lib/data/navigation';
 import { searchResults, type SearchOutcome } from '@/lib/data/search';
 import { getSettings, type SiteSettings } from '@/lib/data/settings';
+import { orUnavailable, UNAVAILABLE } from '@/lib/data/unavailable';
 import { toNavEntries } from '@/lib/navigation';
 
 const TITLE = 'Search';
@@ -138,18 +141,41 @@ export default async function SearchPage({ searchParams }: PageProps<'/[device]/
 
   const window = pageWindow(params.page, settings.catalogPageSize);
   const query = listingQuery(params, {}, window);
-  const outcome: SearchOutcome =
+  const outcome = await orUnavailable<SearchOutcome>(
     params.page === 1 || q.length < MIN_LISTING_QUERY
-      ? await searchResults({ ...query, q })
-      : {
+      ? searchResults({ ...query, q })
+      : getListing(query).then(({ list }) => ({
           kind: 'results',
-          list: (await getListing(query)).list,
+          list,
           alsoTerms: [],
           categories: [],
           collections: [],
           brands: [],
-        };
+        })),
+    'search results',
+  );
 
+  if (outcome === UNAVAILABLE) {
+    return (
+      <>
+        <CatalogHeader
+          crumbs={[
+            { name: 'Home', path: '/' },
+            { name: TITLE, path: '/search' },
+          ]}
+          eyebrow={null}
+          title={`Results for “${q}”`}
+          count={null}
+          shortDescription={null}
+          banner={null}
+          mobileBanner={null}
+        />
+        <Container width="wide" className="pb-(--cw-section-y)">
+          <LoadProblem what="the results" retry={`/search${serializeListingParams(params)}`} />
+        </Container>
+      </>
+    );
+  }
   if (outcome.kind === 'too-short') {
     return (
       <SearchStart

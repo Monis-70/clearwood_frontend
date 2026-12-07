@@ -2,8 +2,12 @@ import type { Metadata } from 'next';
 
 import { StoreCard } from '@/components/cms/store-card';
 import { Container } from '@/components/layout/container';
+import { LoadProblem } from '@/components/layout/page-message';
 import { Breadcrumbs } from '@/components/seo/structured-data';
 import { getStores } from '@/lib/data/content';
+import { getSettings } from '@/lib/data/settings';
+import { orUnavailable, UNAVAILABLE } from '@/lib/data/unavailable';
+import { pageOpenGraph } from '@/lib/open-graph';
 import { STORES_PATH } from '@/lib/urls';
 
 const PATH = STORES_PATH ?? '/stores';
@@ -14,13 +18,22 @@ const PATH = STORES_PATH ?? '/stores';
  */
 export const instant = false;
 
-export const metadata: Metadata = {
-  title: 'Our showrooms',
-  alternates: { canonical: PATH },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSettings();
+  return {
+    title: 'Our showrooms',
+    alternates: { canonical: PATH },
+    openGraph: pageOpenGraph({
+      title: 'Our showrooms',
+      description: settings.description,
+      path: PATH,
+      siteName: settings.name,
+    }),
+  };
+}
 
 export default async function StoresPage() {
-  const stores = await getStores().catch(() => []);
+  const stores = await orUnavailable(getStores(), 'showrooms');
   return (
     <Container width="wide" className="pt-6 pb-(--cw-section-y)">
       <Breadcrumbs
@@ -30,7 +43,9 @@ export default async function StoresPage() {
         ]}
       />
       <h1 className="mt-6 font-display text-h1 text-ink">Our showrooms</h1>
-      {stores.length > 0 ? (
+      {stores === UNAVAILABLE ? (
+        <LoadProblem what="our showrooms" retry={PATH} className="mt-8 max-w-(--cw-prose)" />
+      ) : stores.length > 0 ? (
         <ul className="mt-8 grid gap-(--cw-grid-gap) md:grid-cols-2 lg:grid-cols-3">
           {stores.map((store) => (
             <li key={store.id}>

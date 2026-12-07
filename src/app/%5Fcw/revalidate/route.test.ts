@@ -13,6 +13,11 @@ vi.mock('@/lib/catalog/path-cache', () => ({
   },
 }));
 
+const forgotten = vi.hoisted(() => [] as string[][]);
+vi.mock('@/lib/api/server', () => ({
+  forgetKeptAnswers: (tags: string[]) => forgotten.push(tags),
+}));
+
 const SECRET = 'a-test-secret-that-is-at-least-32-chars';
 
 async function load(secret: string | undefined) {
@@ -34,6 +39,7 @@ const post = (body: string, secret?: string) =>
 beforeEach(() => {
   revalidated.length = 0;
   pathCacheClears.count = 0;
+  forgotten.length = 0;
 });
 
 describe('POST /_cw/revalidate', () => {
@@ -69,6 +75,8 @@ describe('POST /_cw/revalidate', () => {
       ['settings', { expire: 0 }],
       ['nav:MAIN', { expire: 0 }],
     ]);
+    // 14A Q6 (D88): the old answers stop standing in for the changed content.
+    expect(forgotten).toEqual([['settings', 'nav:MAIN']]);
   });
 
   it("clears the proxy's path cache for catalog, nav and cms, never for settings alone", async () => {

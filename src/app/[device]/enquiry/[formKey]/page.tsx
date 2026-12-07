@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 
 import { EnquiryOnPage } from '@/components/enquiry/enquiry-on-page';
 import { Container } from '@/components/layout/container';
+import { PageUnavailable } from '@/components/layout/page-message';
 import { Breadcrumbs } from '@/components/seo/structured-data';
 import { textLinkClasses } from '@/components/ui/button';
 import { NotFoundPage } from '@/components/shell/not-found-content';
@@ -11,7 +12,10 @@ import { getCategoryTree } from '@/lib/data/catalog';
 import { getCmsHome } from '@/lib/data/cms';
 import { getMenu } from '@/lib/data/navigation';
 import { getSettings } from '@/lib/data/settings';
+import { UNAVAILABLE, type Unavailable } from '@/lib/data/unavailable';
 import { isDevice, type Device } from '@/lib/device';
+import { pageOpenGraph } from '@/lib/open-graph';
+import { UNAVAILABLE_METADATA } from '@/lib/seo';
 import { enquiryPath } from '@/lib/urls';
 
 /**
@@ -22,35 +26,57 @@ import { enquiryPath } from '@/lib/urls';
  */
 export const instant = false;
 
-async function offeredForm(formKey: string, device: Device): Promise<OfferedForm | null> {
+async function offeredForm(
+  formKey: string,
+  device: Device,
+): Promise<OfferedForm | null | Unavailable> {
+  // A form no answered source offers is unknown; one a failed source may offer can't be told (D88).
+  let failed = false;
+  function soft<T>(read: Promise<T>, fallback: T): Promise<T> {
+    return read.catch(() => {
+      failed = true;
+      return fallback;
+    });
+  }
   const [tree, home, settings, ...menus] = await Promise.all([
-    getCategoryTree().catch(() => []),
-    getCmsHome(device).catch(() => null),
-    getSettings().catch(() => null),
-    ...FORM_MENUS.map((key) => getMenu(key).catch(() => null)),
+    soft(getCategoryTree(), []),
+    soft(getCmsHome(device), null),
+    getSettings(),
+    ...FORM_MENUS.map((key) => soft(getMenu(key), null)),
   ]);
-  return (
+  const form =
     offeredForms({
       menus,
       tree,
       blocks: home?.blocks ?? [],
-      assisted: settings?.assistedEnquiryForm ?? null,
-    }).get(formKey) ?? null
-  );
+      assisted: settings.assistedEnquiryForm,
+    }).get(formKey) ?? null;
+  return form ?? (failed ? UNAVAILABLE : null);
 }
 
 export async function generateMetadata({
   params,
 }: PageProps<'/[device]/enquiry/[formKey]'>): Promise<Metadata> {
   const { device, formKey } = await params;
-  const form = await offeredForm(formKey, isDevice(device) ? device : 'desktop');
-  return form
-    ? {
-        title: form.title,
-        description: form.intro ?? undefined,
-        alternates: { canonical: enquiryPath(form.key) },
-      }
-    : {};
+  const [form, settings] = await Promise.all([
+    offeredForm(formKey, isDevice(device) ? device : 'desktop'),
+    getSettings(),
+  ]);
+  if (form === UNAVAILABLE) return UNAVAILABLE_METADATA;
+  if (!form) return {};
+  // A form without its own intro is described by the shop's own description (14A Q5).
+  const description = form.intro ?? settings.description;
+  return {
+    title: form.title,
+    ...(description ? { description } : {}),
+    alternates: { canonical: enquiryPath(form.key) },
+    openGraph: pageOpenGraph({
+      title: form.title,
+      description,
+      path: enquiryPath(form.key),
+      siteName: settings.name,
+    }),
+  };
 }
 
 export default async function EnquiryPage({ params }: PageProps<'/[device]/enquiry/[formKey]'>) {
@@ -59,6 +85,9 @@ export default async function EnquiryPage({ params }: PageProps<'/[device]/enqui
     offeredForm(formKey, isDevice(device) ? device : 'desktop'),
     getSettings(),
   ]);
+  if (form === UNAVAILABLE) {
+    return <PageUnavailable what="this form" retry={enquiryPath(formKey)} />;
+  }
   if (!form) return <NotFoundPage />;
   const hasContact = Boolean(settings.phone || settings.whatsapp || settings.businessHours);
   return (

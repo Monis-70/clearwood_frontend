@@ -9,6 +9,7 @@ import { CategoryTile } from '@/components/catalog/category-tile';
 import { ListingView } from '@/components/catalog/listing';
 import { EnquiryButton } from '@/components/enquiry/enquiry-button';
 import { Container } from '@/components/layout/container';
+import { LoadProblem, PageUnavailable } from '@/components/layout/page-message';
 import { Rail } from '@/components/layout/rail';
 import { ResponsiveImage } from '@/components/media/responsive-image';
 import { JsonLd } from '@/components/seo/structured-data';
@@ -24,8 +25,11 @@ import {
 } from '@/lib/catalog/listing-params';
 import { getCategoryLanding, getCategoryTree, getListing } from '@/lib/data/catalog';
 import { getSettings, type SiteSettings } from '@/lib/data/settings';
+import { orUnavailable, UNAVAILABLE } from '@/lib/data/unavailable';
 import { cn } from '@/lib/cn';
 import { resolveImage } from '@/lib/media/resolve';
+import { pageOpenGraph } from '@/lib/open-graph';
+import { UNAVAILABLE_METADATA } from '@/lib/seo';
 import { absoluteJsonLd, categoryPath, lastSegment } from '@/lib/urls';
 
 type Child = CategoryLandingDto['children'][number];
@@ -42,13 +46,24 @@ export async function generateMetadata({
   searchParams,
 }: PageProps<'/[device]/c/[slug]'>): Promise<Metadata> {
   const { slug } = await params;
-  const landing = await getCategoryLanding(slug);
+  const [landing, settings] = await Promise.all([
+    orUnavailable(getCategoryLanding(slug), 'category'),
+    getSettings(),
+  ]);
+  if (landing === UNAVAILABLE) return UNAVAILABLE_METADATA;
   if (!landing) return {};
   const { params: listing } = parseListingParams(await searchParams);
+  const description = landing.seo.description || landing.category.shortDescription || null;
   return {
     title: landing.seo.title ? { absolute: landing.seo.title } : landing.category.name,
-    description: landing.seo.description || landing.category.shortDescription || undefined,
+    ...(description ? { description } : {}),
     alternates: { canonical: categoryPath(landing.category.slug) },
+    openGraph: pageOpenGraph({
+      title: landing.category.name,
+      description,
+      path: categoryPath(landing.category.slug),
+      siteName: settings.name,
+    }),
     ...(isIndexable(listing) ? {} : { robots: { index: false, follow: true } }),
   };
 }
@@ -211,10 +226,14 @@ export default async function CategoryPage({
   const settings = await getSettings();
   const window = pageWindow(listingParams.page, settings.catalogPageSize);
   const [landing, listing, tree] = await Promise.all([
-    getCategoryLanding(slug),
+    orUnavailable(getCategoryLanding(slug), 'category'),
     getListing(listingQuery(listingParams, { categorySlug: slug }, window)).catch(() => null),
     getCategoryTree().catch((): CategoryNode[] => []),
   ]);
+  if (landing === UNAVAILABLE) {
+    // "page", not "category": with the resolver down the proxy sends any one-segment path here.
+    return <PageUnavailable what="this page" retry={categoryPath(slug)} />;
+  }
   if (!landing) return <NotFoundPage />;
 
   const { category } = landing;
@@ -290,13 +309,7 @@ export default async function CategoryPage({
               }
             />
           ) : (
-            <div role="alert" className="flex flex-col items-start gap-4 rounded-md bg-cream p-8">
-              <p className="font-display text-h3 text-ink">We couldn’t load these products</p>
-              <p className="text-body text-ink-soft">Please try again in a moment.</p>
-              <a href={basePath} className={buttonClasses({ size: 'compact' })}>
-                Try again
-              </a>
-            </div>
+            <LoadProblem what="these products" retry={basePath} />
           )}
         </Container>
       )}

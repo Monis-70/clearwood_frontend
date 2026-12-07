@@ -40,13 +40,13 @@ export default defineConfig({
       name: 'desktop',
       use: { ...devices['Desktop Edge'], channel, viewport: { width: 1440, height: 900 } },
       grepInvert: /@mobile/,
-      testIgnore: /(cms-home|otp-off|shop-settings)\.spec\.ts/,
+      testIgnore: /(cms-home|otp-off|shop-settings|errors)\.spec\.ts/,
     },
     {
       name: 'mobile',
       use: { ...devices['Pixel 7'], channel, defaultBrowserType: 'chromium' },
       grep: /@mobile/,
-      testIgnore: /(cms-home|otp-off|shop-settings)\.spec\.ts/,
+      testIgnore: /(cms-home|otp-off|shop-settings|errors)\.spec\.ts/,
     },
     {
       // Prompt 07: switches the fake API to its CMS home (and stores, and the cancellation page),
@@ -70,6 +70,14 @@ export default defineConfig({
       name: 'shop-settings',
       dependencies: ['otp-off'],
       testMatch: /shop-settings\.spec\.ts/,
+      use: { ...devices['Desktop Edge'], channel, viewport: { width: 1440, height: 900 } },
+    },
+    {
+      // 14A Q6 (D88): the error matrix. The fake API fails what a test names for every page, so
+      // it runs alone, after every other project, and heals after each test.
+      name: 'errors',
+      dependencies: ['shop-settings'],
+      testMatch: /errors\.spec\.ts/,
       use: { ...devices['Desktop Edge'], channel, viewport: { width: 1440, height: 900 } },
     },
   ],

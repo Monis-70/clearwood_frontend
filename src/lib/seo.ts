@@ -26,6 +26,12 @@ export function rootMetadata(settings: SiteSettings): Metadata {
   };
 }
 
+/** 14A Q6 (D88): a page whose content the API could not give is never indexed as that page. */
+export const UNAVAILABLE_METADATA: Metadata = {
+  title: 'We couldn’t load this page',
+  robots: { index: false, follow: true },
+};
+
 /** Organization + WebSite (with a SearchAction) JSON-LD from settings. */
 export function siteStructuredData(settings: SiteSettings): Record<string, unknown> {
   const site = config.siteUrl;

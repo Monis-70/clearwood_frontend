@@ -121,9 +121,80 @@ export async function sendFromServer<T, M>(
   }
 }
 
-type Settled<T, M> = { ok: true; data: T; meta: M } | { ok: false; status: 404; code: string };
+type Answer<T, M> = { ok: true; data: T; meta: M } | { ok: false; status: 404; code: string };
+/** A cached read the API did not answer (anything but a 404), carried as a value (D88). */
+interface Failed {
+  ok: false;
+  failed: true;
+  status: number;
+  code: string;
+  retryAfterSeconds: number | null;
+}
+type Settled<T, M> = Answer<T, M> | Failed;
 
-async function settle<T, M>(def: EndpointDef, options: ServerCallOptions): Promise<Settled<T, M>> {
+const isFailed = (result: { ok: boolean }): result is Failed => 'failed' in result;
+
+/**
+ * 14A Q6 (D88): how long a failed read is kept. Short, so the API is asked again soon (and not on
+ * every request during an outage); `expire` is Next's minimum for an entry a static page may
+ * still be prerendered from (MIN_PRERENDERABLE_EXPIRE, 300 s).
+ */
+export const FAILED_READ_LIFE = { revalidate: 15, expire: 300 } as const;
+
+/**
+ * The last answer this server got for each cached read (bounded, oldest out first), served
+ * when a refresh fails within the read's own `expire`: a blip during a background refresh then
+ * re-renders the page as it was, never as an error. Public data only (`cachedRead` sends no
+ * cookie or Authorization), the same data Next's own cache holds. An answer whose tag is
+ * revalidated is forgotten with it (`forgetKeptAnswers`): the admin changed that content, so the
+ * old answer no longer stands in for it. Kept on `globalThis`: a production server loads this
+ * module once per route bundle (as `serverWarnOnce` notes).
+ */
+const KEPT_ANSWERS = 500;
+const KEPT = Symbol.for('clearwood.keptAnswers');
+
+interface KeptAnswer {
+  at: number;
+  tags: readonly string[];
+  answer: Answer<unknown, unknown>;
+}
+
+function keptAnswers(): Map<string, KeptAnswer> {
+  const store = globalThis as typeof globalThis & { [KEPT]?: Map<string, KeptAnswer> };
+  store[KEPT] ??= new Map();
+  return store[KEPT];
+}
+
+function keep(key: string, tags: readonly string[], answer: Answer<unknown, unknown>): void {
+  const kept = keptAnswers();
+  kept.delete(key);
+  kept.set(key, { at: performance.now(), tags, answer });
+  if (kept.size > KEPT_ANSWERS) {
+    const oldest = kept.keys().next();
+    if (!oldest.done) kept.delete(oldest.value);
+  }
+}
+
+function keptAnswer(key: string, expireSeconds: number): Answer<unknown, unknown> | null {
+  const kept = keptAnswers();
+  const entry = kept.get(key);
+  if (!entry) return null;
+  if (performance.now() - entry.at > expireSeconds * 1000) {
+    kept.delete(key);
+    return null;
+  }
+  return entry.answer;
+}
+
+/** `/_cw/revalidate`: forgets the kept answers of the reads tagged with any of `tags`. */
+export function forgetKeptAnswers(tags: readonly string[]): void {
+  const kept = keptAnswers();
+  for (const [key, entry] of kept) {
+    if (entry.tags.some((tag) => tags.includes(tag))) kept.delete(key);
+  }
+}
+
+async function settle<T, M>(def: EndpointDef, options: ServerCallOptions): Promise<Answer<T, M>> {
   try {
     const result = await sendFromServer<T, M>(def, options);
     return { ok: true, data: result.data, meta: result.meta };
@@ -138,7 +209,11 @@ async function settle<T, M>(def: EndpointDef, options: ServerCallOptions): Promi
 /**
  * The cached read (Cache Components, spike A10(a)): one entry per endpoint + params + query +
  * device, kept for the endpoint's TTL and tagged for `/_cw/revalidate`. A 404 is an answer and is
- * cached like one; any other failure is thrown and never cached.
+ * cached like one. Any other failure is returned, never thrown (14A Q6, D88): an error thrown
+ * inside `'use cache'` fails a static page's whole regeneration (Next answers a plain-text 500,
+ * probed) even when the page catches it, so `serverGet` throws it outside the cache instead, where
+ * the page says so. The failure is kept for `FAILED_READ_LIFE` only, unless this server still has
+ * the read's last answer, which then stands in for it for as long.
  */
 async function cachedRead<T, M>(
   def: EndpointDef,
@@ -146,13 +221,29 @@ async function cachedRead<T, M>(
 ): Promise<Settled<T, M>> {
   'use cache';
   const policy = def.cache ?? { ttl: 60, tags: [] };
-  cacheLife({
-    stale: policy.ttl,
-    revalidate: policy.ttl,
-    expire: Math.max(3_600, policy.ttl * 12),
-  });
-  if (policy.tags.length > 0) cacheTag(...fillTags(policy.tags, options.params));
-  return settle<T, M>(def, options);
+  const expire = Math.max(3_600, policy.ttl * 12);
+  cacheLife({ stale: policy.ttl, revalidate: policy.ttl, expire });
+  const tags = fillTags(policy.tags, options.params);
+  if (tags.length > 0) cacheTag(...tags);
+  const key = `${def.path} ${JSON.stringify(options)}`;
+  try {
+    const answer = await settle<T, M>(def, options);
+    keep(key, tags, answer);
+    return answer;
+  } catch (error) {
+    if (!isApiError(error)) throw error;
+    // The shortest life wins (Next keeps the minimum of every `cacheLife` call in a scope).
+    cacheLife(FAILED_READ_LIFE);
+    const previous = keptAnswer(key, expire);
+    if (previous) return previous as Answer<T, M>;
+    return {
+      ok: false,
+      failed: true,
+      status: error.status,
+      code: error.code,
+      retryAfterSeconds: error.retryAfterSeconds,
+    };
+  }
 }
 
 const sortedRecord = <V>(record: Readonly<Record<string, V>> | undefined) =>
@@ -192,22 +283,27 @@ async function read<T, M>(def: EndpointDef, options: ServerCallOptions): Promise
   return dedupedRead<T, M>(def, key);
 }
 
-/** A GET whose 404 is an error (thrown as ApiError). */
+/** The ApiError a read that got no data stands for, thrown outside the cache (D88). */
+function unanswered(def: EndpointDef, result: Failed | { status: 404; code: string }): ApiError {
+  const failed = 'failed' in result;
+  return new ApiError({
+    status: result.status,
+    code: result.code,
+    message: failed ? 'The API did not answer this read.' : 'Not found',
+    requestId: 'cached',
+    method: def.method,
+    path: def.path,
+    retryAfterSeconds: failed ? result.retryAfterSeconds : null,
+  });
+}
+
+/** A GET whose 404 is an error (thrown as ApiError, like every other failure). */
 export async function serverGet<T, M = Record<string, unknown> | null>(
   def: EndpointDef,
   options: ServerCallOptions = {},
 ): Promise<{ data: T; meta: M }> {
   const result = await read<T, M>(def, options);
-  if (!result.ok) {
-    throw new ApiError({
-      status: 404,
-      code: result.code,
-      message: 'Not found',
-      requestId: 'cached',
-      method: def.method,
-      path: def.path,
-    });
-  }
+  if (!result.ok) throw unanswered(def, result);
   return { data: result.data, meta: result.meta };
 }
 
@@ -217,5 +313,7 @@ export async function serverGetOrNull<T>(
   options: ServerCallOptions = {},
 ): Promise<T | null> {
   const result = await read<T, unknown>(def, options);
-  return result.ok ? result.data : null;
+  if (result.ok) return result.data;
+  if (isFailed(result)) throw unanswered(def, result);
+  return null;
 }

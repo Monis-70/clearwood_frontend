@@ -2,10 +2,12 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 
 import { Container } from '@/components/layout/container';
+import { PageUnavailable } from '@/components/layout/page-message';
 import { ProductGrid } from '@/components/product/product-card';
 import { NotFoundPage } from '@/components/shell/not-found-content';
 import { readSharedWishlist } from '@/lib/data/cart';
 import { getSettings } from '@/lib/data/settings';
+import { orUnavailable, UNAVAILABLE } from '@/lib/data/unavailable';
 import { plural } from '@/lib/format/number';
 
 /** Per request (a revoked link stops at once), public, never indexed (lead decision 7). */
@@ -27,7 +29,15 @@ export default async function SharedWishlistPage({
   const { token } = await params;
   // Uncached and anonymous: nothing of it may be prerendered (a revoked link stops at once).
   await connection();
-  const [list, settings] = await Promise.all([readSharedWishlist(token), getSettings()]);
+  const [list, settings] = await Promise.all([
+    orUnavailable(readSharedWishlist(token), 'shared wishlist'),
+    getSettings(),
+  ]);
+  if (list === UNAVAILABLE) {
+    return (
+      <PageUnavailable what="this list" retry={`/wishlist/shared/${encodeURIComponent(token)}`} />
+    );
+  }
   if (!list) return <NotFoundPage />;
   const cards = list.items.flatMap((item) => (item.product ? [item.product] : []));
   const monogram = settings.name?.charAt(0) ?? null;

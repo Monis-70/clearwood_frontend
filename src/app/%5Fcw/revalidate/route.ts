@@ -4,6 +4,7 @@ import { revalidateTag } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 
+import { forgetKeptAnswers } from '@/lib/api/server';
 import { clearPathCache } from '@/lib/catalog/path-cache';
 import { config } from '@/lib/config';
 
@@ -51,6 +52,8 @@ export async function POST(request: NextRequest) {
   const tags = [...new Set(parsed.data.tags)];
   // Expire now: the next request renders fresh data instead of serving stale content once more.
   for (const tag of tags) revalidateTag(tag, { expire: 0 });
+  // The old answers no longer stand in for this content when the API fails (14A Q6, D88).
+  forgetKeptAnswers(tags);
   // The proxy's view of paths follows the same signal: renamed or removed slugs (catalog), live
   // pages and help articles (cms), and the forms menus offer (nav).
   if (tags.some((tag) => tag === 'catalog' || tag === 'nav' || tag === 'cms')) clearPathCache();
