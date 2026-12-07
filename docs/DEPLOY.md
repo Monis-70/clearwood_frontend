@@ -292,7 +292,9 @@ Port 7190 needs no rule: the storefront listens on localhost only.
   in memory, so a second process would not see `/_cw/revalidate` (the API's call reaches exactly
   one process, and that one alone would drop its cache). Two more things rely on it (Prompt 11):
   checkout's place runs one at a time per checkout inside the process (D60), and tracking without
-  JavaScript keeps an answer's words in memory for two minutes behind a 303 (D61).
+  JavaScript keeps an answer's words in memory for two minutes behind a 303 (D61). The shipment
+  page (13A, D80) keeps a found shipment's words the same way, two minutes by its tracking number;
+  a second process would only ask the API again.
 * **Admin edits still take minutes**: on the API, `grep -i 'storefront revalidation'` in its PM2
   log. `refused` with status 401 means the two secrets differ; `failed` means the URL is wrong or
   the storefront is down; nothing at all means `STOREFRONT_REVALIDATE_URL` is not set.

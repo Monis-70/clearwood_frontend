@@ -666,6 +666,30 @@ export function trackOrder(input: { orderNumber: string; email?: string; phone?:
   };
 }
 
+/**
+ * 13A (D80): `GET /track/shipments/{awb}` (backend `fulfilment.controller.ts` `trackByAwb`,
+ * `shipment.service.ts` `toPublicTrackingDto`): a fixture shipment found by its AWB (MySQL
+ * compares it without case), answered as the public timeline: no shipment number, no shipped date,
+ * no items, nothing that names the buyer.
+ */
+export function publicShipment(awb: string) {
+  const wanted = awb.toLowerCase();
+  for (const order of orders.values()) {
+    for (const shipment of order.shipments) {
+      if (shipment.awbNumber?.toLowerCase() !== wanted) continue;
+      return {
+        awbNumber: shipment.awbNumber,
+        status: shipment.status,
+        courierName: shipment.courierName,
+        estimatedDeliveryAt: shipment.estimatedDeliveryAt,
+        deliveredAt: shipment.deliveredAt,
+        timeline: shipment.timeline,
+      };
+    }
+  }
+  return null;
+}
+
 const summaryOf = ({ dto }: FixtureOrder): OrderSummaryDto => ({
   id: dto.id,
   orderNumber: dto.orderNumber,

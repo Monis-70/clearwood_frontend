@@ -33,12 +33,15 @@ export const PERSONAL_TIMEOUT_MS = 8_000;
 /**
  * The endpoints a shopper's session may reach from the server: the cart and wishlists, the
  * sign-in routes, the customer's own `/auth/me` and `/me/*`, the explicit merge, checkout and
- * order tracking (Prompt 11; tracking goes with `anonymousSession`). Never `/auth/refresh` (D6).
+ * order tracking (Prompt 11; tracking goes with `anonymousSession`), and a shipment by its
+ * tracking number (13A, D80: anonymous too, but the shopper's own budget, BC-32). Never
+ * `/auth/refresh` (D6).
  */
 export function isPersonalEndpoint(def: EndpointDef): boolean {
   if (def.path === '/auth/refresh') return false;
   if (/^\/(cart|wishlists)(\/|$)/.test(def.path)) return def.auth !== 'pub';
   if (def.path === '/orders/track' || /^\/checkout\//.test(def.path)) return true;
+  if (def.path === '/track/shipments/{awb}') return true;
   return /^\/(auth|me)\//.test(def.path);
 }
 

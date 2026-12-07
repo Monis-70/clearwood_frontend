@@ -210,6 +210,10 @@ export async function runScenario(side: SideClient, inputs: ScenarioInputs): Pro
   await side.stranger().call('orders: track (another contact)', checkoutRoutes.track, {
     body: { orderNumber, email: 'someone-else@example.com' },
   });
+  // 13A (D80): a shipment by a tracking number nobody has (the public AWB page's miss).
+  await side.stranger().call('shipments: track (unknown AWB)', checkoutRoutes.trackShipment, {
+    params: { awb: 'FIDELITY-NO-SUCH-AWB' },
+  });
 
   // BC-9 (12B): the shopper's own cancel, then the same order refused by the one rule.
   await side.call('orders: cancel', accountRoutes.cancel, {

@@ -114,6 +114,10 @@ export const placedPath = (sessionId: string, orderNumber?: string | null) =>
     ? `${checkoutPath(sessionId)}/placed?order=${encodeURIComponent(orderNumber)}`
     : `${checkoutPath(sessionId)}/placed`;
 export const TRACK_ORDER_PATH = '/track-order';
+/** 13A (D80): a parcel by its tracking number (AWB), from `/track-order`; `?awb=` asks. */
+export const TRACK_SHIPMENT_PATH = '/track-order/shipment';
+export const trackShipmentPath = (awb: string) =>
+  `${TRACK_SHIPMENT_PATH}?${new URLSearchParams({ awb }).toString()}`;
 
 /** Prompt 10 (lead decisions 1 and 9): sign-in and the account. */
 export const ACCOUNT_PATHS = {

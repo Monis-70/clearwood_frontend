@@ -2,6 +2,7 @@ import 'server-only';
 
 import { randomBytes } from 'node:crypto';
 
+import type { ShipmentView } from './shipment-words';
 import type { TrackView } from './track-words';
 
 /**
@@ -29,5 +30,27 @@ export function keepResult(view: TrackView, now = Date.now()): string {
 export function resultFor(id: unknown, now = Date.now()): TrackView | null {
   if (typeof id !== 'string' || !RESULT_ID.test(id)) return null;
   const entry = results.get(id);
+  return entry && entry.until > now ? entry.view : null;
+}
+
+/**
+ * 13A (D80): the same store keeps a found shipment's words for two minutes by its tracking number
+ * (the AWB page is a GET, so it needs no id). A reload, the back button or the same link twice
+ * costs the shopper none of their budget (BC-32) and the API no second call. The answer is the
+ * public one, the same for anyone who has the number; a miss, a refusal or a failure is never kept.
+ */
+const shipments = new Map<string, { view: ShipmentView; until: number }>();
+
+export function keepShipment(awb: string, view: ShipmentView, now = Date.now()): void {
+  for (const [key, entry] of shipments) {
+    if (entry.until <= now || shipments.size >= MOST) shipments.delete(key);
+    else break;
+  }
+  shipments.delete(awb);
+  shipments.set(awb, { view, until: now + KEEP_MS });
+}
+
+export function shipmentFor(awb: string, now = Date.now()): ShipmentView | null {
+  const entry = shipments.get(awb);
   return entry && entry.until > now ? entry.view : null;
 }

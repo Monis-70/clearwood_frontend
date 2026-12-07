@@ -4,6 +4,7 @@ import type { CheckoutSessionDto, OrderTrackingDto } from '@shared/types/order';
 
 import { checkoutRoutes } from '@/lib/api/endpoints';
 import { anonymousSession, personalRequest, type PersonalSession } from '@/lib/api/personal';
+import { publicTrackingOf, type PublicShipmentTracking } from '@/lib/checkout/shipment-words';
 import { isTracking } from '@/lib/checkout/track-view';
 
 /**
@@ -73,5 +74,34 @@ export async function trackOrder(
     // The API's own check of a number or contact it can't match is the same miss, in one sentence.
     const status = (error as { status?: number })?.status;
     return status === 400 || status === 422 ? { status: 'missing' } : failure(error);
+  }
+}
+
+export type ShipmentRead =
+  | { status: 'ok'; data: PublicShipmentTracking }
+  | { status: 'missing' | 'limited' | 'invalid' }
+  | { status: 'failed'; error: unknown };
+
+/**
+ * 13A (D80, D81): `GET /track/shipments/{awb}` from the server (the page renders the answer, with
+ * JavaScript or without). No cookie travels; the shopper's address chain does: the API's
+ * `shipment-track` limiter counts per client (BC-32), and the SSR token never exempts a named
+ * limiter, so without it every shopper would share this server's one budget.
+ */
+export async function trackShipment(session: PersonalSession, awb: string): Promise<ShipmentRead> {
+  try {
+    const { data } = await personalRequest<unknown>(
+      checkoutRoutes.trackShipment,
+      anonymousSession(session),
+      { params: { awb } },
+    );
+    const tracking = publicTrackingOf(data);
+    return tracking ? { status: 'ok', data: tracking } : { status: 'failed', error: null };
+  } catch (error) {
+    const status = (error as { status?: number })?.status;
+    if (status === 404) return { status: 'missing' };
+    if (status === 429) return { status: 'limited' };
+    if (status === 400 || status === 422) return { status: 'invalid' };
+    return { status: 'failed', error };
   }
 }

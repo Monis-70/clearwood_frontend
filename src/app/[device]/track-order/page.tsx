@@ -8,7 +8,7 @@ import { buttonClasses } from '@/components/ui/button';
 import { TextField } from '@/components/ui/field';
 import { resultFor } from '@/lib/checkout/track-results';
 import { trackStateOf } from '@/lib/checkout/track-words';
-import { ACCOUNT_PATHS, TRACK_ORDER_PATH } from '@/lib/urls';
+import { ACCOUNT_PATHS, TRACK_ORDER_PATH, TRACK_SHIPMENT_PATH } from '@/lib/urls';
 
 /** Per request (D50, D61): an answer about one order is never cached, nor is the form. */
 export const instant = false;
@@ -65,7 +65,11 @@ export default async function TrackOrderPage({ searchParams }: PageProps<'/[devi
         </TrackForm>
       </div>
       <p className="mt-8 text-small text-ink-soft">
-        Ordered with an account?{' '}
+        Have a tracking number from the courier?{' '}
+        <Link href={TRACK_SHIPMENT_PATH} prefetch={false} className={quietLink}>
+          Track a shipment
+        </Link>
+        . Ordered with an account?{' '}
         <Link href={ACCOUNT_PATHS.orders} prefetch={false} className={quietLink}>
           See your orders
         </Link>

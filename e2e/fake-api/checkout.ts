@@ -18,7 +18,7 @@ import type {
 } from '../../src/contracts/shared/types/order';
 import type { PriceBreakdown } from '../../src/contracts/shared/types/pricing';
 
-import { findAddress, placeFakeOrder, trackOrder } from './account';
+import { findAddress, placeFakeOrder, publicShipment, trackOrder } from './account';
 import {
   activeLines,
   breakdownOf,
@@ -639,13 +639,53 @@ export function isCheckoutPath(pathname: string): boolean {
   return (
     pathname.startsWith(`${API}/checkout/`) ||
     pathname === `${API}/orders/track` ||
+    pathname.startsWith(`${API}/track/shipments/`) ||
     pathname === '/__checkout'
   );
+}
+
+/**
+ * 13A (D80): `GET /track/shipments/{awb}` as backend `550a715` answers it: the params schema first
+ * (`z.string().trim().min(3).max(60)`: 400 VALIDATION_ERROR), its own limiter (BC-32: 429
+ * RATE_LIMITED; here the fixture AWB `RATELIMITED`), then a fixture shipment or 404. `UNAVAILABLE`
+ * answers 503, so a test can see the API down.
+ */
+function trackShipment(raw: string): Reply {
+  let awb: string;
+  try {
+    awb = decodeURIComponent(raw).trim();
+  } catch {
+    awb = '';
+  }
+  if (awb.length < 3 || awb.length > 60) {
+    return fail(400, 'VALIDATION_ERROR', 'Invalid request', [
+      {
+        path: ['awb'],
+        message: 'The tracking number must have 3 to 60 characters',
+        location: 'params',
+        code: awb.length < 3 ? 'too_small' : 'too_big',
+      },
+    ]);
+  }
+  if (awb.toUpperCase() === 'RATELIMITED') {
+    return fail(429, 'RATE_LIMITED', 'Too many attempts — try again in 60s.');
+  }
+  if (awb.toUpperCase() === 'UNAVAILABLE') {
+    return fail(503, 'SERVICE_UNAVAILABLE', 'The service is not ready');
+  }
+  const found = publicShipment(awb);
+  return found ? ok(found) : fail(404, 'NOT_FOUND', 'No shipment with that tracking number');
 }
 
 async function route(request: IncomingMessage, url: URL): Promise<Reply> {
   const method = request.method ?? 'GET';
   const { pathname } = url;
+  const shipment = /^\/api\/v1\/track\/shipments\/([^/]+)$/.exec(pathname);
+  if (shipment) {
+    return method === 'GET'
+      ? trackShipment(shipment[1] ?? '')
+      : fail(405, 'METHOD_NOT_ALLOWED', 'The fake API does not take this request');
+  }
   const body = method === 'GET' ? {} : await readJson(request);
 
   // Test control: steer one session.

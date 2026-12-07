@@ -2721,3 +2721,54 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   (281 passed; `--workers=2` on a machine shared with the admin's test pass, D66). A first run
   with the default workers lost 4 tests to the load (browser contexts timing out while being
   set up, the fake API's connections reset) and was not counted. A push deploys nothing.
+
+## D80 — The public shipment-tracking page (Prompt 13A, item 3)
+
+* **The route** (backend `550a715`, `29227b1`; BC-32): `GET /track/shipments/{awb}`. The params
+  are checked first (`z.string().trim().min(3).max(60)`, 400), then its own limiter
+  (`shipment-track`, per client: 429 `RATE_LIMITED`), then 404 for a number it does not know.
+  * **It does not answer `ShipmentTrackingDto`.** `trackByAwb` answers `toPublicTrackingDto`
+    (`shipment.service.ts`): `{awbNumber, status, courierName, estimatedDeliveryAt, deliveredAt,
+    timeline[{status, description, location, occurredAt}]}`. No shipment number, no shipped date
+    and no items: "nothing that identifies the buyer". The prompt's list (items, the shipped
+    date) is the account's route. The page shows what this one gives and nothing more.
+  * Its OpenAPI says `anyObject` and `shared` has no type for it, so the shape is checked at the
+    boundary (`publicTrackingOf`). **Ask for the lead** (no register id yet): a shared
+    `PublicShipmentTrackingDto` with its OpenAPI schema.
+* **The page**: `/track-order/shipment`, under `/track-order`. Its layout hides the floating
+  WhatsApp button (D67), and the reserved root already covers it. The blueprint (N.6) had
+  `/track-order?awb=`; a page of its own keeps the two forms apart. `/track-order` links to it
+  ("Have a tracking number from the courier? Track a shipment"), and an email that links a
+  tracking number should use `/track-order/shipment?awb={awb}`.
+  * A GET form (`?awb=`) and a server-rendered answer, the same with JavaScript or without, and
+    no script of its own. noindex; rendered per request (`instant = false`), `private, no-store`.
+  * **Found**: the status in D62's words, the courier, then "Delivered" with its date, or
+    "Expected" only while the parcel is on its way (never for a cancelled, returning or lost
+    one). The events follow, oldest first as the API sends them, in its customer-visible words.
+  * **At the field** (`aria-invalid`, the words as the field's description, and the keyboard
+    on it): a malformed number, checked before any call against the API's own rule (the unit
+    test proves no request is made); and a number the API does not know.
+  * **Above the form** (`role=alert`): the 429 in BC-32's words ("That was a lot of tries in a
+    minute. Please wait a moment and try again."), and the API down or slow in the error
+    matrix's words (`describeError`: "Something went wrong on our side. It isn't you. Please try
+    again in a moment.").
+* **One budget per shopper** (D81): the server's lookup goes through the personal client with
+  `anonymousSession`: no cookie, the shopper's `X-Forwarded-For`, never the SSR token, because
+  `shipment-track` counts per client and the token never exempts a named limiter. There is no
+  browser lookup: the browser only loads the page.
+* **The answer store** (D61's, one process): a found answer's words for two minutes, by its
+  tracking number, at most 500. A reload, the back button or the same link twice costs neither
+  the shopper's budget nor an API call. The answer is the public one, the same for anyone who
+  has the number, so it may serve any shopper; a miss, a refusal or a failure is never kept.
+  DEPLOY.md's one-process note says so.
+* **The fake API** answers the route as the backend does: the params check (400), a fixture
+  shipment or 404, `RATELIMITED` → 429, `UNAVAILABLE` → 503. Fixture shipments: `FX000118IN` on
+  its way, `FX000123IN` delivered. The fidelity scenario asks for an unknown number (404 on both
+  sides, fake against fake: 55 steps, 0 differences).
+* **Tests**: unit (`shipment.test.ts`: the rule, the boundary, the view, the words, the read as
+  the shopper, the store); fake e2e (`track-shipment.spec.ts`: found and delivered without
+  JavaScript, each refusal at its place with the focus, the keyboard path, axe in four states,
+  390 and no overflow at the 12 widths, the budget); `e2e-real/track-shipment.spec.ts` at the
+  STACK GATE.
+* **Sizes**: the page carries 143.4 KB of JavaScript (gzip), below `/` (146.6 KB), with 15.0 to
+  15.8 KB of HTML.
