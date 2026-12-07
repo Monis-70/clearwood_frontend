@@ -32,7 +32,7 @@ describe('FieldChecks (14A, UX_AUDIT_12 row 22)', () => {
     await user.type(email, 'meera@example');
     await user.tab();
     expect(email).toHaveAttribute('aria-invalid', 'true');
-    expect(email).toHaveAccessibleDescription('Please enter an email like name@example.com.');
+    expect(email).toHaveAccessibleDescription('Please check this email.');
     await user.type(email, '.com');
     expect(email).not.toHaveAttribute('aria-invalid');
     expect(email).not.toHaveAccessibleDescription();
@@ -81,9 +81,7 @@ describe('FieldChecks (14A, UX_AUDIT_12 row 22)', () => {
     await user.pointer({ keys: '[/MouseLeft]', target: button });
     expect(sent).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Email')).toHaveFocus();
-    expect(screen.getByLabelText('Email')).toHaveAccessibleDescription(
-      'Please enter an email like name@example.com.',
-    );
+    expect(screen.getByLabelText('Email')).toHaveAccessibleDescription('Please check this email.');
   });
 
   it('turns the browser’s own bubbles off only once it runs', () => {

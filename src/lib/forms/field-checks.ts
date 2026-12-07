@@ -34,7 +34,8 @@ const PINCODE = /^[1-9][0-9]{5}$/;
 export const FIELD_WORDS = {
   email: {
     missing: 'Please enter your email.',
-    invalid: 'Please enter an email like name@example.com.',
+    // The enquiry form's words; never an example address (gate G-A: no hardcoded contact data).
+    invalid: 'Please check this email.',
   },
   mobile: {
     missing: 'Please enter your mobile number.',

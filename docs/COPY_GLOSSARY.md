@@ -84,7 +84,7 @@ A lead time is always `leadTimeText` (`src/lib/product/display.ts`): whole weeks
 | Too large (413, a form that sends text; the storefront sends no files) | That was too much to send at once. Please shorten it and try again. A 413 on a read is a proxy's failure: our side's words above. |
 | An action that did not go through | We couldn’t do that just now. Please try again. |
 | Offline | You’re offline. We’ll carry on as soon as your connection is back. |
-| A field | Please enter your email. · Please enter a 10-digit mobile number. · Please enter a 6-digit pincode. · Please fill this in. (`src/lib/forms/field-checks.ts`) |
+| A field | Please enter your email. · Please check this email. · Please enter a 10-digit mobile number. · Please enter a 6-digit pincode. · Please fill this in. (`src/lib/forms/field-checks.ts`) |
 
 ### A page the API could not give its content (D88)
 
