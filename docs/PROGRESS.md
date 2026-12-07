@@ -63,7 +63,7 @@ test and a budget test):
 * `5e9697b`: BC-5 under a burst on a second API (:7187, 20 a minute): with the token 40 of 40
   renders answered, the API counted none; without it 18 answered, 22 refused; the header from
   a browser is a 404. UX_AUDIT_12 finding 26 on the real renditions: 446 images, 0 stretched,
-  11 enlarged (BC-42).
+  11 enlarged (the renditions ask, raised as "BC-42", not registered yet, D78).
 * `ca0b43e`: A-002 on the real API waits for each answer and the API's clocks (one test).
 * Not reproducible locally, each proved by the fake e2e and unit tests: A-001
   PASSWORD_REQUIRED, A-003, A-004, A-005, A-006, A-016; BC-31, BC-35, BC-38, BC-34 with content.
@@ -71,16 +71,17 @@ test and a budget test):
 **Other commits**: `4102aa4` budget tests for the new pages, `114f226` the heart test waits for
 the header's wiring (a race seen once under load), `fbd4337` e2e:dev closes its customer.
 Baselines changed only where the UI did, each compared first: 4 cart images (the real engine
-sends no zero delivery row, BC-41) and 2 order images (the DELIVERED order's sentence, BC-9).
+sends no zero delivery row, BC-44) and 2 order images (the DELIVERED order's sentence, BC-9).
 
 **JS per route** (gzip, against 12A): `/` 146.6 (146.6), the product page 149.6 (149.6), `/cart`
 150.4 (150.3), the review 145.2 (145.2), `/account` 144.7 (144.7); new: the cancel page 145.6,
 `/account/security` and `/account/security/close` 146.4, `/account/closed` 143.5. Every route
 within 12A + 0.1 KB.
 
-**Raised** (D77, for the backend's register): BC-40 `hasPassword`, BC-41 free delivery said in
-the breakdown, BC-42 wider renditions; AG-3 the stack script's outbox and token. Admin notes in
-D77 (AG-1, shoppers' cancels, two settings, portrait hero media).
+**Raised** (D77, for the backend's register; raised as "BC-40", "BC-41" and "BC-42", renumbered
+by D78): BC-43 `hasPassword`, BC-44 free delivery said in the breakdown, the renditions ask (not
+registered yet); AG-3 the stack script's outbox and token. Admin notes in D77 (AG-1, shoppers'
+cancels, two settings, portrait hero media).
 
 **Not pushed**: 39 commits on `origin/main` `d07b78e` (12B-1 and 12B).
 

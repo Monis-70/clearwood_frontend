@@ -2314,7 +2314,7 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   * Unit tests; the `shop-settings` e2e opens the panel's dialog with the pieces typed in and the
     form's own page.
 
-## D75 — The account (Prompt 12B, BC-9, BC-26, BC-27, BC-29, BC-34; BC-40 raised)
+## D75 — The account (Prompt 12B, BC-9, BC-26, BC-27, BC-29, BC-34; BC-43 raised)
 
 * **BC-34** (backend `29227b1`): the shared `ShipmentTrackingDto` and `OrderDocumentDto` now
   follow the responses (`timeline`, not `events`). The hand-written `OrderShipment` boundary type
@@ -2472,8 +2472,8 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     * e2e: a keyboard walk by password with each refusal in place; a no-JS walk by code; signed
       out afterwards, and the old details sign nobody in;
     * axe on the close page and `/account/closed`; `otp-off` offers no code.
-* **BC-40** (new, for the backend's BC register): `CustomerDto` does not say whether the account
-  has a password.
+* **BC-43** (raised here as "BC-40"; the register's id since backend Phase 3, D78): `CustomerDto`
+  does not say whether the account has a password.
   * So the close page offers the code beside the password (above).
   * So the Security page cannot offer a first password to an account without one. The backend
     already allows it: `changePassword` skips the current password then
@@ -2523,9 +2523,9 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     behind.
   * **Wired into e2e:real**: `e2e-real/fidelity.spec.ts` starts the fake on :7996 (a developer's
     fake e2e may hold :7998) and fails on any difference.
-  * **BC-41** (new, optional, for the backend's register): when delivery is free, the breakdown
-    says nothing. A zero-amount SHIPPING component (or a flag) would let the summary say "Free"
-    honestly; until then it shows no delivery row.
+  * **BC-44** (optional; raised here as "BC-41", the register's id since backend Phase 3, D78):
+    when delivery is free, the breakdown says nothing. A zero-amount SHIPPING component (or a
+    flag) would let the summary say "Free" honestly; until then it shows no delivery row.
 * **BC-28** (backend `41903e2`): the development outbox in e2e:real.
   * The local API runs with `DEV_OUTBOX_ENABLED=true`. The stack script does not pass it yet
     (AG-3, D71); this session's API was started with it.
@@ -2627,9 +2627,10 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   * the product page's MOBILE (750 px) and LARGE at high DPR.
 
   BC-11's tiles are sharp at every width by the numbers; no page on the local stack draws an
-  imaged tile. Details in `docs/UX_AUDIT_12.md`. **BC-42** (new, for the backend's register): a
-  rendition of at least 1920 px (ideally 2560) for full-bleed slots and a larger MOBILE (about
-  1080 px); and, for the admin, a portrait `mobileMediaId` on each hero slide.
+  imaged tile. Details in `docs/UX_AUDIT_12.md`. **The renditions ask** (raised here as "BC-42";
+  not in the register yet, the lead is registering it, D78): a rendition of at least 1920 px
+  (ideally 2560) for full-bleed slots and a larger MOBILE (about 1080 px); and, for the admin, a
+  portrait `mobileMediaId` on each hero slide.
 
 ## D77 — The register, the new asks, and what the admin must know (Prompt 12B)
 
@@ -2647,13 +2648,14 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   * BC-8: proved, and `device=ALL` deliberately not used (D73).
   * Still open in the register: BC-14, 16, 17 and 18 wait for decisions; BC-15 is Phase 7, BC-39
     Phase 8, and A-030 Phase 5.
-* **New asks for the lead to put in the register**:
-  * **BC-40**: `CustomerDto.hasPassword`, so Security can offer a first password and the close
+* **New asks for the lead to put in the register** (raised as "BC-40", "BC-41" and "BC-42"; the
+  register's ids are in D78):
+  * **BC-43**: `CustomerDto.hasPassword`, so Security can offer a first password and the close
     page only the re-authentication that works (D75).
-  * **BC-41** (optional): free delivery said in the breakdown (a zero-amount SHIPPING component or
+  * **BC-44** (optional): free delivery said in the breakdown (a zero-amount SHIPPING component or
     a flag), so the cart can say "Free" (D76).
-  * **BC-42**: a rendition of at least 1920 px for full-bleed slots, and a larger MOBILE (D76,
-    UX_AUDIT_12 finding 26).
+  * **The renditions ask** (not registered yet): a rendition of at least 1920 px for full-bleed
+    slots, and a larger MOBILE (D76, UX_AUDIT_12 finding 26).
 * **For the backend's ADMIN handoff**:
   * **AG-1** (block and unblock, the customer directory) is the backend's and the admin's. A
     CLOSED account has no name or contact there (`closedAt`), and its orders stay, anonymised.
@@ -2667,6 +2669,27 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     `checkout.assisted_enquiry_form` (the panel's enquiry, BC-35) and `shipping.typical_eta_days`
     ("Usually delivered in …", BC-38).
   * **Media**: a portrait `mobileMediaId` on each hero slide (finding 26).
+
+## D78 — One id, one meaning: the register's ids for 12B's asks (Prompt 13A, item 2)
+
+* **The register decides ids.** The backend's `docs/BC_REGISTER.md` is the one list of BC and AG
+  ids (backend AUDIT A-157). Its Phase 3 version, not on the backend's `origin/main` yet (the
+  lead's note of 2026-12-07), numbers the three asks 12B raised under local names:
+
+  | Raised in 12B as | Register id | The ask                                                                              | Backend phase                      |
+  | ---------------- | ----------- | ------------------------------------------------------------------------------------ | ---------------------------------- |
+  | "BC-40"          | **BC-43**   | `CustomerDto.hasPassword` (D75)                                                      | Phase 3                            |
+  | "BC-41"          | **BC-44**   | free delivery said in the breakdown (D76)                                            | Phase 8                            |
+  | "BC-42"          | pending     | a rendition of at least 1920 px for full-bleed slots, a larger MOBILE (D76, UX_AUDIT_12 finding 26) | the lead is sending it to Phase 3 |
+
+* **Renamed in place** where the names were current: D75 – D77, UX_AUDIT_12 finding 26 and its
+  notes, PROGRESS's 12B entry and the prompt index. Each keeps the local name once, in quotes, so
+  older notes can still be followed. The register's own BC-40, BC-41 and BC-42 are other asks, so
+  from now on this repository writes register ids only. An ask without one is named in words
+  ("the renditions ask") until the lead registers it.
+* **To re-check** once backend Phase 3 is on its `origin/main`: these three rows in its
+  `docs/BC_REGISTER.md` (read from the backend's checkout only; nothing is fetched from here).
+  It is Step 0 of Prompt 13B.
 
 ## D79 — The review of 12B, and its fixes (Prompt 13A, item 1, 2026-12-07)
 
@@ -2692,3 +2715,9 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
 * **Real-API proof** (at this prompt's STACK GATE): 1 through the outbox (`OTP_RESEND_TOO_SOON`
   on the close page). 2 cannot be raced on the real API (like A-016); its unit test and the fake
   e2e hold it. 5 is proved by its test and on the first deploy by `verify-production.sh`.
+* **Pushed** (the first of 13A's two pushes, fast-forward, `origin/main` an ancestor):
+  `d07b78e..c33b85f`, 45 commits (12B-1, 12B, the five fixes and this entry), after `npm run
+  verify` against the fake API (558 tests in 69 files, 8/8 gates, `/` 146.6 KB) and `npm run e2e`
+  (281 passed; `--workers=2` on a machine shared with the admin's test pass, D66). A first run
+  with the default workers lost 4 tests to the load (browser contexts timing out while being
+  set up, the fake API's connections reset) and was not counted. A push deploys nothing.

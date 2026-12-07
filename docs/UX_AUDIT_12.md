@@ -75,7 +75,7 @@ API (a backend gap gets a BC number in `docs/DECISIONS.md`).
 | 23 | cart | phones | the floating button can sit over right-aligned words (the summary's amounts) while the page scrolls; never over a control | P2 | a lane for the summary, or no button on `/cart` | — |
 | 24 | 404 | 1024, 1440 | CLS 0.004 and 0.002 (under the 0.05 budget) | P2 | find the late element | — |
 | 25 | product, cart | all | the delivery estimate needs a pincode first: not readable at a glance on a first visit | 12B | **BC-38** (12B, D74): "Usually delivered in {min}–{max} days" from the public settings until a pincode gives the exact estimate | `fa8fdf8` |
-| 26 | everywhere with images | all | sharpness and aspect ratios of real renditions not judged (fixture images) | 12B | **Re-run on the local stack** (12B, D77): 446 images at 390 (DPR 2.625) and 1440 (DPR 1 and 2), see below. 0 stretched; cards, listings, thumbnails and the product page at DPR 1 are never enlarged. 11 are enlarged past 1.1×, and the fixes are in the media, not the pages (**BC-42**) | — |
+| 26 | everywhere with images | all | sharpness and aspect ratios of real renditions not judged (fixture images) | 12B | **Re-run on the local stack** (12B, D77): 446 images at 390 (DPR 2.625) and 1440 (DPR 1 and 2), see below. 0 stretched; cards, listings, thumbnails and the product page at DPR 1 are never enlarged. 11 are enlarged past 1.1×, and the fixes are in the media, not the pages (**the renditions ask**, raised as "BC-42", not registered yet, D78) | — |
 | 27 | product | 390 × 844 | the stock line ("In stock") sits at 935 px, just below the first screen; the sticky bar shows the name and the price only | P2 | the stock word in the sticky bar (the product page's lazy chunk; within its 150 KB) | — |
 
 **Counts**: 16 P1 found and fixed (one of them Part B's), 9 P2 for Prompt 14, 2 for 12B (one of
@@ -101,8 +101,9 @@ The 11 enlarged images:
   main image from LARGE at 1.37×.
 
 The pages' `sizes` already ask for enough; the browser takes the largest file there is. The asks
-are **BC-42** (a rendition of at least 1920 px, ideally 2560, for full-bleed slots, and a larger
-MOBILE, about 1080 px) and, for the admin, a portrait `mobileMediaId` on each hero slide.
+are **the renditions ask** (raised as "BC-42", not in the register yet, D78: a rendition of at
+least 1920 px, ideally 2560, for full-bleed slots, and a larger MOBILE, about 1080 px) and, for
+the admin, a portrait `mobileMediaId` on each hero slide.
 
 BC-11's 4:5 tiles: no page on the local stack draws an imaged category or collection tile. One
 root category has an image, but the home's CATEGORY_CIRCLES do not include it, and no collection
