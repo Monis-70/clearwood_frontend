@@ -13,6 +13,18 @@ test.describe('smoke (fake API)', () => {
     }
   });
 
+  test('@mobile at 320 the announcement says its whole message, its link beside or under it (UX_AUDIT_14 F7)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('/');
+    const bar = page.locator('[data-announcement]');
+    const message = bar.locator('p > span').first();
+    await expect(message).toHaveText('A fixture announcement.');
+    expect(await message.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    await expect(bar.getByRole('link', { name: 'Fixture link' })).toBeInViewport({ ratio: 1 });
+  });
+
   test('the home page shows the headline the API sent', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(home.seo.description);

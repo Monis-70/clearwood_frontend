@@ -28,14 +28,18 @@ export function AnnouncementBar({ announcement }: { announcement: Announcement |
         data-announcement={id}
         className={
           readable
-            ? `relative flex h-(--cw-announcement-h) items-center justify-center text-small ${frame}`
-            : `relative flex h-(--cw-announcement-h) items-center justify-center bg-cream text-small text-ink ${frame}`
+            ? `relative flex min-h-(--cw-announcement-h) items-center justify-center text-small max-sm:py-1.5 ${frame}`
+            : `relative flex min-h-(--cw-announcement-h) items-center justify-center bg-cream text-small text-ink max-sm:py-1.5 ${frame}`
         }
         style={colours ? { backgroundColor: colours.background, color: colours.text } : undefined}
       >
-        {/* One line at every width: the message truncates, the link never does (03B T1). */}
-        <p className="flex max-w-full min-w-0 items-baseline gap-1.5 whitespace-nowrap">
-          <span className="min-w-0 truncate">{announcement.message}</span>
+        {/* One line from 640 px: the message truncates, the link never does (03B T1). Below 640
+            the message may take two lines and the link wraps under it (14A, UX_AUDIT_14 F7):
+            a phone at 320 had cut even a short message. */}
+        <p className="flex max-w-full min-w-0 items-baseline gap-1.5 whitespace-nowrap max-sm:flex-wrap max-sm:justify-center max-sm:text-center">
+          <span className="min-w-0 truncate max-sm:line-clamp-2 max-sm:whitespace-normal">
+            {announcement.message}
+          </span>
           {href && announcement.linkLabel ? (
             <AdminLink
               href={href}
