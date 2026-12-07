@@ -186,6 +186,22 @@ test.describe('what only a message can prove (real stack, the development outbox
     await expect(page.getByLabel('Code', { exact: true })).toHaveCount(0);
   });
 
+  test('a new sign-in code asked at once: how long to wait, in our words (OTP_RESEND_TOO_SOON)', async ({
+    page,
+    request,
+  }) => {
+    // 13A (D82): within OTP_RESEND_COOLDOWN_SECONDS the API answers 429 OTP_RESEND_TOO_SOON with
+    // `resendAfterSeconds`; the storefront says those seconds.
+    const email = fresh('soon');
+    await askForCode(page, request, email);
+    await page.goto('/account/otp');
+    await page.getByLabel('Email or mobile number', { exact: true }).fill(email);
+    await page.getByRole('button', { name: 'Send the code' }).click();
+    await expect(page.locator('#otp-problem')).toHaveText(
+      /^Please wait \d{1,3} seconds? before asking for another code\.$/,
+    );
+  });
+
   test('a new email is saved only with the code sent to it (A-001)', async ({ page, request }) => {
     const shopper = await register(request, fresh('owner'));
     await signIn(page, shopper, '/account/profile');

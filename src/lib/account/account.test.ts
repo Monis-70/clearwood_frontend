@@ -112,6 +112,26 @@ describe('account words (lead decisions 6 and 7)', () => {
     expect(accountProblemOf({ status: 429, code: 'OTP_ATTEMPTS_EXCEEDED' }, 'otp-verify')).toBe(
       'otp-attempts',
     );
+    // 13A (D82): a new code asked too soon has its own words, with the API's seconds.
+    const soon = { status: 429, code: 'OTP_RESEND_TOO_SOON', details: { resendAfterSeconds: 31 } };
+    expect(accountProblemOf(soon, 'otp-request')).toBe('otp-resend');
+    expect(problemText('otp-resend')).toBe(
+      'Please wait a few seconds before asking for another code.',
+    );
+    expect(problemText('otp-resend', 31)).toBe(
+      'Please wait 31 seconds before asking for another code.',
+    );
+    expect(problemText('otp-resend', 1)).toBe(
+      'Please wait 1 second before asking for another code.',
+    );
+    expect(resultOf({ problem: 'otp-resend', wait: '31' }).message).toBe(
+      'Please wait 31 seconds before asking for another code.',
+    );
+    for (const wait of ['0', '-3', '3601', 'soon', '2.5']) {
+      expect(resultOf({ problem: 'otp-resend', wait }).message, wait).toBe(
+        'Please wait a few seconds before asking for another code.',
+      );
+    }
     expect(problemText('otp-attempts')).toBe('Too many wrong codes. Please ask for a new code.');
     expect(accountProblemOf({ status: 429, code: 'OTP_RATE_LIMITED' }, 'otp-request')).toBe(
       'otp-requests',

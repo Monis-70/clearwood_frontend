@@ -58,6 +58,8 @@ export const ACCOUNT_PROBLEM = {
   'otp-attempts': 'Too many wrong codes. Please ask for a new code.',
   'otp-requests':
     'You’ve asked for several codes already. Please wait a few minutes and try again.',
+  // 13A (D82): a new code asked within the API's resend wait (429 OTP_RESEND_TOO_SOON).
+  'otp-resend': 'Please wait a few seconds before asking for another code.',
   'address-limit': 'You have the most addresses an account can keep. Remove one to add another.',
   'address-conflict': 'This address changed in another tab. Here it is as it is now.',
   // A-016 (backend `dcd74fa`): a cancel crossed a payment that had just come through.
@@ -87,12 +89,27 @@ export const isAccountProblem = (value: unknown): value is AccountProblem =>
 export const PASSWORD_RULE =
   'At least 10 characters. Not a common password, and not your email or phone number.';
 
-/** A problem in words; the address limit with the API's own number when it gave one. */
-export function problemText(problem: AccountProblem, max?: number | null): string {
-  if (problem === 'address-limit' && max) {
-    return `You can keep up to ${plural(max, { one: 'address', other: 'addresses' })}. Remove one to add another.`;
+/**
+ * A problem in words, with the API's own number where it gave one: the address limit, or how
+ * long until a new code may be asked for (`otp-resend`, 13A, D82).
+ */
+export function problemText(problem: AccountProblem, count?: number | null): string {
+  if (problem === 'address-limit' && count) {
+    return `You can keep up to ${plural(count, { one: 'address', other: 'addresses' })}. Remove one to add another.`;
+  }
+  if (problem === 'otp-resend' && count) {
+    return `Please wait ${plural(count, { one: 'second', other: 'seconds' })} before asking for another code.`;
   }
   return ACCOUNT_PROBLEM[problem];
+}
+
+/** The API's seconds until a new code (`details.resendAfterSeconds`), when they are believable. */
+export function resendWait(error: unknown): number | null {
+  const details = (error as { details?: unknown } | null)?.details;
+  const seconds = (details as { resendAfterSeconds?: unknown } | null)?.resendAfterSeconds;
+  return typeof seconds === 'number' && Number.isInteger(seconds) && seconds > 0 && seconds <= 3600
+    ? seconds
+    : null;
 }
 
 /** The API's failure as one of our problem codes (decision 6: never more than the API says). */
@@ -107,6 +124,7 @@ export function accountProblemOf(error: unknown, action?: string): AccountProble
   // one is 400 OTP_INVALID wherever a code is checked (sign-in, a new email or phone).
   if (code === 'OTP_ATTEMPTS_EXCEEDED') return 'otp-attempts';
   if (code === 'OTP_RATE_LIMITED') return 'otp-requests';
+  if (code === 'OTP_RESEND_TOO_SOON') return 'otp-resend';
   if (code === 'OTP_INVALID') return 'otp-code';
   // A-001: a register without a password; a new email or phone number without its code.
   if (code === 'PASSWORD_REQUIRED') return 'password-required';

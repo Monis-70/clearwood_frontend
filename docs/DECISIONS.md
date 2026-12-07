@@ -2557,9 +2557,9 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     Every address is a fresh one: the API allows 5 codes an hour per destination, 45 s apart
     (OTP_RESEND_COOLDOWN_SECONDS), and two codes' worth of wrong guesses an hour. The A-002 test
     waits on those clocks (about two minutes). Asking again within the 45 s answers 429
-    `OTP_RESEND_TOO_SOON`; the storefront says it in its general 429 words ("That was a lot of
-    tries in a minute. Please wait a moment and try again."), close enough until Prompt 14's copy
-    pass.
+    `OTP_RESEND_TOO_SOON`; the storefront said it in its general 429 words ("That was a lot of
+    tries in a minute. Please wait a moment and try again."). 13A gave it its own words, with
+    the API's seconds (D82).
 * **Phase 1 on the real API** (12B-1's items, D70):
   * **Proved**:
     * A-001: the claimed sign-in and the contact-change code step (outbox, :3102), and the refusal
@@ -2821,3 +2821,17 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   its own Redis prefix and `AUTH_RATE_LIMIT_MAX=3` a minute. Two shoppers, as nginx would pass
   them (203.0.113.10 and .20), ask the server-rendered shipment page: with the address, A past
   the limit and then B; without it, the same.
+
+## D82 — The small open items (Prompt 13A, item 5)
+
+* **`OTP_RESEND_TOO_SOON`** (429, `details.resendAfterSeconds`): asked for a new sign-in code
+  inside the API's resend wait (45 s locally), the shopper read the general 429 words ("That
+  was a lot of tries in a minute…"). It has its own words now: "Please wait 31 seconds before
+  asking for another code." with the API's seconds (1 to 3600, as given), else "Please wait a
+  few seconds before asking for another code."
+  * The seconds travel as `?wait=` beside `problem=otp-resend` without JavaScript, and in the
+    answer's words with it (the island's JSON). `PageNotice` drops `wait` from the address too.
+  * Where it is not a problem it still is not: the close page treats it as a code already out
+    (D79, finding 1), and the contact-change step as before (D70).
+  * Tests: `account.test.ts` and `forms.test.ts`; on the real API, the outbox test "a new
+    sign-in code asked at once" at the STACK GATE.

@@ -703,4 +703,27 @@ describe('the backend’s Phase 1 answers (Prompt 12B-1: A-001, A-002)', () => {
     expect((await resend()).headers.get('location')).toBe(`${step}&done=contact-code-sent`);
     expect((await resend()).headers.get('location')).toBe(`${step}&problem=otp-requests`);
   });
+
+  it('a sign-in code asked again too soon says how long to wait (13A, D82)', async () => {
+    const answers = [
+      fail(429, 'OTP_RESEND_TOO_SOON', { resendAfterSeconds: 31 }),
+      fail(429, 'OTP_RESEND_TOO_SOON', { resendAfterSeconds: 29 }),
+      fail(429, 'OTP_RESEND_TOO_SOON', { resendAfterSeconds: 'soon' }),
+    ];
+    server.use(
+      http.get(`${API}/version`, live),
+      http.post(`${API}/auth/otp/request`, () => answers.shift()),
+    );
+    const asked = { destination: 'asha@example.com' };
+    const without = await handleAccountForm(post(asked), 'auth', 'otp-request');
+    expect(without.headers.get('location')).toBe('/account/otp?problem=otp-resend&wait=31');
+    const island = await handleAccountForm(post(asked, { json: true }), 'auth', 'otp-request');
+    expect(await island.json()).toMatchObject({
+      ok: false,
+      problem: 'otp-resend',
+      message: 'Please wait 29 seconds before asking for another code.',
+    });
+    const vague = await handleAccountForm(post(asked), 'auth', 'otp-request');
+    expect(vague.headers.get('location')).toBe('/account/otp?problem=otp-resend');
+  });
 });

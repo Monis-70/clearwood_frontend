@@ -31,6 +31,7 @@ import {
   mergeCodes,
   NOT_CANCELLABLE,
   problemText,
+  resendWait,
   SESSIONS_FORM,
   type AccountDone,
   type AccountProblem,
@@ -290,7 +291,9 @@ async function authOutcome(action: string, fields: Fields): Promise<Outcome> {
           setCookies: [],
         };
       } catch (error) {
-        return fail(PAGE.otp, accountProblemOf(error, 'otp-request'));
+        const problem = accountProblemOf(error, 'otp-request');
+        const wait = problem === 'otp-resend' ? resendWait(error) : null;
+        return fail(PAGE.otp, problem, wait ? { wait: String(wait) } : {});
       }
     }
     case 'otp-verify': {
@@ -813,9 +816,10 @@ async function accountOutcome(action: string, fields: Fields): Promise<Outcome> 
 
 function answer(request: Request, outcome: Outcome): NextResponse {
   const json = (request.headers.get('accept') ?? '').includes('application/json');
-  const max = Number(
-    new URL(outcome.location, 'http://storefront.invalid').searchParams.get('max'),
-  );
+  const asked = new URL(outcome.location, 'http://storefront.invalid').searchParams;
+  // The API's number in the problem's words: the address limit (`max`), or the seconds until a
+  // new code may be asked for (`wait`, 13A, D82).
+  const count = Number(asked.get(outcome.problem === 'otp-resend' ? 'wait' : 'max'));
   const response = json
     ? NextResponse.json(
         outcome.problem
@@ -823,7 +827,7 @@ function answer(request: Request, outcome: Outcome): NextResponse {
               ok: false,
               problem: outcome.problem,
               // The words travel with the answer, so the browser carries no table of them.
-              message: problemText(outcome.problem, Number.isInteger(max) ? max : null),
+              message: problemText(outcome.problem, Number.isInteger(count) ? count : null),
               field: outcome.field ?? null,
               location: outcome.location,
             }

@@ -22,7 +22,7 @@ export interface PageResult {
   signedIn: boolean;
   /** A form's problem, for its own message. */
   problem: AccountProblem | null;
-  /** That problem in words (the address limit with the API's number). */
+  /** That problem in words (with the API's number: the address limit, a code's wait). */
   message: string | null;
   field: string | null;
   max: number | null;
@@ -47,6 +47,9 @@ export function resultOf(search: Search): PageResult {
   const field = one(search.field);
   const max = Number(one(search.max));
   const limit = Number.isInteger(max) && max > 0 && max < 10_000 ? max : null;
+  // 13A (D82): the seconds until a new code may be asked for.
+  const seconds = Number(one(search.wait));
+  const wait = Number.isInteger(seconds) && seconds > 0 && seconds <= 3600 ? seconds : null;
   return {
     text: codes
       ? welcomeWords(codes, tokens.includes('new'), tokens.includes('claimed'))
@@ -55,7 +58,9 @@ export function resultOf(search: Search): PageResult {
         : null,
     signedIn: codes !== null,
     problem: isAccountProblem(problem) ? problem : null,
-    message: isAccountProblem(problem) ? problemText(problem, limit) : null,
+    message: isAccountProblem(problem)
+      ? problemText(problem, problem === 'otp-resend' ? wait : limit)
+      : null,
     field: field && /^[A-Za-z]{1,40}$/.test(field) ? field : null,
     max: limit,
   };
