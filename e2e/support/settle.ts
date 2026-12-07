@@ -23,6 +23,20 @@ export async function settle(page: Page) {
     await document.fonts.ready;
   });
   await page.waitForLoadState('networkidle');
+  // Back at the top, the header slides down again a frame later (§5.3 condense / reveal), with a
+  // transition. A click meanwhile meets a moving target, and Playwright's retries then force it
+  // into view, the fourth by aligning it to the top: the page behind a sheet moved (14A gate).
+  await page.waitForFunction(
+    () =>
+      !document.documentElement.hasAttribute('data-header-condensed') &&
+      document
+        .getAnimations()
+        .every(
+          (animation) =>
+            animation.playState !== 'running' ||
+            animation.effect?.getComputedTiming().iterations === Infinity,
+        ),
+  );
 }
 
 /**
