@@ -3,9 +3,10 @@
 //
 //   node scripts/e2e/per-shopper-proof.mjs
 //
-// Needs an API on :7188 (CLEARWOOD_D81_API) started with TRUST_PROXY=loopback, its own Redis key
+// Needs an API on :7187 (CLEARWOOD_D81_API) started with TRUST_PROXY=loopback, its own Redis key
 // prefix (its own buckets) and low named limits (AUTH_RATE_LIMIT_MAX, e.g. 3 a minute, read back
-// from the answers); and the production build in .next (`npm run build`). It serves that build
+// from the answers); and the production build in .next (`npm run build`). :7188 is the backend's
+// own Phase 3 API (14A): never start or ask anything there. It serves that build
 // against that API on :3105 and plays nginx for two shoppers, A (203.0.113.10) and B
 // (203.0.113.20), each asking the server-rendered shipment page (`/track-order/shipment?awb=`:
 // GET /track/shipments/{awb}, behind the `shipment-track` limiter, BC-32) for numbers nobody has:
@@ -21,11 +22,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const API = process.env.CLEARWOOD_D81_API ?? 'http://127.0.0.1:7188';
+const API = process.env.CLEARWOOD_D81_API ?? 'http://127.0.0.1:7187';
 const PORT = Number(process.env.D81_PORT ?? 3105);
 const LOOPBACK = /^http:\/\/(127\.0\.0\.1|localhost):\d+$/;
 if (!LOOPBACK.test(API)) {
   console.error(`Refusing ${API}: this machine only.`);
+  process.exit(2);
+}
+if (new URL(API).port === '7188') {
+  console.error('Refusing :7188: it is the backend Phase 3 API, not a proof API.');
   process.exit(2);
 }
 const LIMIT = Number(process.env.D81_LIMIT ?? 3);
