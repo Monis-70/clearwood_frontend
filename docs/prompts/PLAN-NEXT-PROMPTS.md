@@ -202,6 +202,25 @@ never collides with it:
 
 The lead's rulings on Prompt 11 are D64.
 
+## 1j. Re-plan after 12B: the shop that runs today, first (2026-12-07)
+
+The lead's decision: the shop that runs today, cash on delivery and manual shipping, is finished
+first; online payment (Razorpay) and courier tracking (Shiprocket) come last, after the
+backend's Phases 9 and 10. The backend's Phase 3 is re-scoped to the cash-on-delivery shop (COD
+caps, COD collected and offline COD refunds, GST credit notes, settings, placement, the worker);
+its Razorpay work moves to Phase 9. Prompt 13 is split (D83):
+
+| # | Prompt | When | Status |
+| --- | --- | --- | --- |
+| 13A | [13a-tracking-limits.md](13a-tracking-limits.md): push 12B after an independent review, the register's ids (D78), the public shipment-tracking page, one rate-limit budget per shopper, the small open items | now, fake API (its real-API proofs at the lead's STACK GATE) | DONE (2026-12-07; D78–D83) |
+| 13B | [13b-cod-contract.md](13b-cod-contract.md): the cash-on-delivery contract (COD caps and their words, the refund state from `paymentStatus` (A-078), the place replay and reset (A-080), BC-43 `hasPassword`, A-076's re-pin) | after the backend's Phase 3 is pushed | DRAFT |
+| 13C | [13c-shipping-returns.md](13c-shipping-returns.md): manual shipping in words (RTO, LOST, cancellations) and shoppers' returns (A-047, A-017's `COMPLETING`) | after the backend's Phases 4 and 5 | DRAFT |
+| 14 | [14-hardening-launch.md](14-hardening-launch.md): hardening and a cash-on-delivery launch rehearsal, minus what 13A closed | after the backend's Phases 6 and 7 | DRAFT |
+| 15 | [15-online-payment.md](15-online-payment.md): online payment (Razorpay) | after the backend's Phase 9 | DRAFT |
+| 16 | [16-courier-tracking.md](16-courier-tracking.md): courier tracking detail (Shiprocket) | after the backend's Phase 10 | DRAFT |
+
+[13-payments-returns.md](13-payments-returns.md) is kept, marked SUPERSEDED, for its inputs.
+
 ## 2. Facts verified while planning (2026-09-28 and 29)
 
 | # | Fact | Evidence | Consequence |
@@ -341,8 +360,13 @@ in `docs/design/IMAGE_LICENSES.md`. Reference-site images are never used (copyri
 | 11 | Steps; `methods[]` only; idempotent place with a strict body; 409 `PRICE_CHANGED` goes to review; over the COD cap an assisted-order panel (WhatsApp, phone, bulk-order enquiry) instead of a dead end; confirmation; tracking (`/orders/track`, `/track/shipments/{awb}`) | e2e against the local stack | Razorpay only if a session ever advertises it |
 | 12A | Backend-independent robustness: the `redirect()` / `notFound()` audit (D65), per-test fake counters, `fake:fidelity` (built, fake against fake), e2e stable under load, Prompt 11's unit gaps; the WhatsApp button; a full UX and design review (`docs/UX_AUDIT_12.md`) | no-JavaScript e2e per audit row; repeat-each=5; two 2-worker e2e runs; the overlap e2e; the audit's P1 fixes | fake stack only while the backend agent runs (§1i) |
 | 12B | Backend alignment after the backend's Phase 2: contracts re-pinned; `fake:fidelity` against the real API and wired into `e2e:real`; `e2e:real`, `e2e:dev`, three e2e passes on a free machine; the gaps the backend closed; cancel (BC-9) and self-delete (BC-29) if they landed; the audit's 12B rows | the same gates as 11 | the backend's Phase 2 contract changes |
-| 13 | Online payment (Razorpay, only when `methods[]` advertises it), guest COD verification, returns, public shipment tracking (BC-32) | e2e against the local stack; the payment failure paths | after the backend's Phases 3 and 4 |
-| 14 | 12-width matrix; Lighthouse and bundle budgets; a11y and SEO audits; error matrix (API down, 429, 5xx, 413/502/504 without the envelope); production-default rate limits (10/120) with the BC-5 token; security review; infra pack (PM2, nginx Option A stripping `X-CW-Internal`, standalone server at 7190; notes for B and C); launch checklist; final visual review; the P2 rows of `docs/UX_AUDIT_12.md` | final report | was 12 |
+| 13 | Online payment (Razorpay, only when `methods[]` advertises it), guest COD verification, returns, public shipment tracking (BC-32) | e2e against the local stack; the payment failure paths | SUPERSEDED (2026-12-07, §1j): split into 13A, 13B, 13C, 15 and 16 |
+| 13A | Push 12B after an independent review; the register's ids; the public shipment-tracking page (BC-32); one rate-limit budget per shopper (BC-5's second half); `OTP_RESEND_TOO_SOON`'s words; UX_AUDIT_12 rows 19, 20, 23, 24, 27 | `verify`, three e2e passes; after the STACK GATE `e2e:real`, `e2e:dev` and the per-shopper proof | fake API while the admin's pass 3 and the backend's Phase 3 share the stack |
+| 13B | The cash-on-delivery contract: COD caps and words, refund state (A-078), place replay and reset (A-080), BC-43, A-076's re-pin, credit notes, guest verification if asked | the same gates as 12B | after the backend's Phase 3 |
+| 13C | Manual shipping in words (RTO, LOST, cancellations); shoppers' returns (A-047, A-017) | the same gates as 12B | after the backend's Phases 4 and 5 |
+| 14 | 12-width matrix; Lighthouse and bundle budgets; a11y and SEO audits; error matrix (API down, 429, 5xx, 413/502/504 without the envelope); production-default rate limits (10/120) with the BC-5 token; security review; infra pack (PM2, nginx Option A stripping `X-CW-Internal`, standalone server at 7190; notes for B and C); launch checklist (a cash-on-delivery launch rehearsal); final visual review; the P2 rows of `docs/UX_AUDIT_12.md` left after 13A | final report | was 12; after the backend's Phases 6 and 7 |
+| 15 | Online payment (Razorpay, only when `methods[]` advertises it); A-016's late payment; the cancel page's refund | e2e against the local stack; the payment failure paths | after the backend's Phase 9 |
+| 16 | Courier tracking detail (Shiprocket) behind the shipment page and the account's shipments | e2e against the local stack | after the backend's Phase 10 |
 
 ## 6. How the lead checks each report
 

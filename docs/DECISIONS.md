@@ -2866,3 +2866,27 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     comparing.
   * Not moved, after comparing: `checkout-placed-390` (the masked order number's width changes
     every run) and `pdp-out-of-stock-390` (7 px of noise on its last row).
+
+## D83 — The plan after 12B: the cash-on-delivery shop first (Prompt 13A, item 6)
+
+* **The lead's decision (2026-12-07)**: the shop that runs today, cash on delivery and manual
+  shipping, is finished first; the integrations (Razorpay, Shiprocket) come last, after the
+  backend's Phases 9 and 10. The backend's Phase 3 is re-scoped to the cash-on-delivery shop (COD
+  caps, COD collected and offline COD refunds, GST credit notes, settings, placement, the
+  worker); its Razorpay work moves to Phase 9.
+* **Prompt 13 is split** (`docs/prompts/PLAN-NEXT-PROMPTS.md` §1j; the old draft
+  kept, marked SUPERSEDED, for its inputs):
+
+  | Prompt | Scope | Runs after |
+  | --- | --- | --- |
+  | 13A (done) | 12B reviewed and pushed (D79), the register's ids (D78), the public shipment page (D80, the old 13's item 4), one budget per shopper (D81), the small items (D82), this plan | the fake API now; its real-API runs at the lead's STACK GATE |
+  | 13B | COD caps and their words, the refund state (A-078), the place replay and reset (A-080), BC-43 `hasPassword`, A-076's re-pin, GST credit notes, guest verification before COD only if Phase 3 asks for it (the old 13's item 2) | the backend's Phase 3 |
+  | 13C | manual shipping in words (RTO, LOST, cancellations; one "Expected" rule for the account's order page and the shipment page), shoppers' returns (A-047, A-017's `COMPLETING`; the old 13's item 3) | the backend's Phases 4 and 5 |
+  | 14 | hardening and a cash-on-delivery launch rehearsal; its header lists what 12A and 13A took | the backend's Phases 6 and 7 |
+  | 15 | online payment (the old 13's item 1), A-016's late-payment words, the cancel page's refund, D79's `cancelNotice` proved on the real API | the backend's Phase 9 |
+  | 16 | the courier's detail behind the shipment page and the account's shipments, NDR, the shared `PublicShipmentTrackingDto` ask (D80) | the backend's Phase 10 |
+
+* **Every draft stays a draft**: the lead finalises each from the backend `main` of its day. Each
+  starts with a Step 0: the runs the previous prompt owed, the register re-checked (register ids
+  only, D78), the re-pin (the backend's `main` clean and equal to `origin/main`; never a branch).
+* **13B's Step 0** carries whatever 13A's STACK GATE could not run (`docs/PROGRESS.md` says which).

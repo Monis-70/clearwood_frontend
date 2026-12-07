@@ -1,9 +1,19 @@
-# PROMPT 13 — Online payment, guest COD verification, returns and shipment tracking (DRAFT)
+# PROMPT 13 — Online payment, guest COD verification, returns and shipment tracking (SUPERSEDED)
 
-> **Status: DRAFT (2026-12-05), not READY.** Created in the re-plan of 2026-12-05
-> ([PLAN-NEXT-PROMPTS.md](PLAN-NEXT-PROMPTS.md) §1i). It runs **after the backend's Phases 3 and
-> 4** and after 12B. The lead finalises it from the backend `main` of that day (every route, field,
-> code and driver below is re-verified there first). Do not start it from this draft.
+> **Status: SUPERSEDED (2026-12-07).** The lead's decision of 2026-12-07
+> ([PLAN-NEXT-PROMPTS.md](PLAN-NEXT-PROMPTS.md) §1j, D83) finishes the cash-on-delivery shop first
+> and splits this draft: item 4 (public shipment tracking) was built by
+> [13A](13a-tracking-limits.md) (D80); item 2 (guest COD verification, if Phase 3 asks for it) and
+> the COD contract are [13B](13b-cod-contract.md); item 3 (returns) is [13C](13c-shipping-returns.md);
+> item 1 (online payment), A-016's late-payment words and the cancel page's refund are
+> [15](15-online-payment.md); courier tracking detail is [16](16-courier-tracking.md). The text
+> below is kept as it was, for its inputs.
+>
+> **Draft status (2026-12-05), kept for the record: DRAFT, not READY.** Created in the re-plan of
+> 2026-12-05 ([PLAN-NEXT-PROMPTS.md](PLAN-NEXT-PROMPTS.md) §1i). It runs **after the backend's
+> Phases 3 and 4** and after 12B. The lead finalises it from the backend `main` of that day (every
+> route, field, code and driver below is re-verified there first). Do not start it from this
+> draft.
 
 ## Scope (from the re-plan)
 
@@ -48,8 +58,9 @@
     not build the page: it is this prompt's item 4.
   * **Proved in 12B**: e2e:real reads the API's development outbox (BC-28, D76) on a second server
     (:3102). Payment and guest-COD codes can be proved the same way.
-  * **Still open**: BC-40 (`hasPassword`), BC-41 (free delivery said) and BC-42 (wider
-    renditions) are for Prompt 14 or the backend, not this prompt.
+  * **Still open**: BC-43 (`hasPassword`, raised as "BC-40"), BC-44 (free delivery said, raised as
+    "BC-41") and the renditions ask (raised as "BC-42", not registered yet) are for Prompt 14 or
+    the backend, not this prompt (the register's ids since D78; BC-43 is now 13B's).
 
 ## Open questions for the lead
 

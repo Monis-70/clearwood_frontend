@@ -1,16 +1,23 @@
-# PROMPT 14 — Hardening and launch (DRAFT)
+# PROMPT 14 — Hardening and a cash-on-delivery launch rehearsal (DRAFT)
 
-> **Status: DRAFT (2026-12-05), not READY.** Written at the end of Prompt 11 as Prompt 12 from
-> [PLAN-NEXT-PROMPTS.md](PLAN-NEXT-PROMPTS.md) §5 and what Prompts 09–11 learned; renumbered 14 in
-> the re-plan of 2026-12-05 (§1i there): 12A (backend-independent robustness and UX), 12B (backend
-> alignment) and 13 (payments and returns) run first. The lead finalises it (decisions, facts
-> verified against the backend `main` of the day) before anyone runs it. Do not start it from this
-> draft.
+> **Status: DRAFT (2026-12-05; re-planned 2026-12-07), not READY.** Written at the end of Prompt 11
+> as Prompt 12 from [PLAN-NEXT-PROMPTS.md](PLAN-NEXT-PROMPTS.md) §5 and what Prompts 09–11 learned;
+> renumbered 14 in the re-plan of 2026-12-05 (§1i there). **Re-planned 2026-12-07 (§1j, D83)**: it
+> runs after the backend's Phases 6 and 7, after 13A, 13B and 13C, as hardening and a launch
+> rehearsal of the shop that runs then (cash on delivery, manual shipping). Online payment (15)
+> and courier tracking (16) come after it. The lead finalises it (decisions, facts verified
+> against the backend `main` of the day) before anyone runs it. Do not start it from this draft.
 >
 > **Already taken by 12A** (see [12a-robustness-ux.md](12a-robustness-ux.md) and its REPORT): item 2
 > (the `redirect()` / `notFound()` audit, D65), the counters half of item 5 and the fidelity tool,
 > item 6 under load (12B repeats it on a free machine), item 7 (the WhatsApp button) and a full UX
 > review (`docs/UX_AUDIT_12.md`: its P2 rows are inputs here).
+>
+> **Already taken by 13A** (D79 – D82): item 1, the per-shopper half of BC-5 (D81: every
+> server-side call to a named-limiter route carries the shopper's address; DEPLOY.md states nginx's
+> headers and `TRUST_PROXY=loopback`); item 9's rows 19, 20, 23, 24 and 27 (D82; rows 17, 18, 21
+> and 22 stay here); and, from the review of 12B, the production nginx site, which had answered
+> 404 for every form (D79).
 
 ## Scope (from the plan)
 
