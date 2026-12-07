@@ -3,6 +3,7 @@
 import { clsx } from 'clsx';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 
+import { FieldChecks } from '@/components/ui/field-checks';
 import { trackAction } from '@/lib/checkout/track';
 import {
   trackInput,
@@ -160,6 +161,7 @@ export function TrackForm({
             {busy ? 'Looking for your order…' : 'Track order'}
           </button>
         </div>
+        <FieldChecks />
       </form>
       {state.kind === 'found' ? <TrackResult view={state.view} headingRef={resultRef} /> : null}
     </>

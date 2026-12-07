@@ -3,6 +3,7 @@
 import { clsx } from 'clsx';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
+import { FieldChecks } from '@/components/ui/field-checks';
 import { postForm } from '@/lib/api/form-post';
 
 /** When the form's own answer never came (offline, a timeout): the same words as `failed`. */
@@ -152,6 +153,7 @@ export function ActionForm({
         {state.message}
       </p>
       {children}
+      <FieldChecks />
     </form>
   );
 }
