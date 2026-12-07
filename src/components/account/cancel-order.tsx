@@ -51,7 +51,13 @@ export function CancelOrder({
           Cancel order <span className="whitespace-nowrap">{order.orderNumber}</span>
         </>
       }
-      notice={<PageNotice text={said.text} tone="problem" />}
+      notice={
+        <PageNotice
+          text={said.text ?? result.text}
+          tone={said.text ? 'problem' : 'done'}
+          signedIn={result.signedIn}
+        />
+      }
     >
       <div className="flex max-w-xl flex-col gap-6" data-cancel-order={order.orderNumber}>
         <p className="text-body text-ink-soft" data-cancel-summary="">

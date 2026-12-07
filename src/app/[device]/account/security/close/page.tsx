@@ -51,7 +51,13 @@ export default async function CloseAccountPage({
     <AccountShell
       current="security"
       heading="Close your account"
-      notice={<PageNotice text={sent ? closeCodeSent(sent) : null} tone="done" />}
+      notice={
+        <PageNotice
+          text={sent ? closeCodeSent(sent) : result.text}
+          tone="done"
+          signedIn={result.signedIn}
+        />
+      }
     >
       <div className="flex max-w-xl flex-col gap-6" data-close-account="">
         <p className="text-body text-ink">{CLOSE_WORDS.explain}</p>

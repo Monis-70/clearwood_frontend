@@ -783,6 +783,22 @@ test.describe('sign-in and the account with JavaScript', () => {
     await expect(page.locator('[data-order-status]')).toHaveText('Cancelled');
   });
 
+  test('a sign-in that lands on the cancel or the close page says its welcome (BC-9, BC-29)', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await createCustomer(request);
+    const number = await addOrder(request, shopper.email, 'CONFIRMED');
+    const cancel = `/account/orders/${encodeURIComponent(number)}/cancel`;
+    await signIn(page, shopper, cancel);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(number);
+    await expect(notice(page)).toHaveText('Welcome back. You’re signed in.');
+    await page.context().clearCookies();
+    await signIn(page, shopper, '/account/security/close');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Close your account');
+    await expect(notice(page)).toHaveText('Welcome back. You’re signed in.');
+  });
+
   test('axe is clean on every sign-in page; nothing overflows', async ({ page, guard }) => {
     guard.allow(/status of 404/);
     guard.allow(/ERR_FAILED/);
