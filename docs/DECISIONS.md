@@ -2667,3 +2667,28 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
     `checkout.assisted_enquiry_form` (the panel's enquiry, BC-35) and `shipping.typical_eta_days`
     ("Usually delivered in …", BC-38).
   * **Media**: a portrait `mobileMediaId` on each hero slide (finding 26).
+
+## D79 — The review of 12B, and its fixes (Prompt 13A, item 1, 2026-12-07)
+
+* **The review.** An independent review agent read `d07b78e..f4791bd` (12B-1 and 12B, 39
+  commits) for correctness, security, the no-JavaScript paths, accessibility and budgets. It
+  found nothing in:
+  * the SSR token: only `sendFromServer` and `proxyGet` send it; `personalRequest` never does; it
+    is never `NEXT_PUBLIC_` or serialised; the rewrites refuse it from outside; nginx clears it;
+  * caching: personal calls are `no-store`; no customer route has a cache policy;
+  * `CLEARWOOD_DEV_OUTBOX` (loopback and a non-production `/version` only), the User-Agent
+    (sign-in only), CSRF and input checks, the cancel route, the close page's cookies,
+    accessibility and budgets.
+* **Five findings**, each fixed in its own commit with a test that fails without it:
+
+  | # | Severity | Finding | Fix | Commit | Test |
+  | - | -------- | ------- | --- | ------ | ---- |
+  | 1 | medium | Without JavaScript, a refused "Send me a code" (429 `OTP_RESEND_TOO_SOON` within 45 s, or `OTP_RATE_LIMITED`) left the close page's code step: the code already out could not be typed in | `OTP_RESEND_TOO_SOON` opens the step (that code still stands); the step's form sends `step=code`, so any other refusal comes back to it | `a3440cc` | `forms.test.ts` |
+  | 2 | low | Every 409 `ORDER_CHANGED` on a cancel was said as A-016's payment, above an order that could no longer be cancelled; the API answers it for any lost race, a dispatch too | `cancelNotice`: the payment's words only for a paid (`CAPTURED`), still cancellable order; a change that ended the cancel says why; any other change, "We couldn’t do that just now" | `0652970` | `account.test.ts` |
+  | 3 | low | `/account/closed` was a valid sign-in `next`: a crafted link greeted a signed-in shopper with "Your account is closed" and cleared their hints | refused like sign-in's own pages, as written and decoded | `219efbd` | `account.test.ts` |
+  | 4 | low | The cancel and close pages dropped a sign-in's welcome (A-001's claimed-account notice with it), and the header never counted the customer's lists | both pass the welcome and `signedIn` to `PageNotice` | `61fb0a0` | e2e `account.spec.ts` |
+  | 5 | high, outside the range | The production nginx site answered 404 for every `/_cw/` path, written before the forms existed: every form (sign-in, the cart without JavaScript, checkout, the account, 12B's cancel, sessions and close, the invoice) would have failed in production. Found in 13A's own reading too | a regex location for the forms' families (`src/proxy.ts` `FORM_HANDLERS`) before a plain `/_cw/` 404; `verify-production.sh` checks a form answers; DEPLOY.md says which `/_cw` paths are public | `0eb2e17` | `scripts/deploy/nginx.test.ts` |
+
+* **Real-API proof** (at this prompt's STACK GATE): 1 through the outbox (`OTP_RESEND_TOO_SOON`
+  on the close page). 2 cannot be raced on the real API (like A-016); its unit test and the fake
+  e2e hold it. 5 is proved by its test and on the first deploy by `verify-production.sh`.
