@@ -451,6 +451,7 @@ export function BuyBox({
           shown={barShown}
           name={data.name}
           pricePaise={price?.pricePaise ?? null}
+          stock={availability?.tone ?? null}
           action={action(true)}
         />
       ) : null}

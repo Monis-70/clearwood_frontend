@@ -2,7 +2,21 @@
 
 import { useEffect, type ReactNode } from 'react';
 
+import { cn } from '@/lib/cn';
 import { formatPaise } from '@/lib/format/number';
+import type { AvailabilityTone } from '@/lib/product/display';
+
+/**
+ * 13A (D82, UX_AUDIT_12 row 27): the stock word beside the price. On a phone the panel's stock
+ * line sits just below the first screen; the bar is up there. Short forms of the panel's words.
+ */
+const STOCK: Record<AvailabilityTone, { word: string; className: string }> = {
+  'in-stock': { word: 'In stock', className: 'text-success' },
+  'low-stock': { word: 'Only a few left', className: 'text-warning' },
+  'out-of-stock': { word: 'Out of stock', className: 'text-danger' },
+  'made-to-order': { word: 'Made to order', className: 'text-ink-soft' },
+  'pre-order': { word: 'Pre-order', className: 'text-ink-soft' },
+};
 
 /**
  * §5.9 the phone's sticky add-to-cart bar (a lazy chunk: only phones ever show it). While it is
@@ -13,11 +27,14 @@ export default function StickyBar({
   shown,
   name,
   pricePaise,
+  stock = null,
   action,
 }: {
   shown: boolean;
   name: string;
   pricePaise: number | null;
+  /** The chosen option's availability (the panel's own), said as a short word. */
+  stock?: AvailabilityTone | null;
   action: ReactNode;
 }) {
   useEffect(() => {
@@ -25,6 +42,7 @@ export default function StickyBar({
     root.classList.add('cw-buybar');
     return () => root.classList.remove('cw-buybar');
   }, []);
+  const said = stock ? STOCK[stock] : null;
 
   useEffect(() => {
     const root = document.documentElement;
@@ -46,8 +64,22 @@ export default function StickyBar({
       <div className="flex min-h-13 items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-small text-ink-soft">{name}</p>
-          {pricePaise !== null ? (
-            <p className="text-body font-medium text-ink tabular">{formatPaise(pricePaise)}</p>
+          {pricePaise !== null || said ? (
+            <p className="flex items-baseline gap-2">
+              {pricePaise !== null ? (
+                <span className="text-body font-medium text-ink tabular">
+                  {formatPaise(pricePaise)}
+                </span>
+              ) : null}
+              {said ? (
+                <span
+                  data-sticky-stock={stock ?? undefined}
+                  className={cn('truncate text-small font-medium', said.className)}
+                >
+                  {said.word}
+                </span>
+              ) : null}
+            </p>
           ) : null}
         </div>
         {action}

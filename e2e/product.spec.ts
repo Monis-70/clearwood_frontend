@@ -343,6 +343,8 @@ test.describe('product page on a phone', () => {
     expect((priceBox?.y ?? 9999) + (priceBox?.height ?? 0)).toBeLessThan(viewport);
     const bar = page.locator('[data-sticky-bar][data-shown]');
     await expect(bar).toBeVisible();
+    // 13A (D82, UX_AUDIT_12 row 27): the panel's stock line is below the first screen; the bar says it.
+    await expect(bar.locator('[data-sticky-stock]')).toHaveText('In stock');
     const fab = page.getByRole('link', { name: /on WhatsApp$/ });
     await expect
       .poll(async () => {
