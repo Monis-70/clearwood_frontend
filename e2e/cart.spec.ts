@@ -2,7 +2,7 @@ import { gzipSync } from 'node:zlib';
 
 import type { Page } from '@playwright/test';
 
-import { LOUNGE, SHELF, SOFA, TABLE, add, steer } from './support/cart';
+import { LOUNGE, SHELF, SOFA, TABLE, add, cartHydrated, steer } from './support/cart';
 import { LAYOUT_SHIFT_SCRIPT, axe } from './support/cms';
 import { expect, expectNoHorizontalOverflow, test } from './support/guard';
 import { smallTargets } from './support/targets';
@@ -323,6 +323,7 @@ test.describe('the cart with JavaScript', () => {
   test('keyboard: the stepper, the coupon and the pincode, with focus kept', async ({ page }) => {
     await add(page, LOUNGE);
     await page.goto('/cart');
+    await cartHydrated(page);
     const plus = page.getByRole('button', { name: 'Increase quantity of Fixture lounge chair' });
     await plus.focus();
     await page.keyboard.press('Enter');
@@ -347,6 +348,7 @@ test.describe('the cart with JavaScript', () => {
     await add(page, SOFA);
     await add(page, SHELF);
     await page.goto('/cart');
+    await cartHydrated(page);
     const press = async (name: string, key = 'Enter') => {
       await page.getByRole('button', { name }).focus();
       await page.keyboard.press(key);
@@ -383,6 +385,7 @@ test.describe('the cart with JavaScript', () => {
 
     await steer(request, context, { stock: { [LOUNGE]: 0 } });
     await page.reload();
+    await cartHydrated(page);
     await press('Fix my cart');
     await expect(notice(page)).toHaveText('We updated your cart so it can be ordered.');
     await expect(notice(page)).toBeFocused();

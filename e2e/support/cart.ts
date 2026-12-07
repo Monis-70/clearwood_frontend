@@ -21,6 +21,19 @@ export async function add(page: Page, slug: string, qty = 1) {
 }
 
 /**
+ * 14A: React has hydrated the cart, so the next key press reaches its runtime (which keeps the
+ * keyboard where it was) and not the browser's plain form, whose answer is a new page: a test of
+ * focus that presses a key right after the page loads raced hydration on a busy machine (D66).
+ * React marks every node it hydrates with its own `__react…` keys.
+ */
+export async function cartHydrated(page: Page) {
+  await page.waitForFunction(() => {
+    const view = document.querySelector('[data-cart-view]');
+    return view !== null && Object.keys(view).some((key) => key.startsWith('__react'));
+  });
+}
+
+/**
  * Saves pieces to the default wishlist of whoever `request` is (a page's `page.request`, or a
  * separate guest): the first read creates the list and the guest session, like the API.
  */
