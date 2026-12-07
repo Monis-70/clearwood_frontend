@@ -46,19 +46,20 @@ as written. Finish with the handoff it specifies.
 | 12B | [12b-backend-alignment.md](12b-backend-alignment.md): backend alignment and account completeness | `frontend_clearwood` | **DONE** (2026-12-06): **12B-1** pinned to backend `dcd74fa` (D69) and adopted its Phase 1 (D70: A-001 – A-006, A-016) on the fake API; **12B** pinned to `a143814` (D71), adopted Phase 2 (BC-4, 5, 7, 8, 9, 11, 12, 26 – 31, 33 – 38; D72 – D75) with the cancel, sessions and close-account pages, and proved Phase 1 and 2 on the real API (D76: fidelity 50 steps 0 differences, the outbox, BC-5 under a burst, finding 26); `npm run verify` green (550 tests), `npm run e2e` 280 passed three times in a row, `e2e:real` 49, `e2e:dev` 6, `contracts:check --against-backend`; asks raised as "BC-40" – "BC-42" (D77), the register's BC-43, BC-44 and one not yet registered (D78); see `docs/PROGRESS.md` | lead |
 | 13 | [13-payments-returns.md](13-payments-returns.md): online payment, guest COD verification, returns, shipment tracking | `frontend_clearwood` | SUPERSEDED (2026-12-07): split into 13A, 13B, 13C, 15 and 16 (D83, [PLAN-NEXT-PROMPTS.md](PLAN-NEXT-PROMPTS.md) §1j); kept for its inputs | lead |
 | 13A | [13a-tracking-limits.md](13a-tracking-limits.md): push 12B after an independent review (D79), the register's ids (D78), the public shipment-tracking page (D80), one rate-limit budget per shopper (D81), the small open items (D82), the re-plan (D83) | `frontend_clearwood` | **DONE** (2026-12-07): fake API beside the admin's pass 3 and the backend's Phase 3; `npm run verify` green (570 tests), `npm run e2e` 289 passed three times in a row, `contracts:check --against-backend`; two pushes (`d07b78e..c33b85f`, then the rest); its real-API runs (`e2e:real`, `e2e:dev`, D81's proof) not run, no answer at the STACK GATE: 13B's Step 0; see `docs/PROGRESS.md` | lead + reviewer |
-| 13B | [13b-cod-contract.md](13b-cod-contract.md): the cash-on-delivery contract (COD caps and words, A-078 refund state, A-080 place replay and reset, BC-43, A-076's re-pin, credit notes) | `frontend_clearwood` | DRAFT (2026-12-07): after the backend's Phase 3 is pushed | lead + reviewer |
+| 13B | [13b-cod-contract.md](13b-cod-contract.md): the cash-on-delivery contract (COD caps and words, A-078 refund state, A-080 place replay and reset, BC-43, A-076's re-pin, credit notes) | `frontend_clearwood` | DRAFT (2026-12-07): after the backend's Phase 3 is pushed; its Step 0 carries 13A's and 14A's unrun real-API runs (D84) | lead + reviewer |
 | 13C | [13c-shipping-returns.md](13c-shipping-returns.md): manual shipping in words (RTO, LOST, cancellations) and shoppers' returns (A-047, A-017) | `frontend_clearwood` | DRAFT (2026-12-07): after the backend's Phases 4 and 5 | lead + reviewer |
-| 14 | [14-hardening-launch.md](14-hardening-launch.md): hardening and a cash-on-delivery launch rehearsal (was 12) | `frontend_clearwood` | DRAFT (2026-12-05; re-planned 2026-12-07): after the backend's Phases 6 and 7; the lead finalises it | lead + reviewer |
+| 14A | [14a-ux-quality.md](14a-ux-quality.md): the owed real-API runs (Step 0), then a full UI/UX quality pass of the shop that runs today: the width matrix and audit (D85, `docs/UX_AUDIT_14.md`), the copy glossary (D87), accessibility (D89), performance (D86), SEO (D90), the error matrix (D88) | `frontend_clearwood` | **DONE** (2026-12-07): fake API beside the admin's pass 4 and the backend's Phase 3; 28 findings (9 P1), 26 fixed, 2 left (the logo, the admin's content); its Step 0 not run, no answer at the STACK GATE (D84): 13B's Step 0; see `docs/PROGRESS.md` | lead + reviewer |
+| 14B | [14-hardening-launch.md](14-hardening-launch.md): production limits on the real stack, the infrastructure pack, the security review and the launch checklist (the rest of 14, was 12) | `frontend_clearwood` | DRAFT (2026-12-05; re-planned 2026-12-07, split 2026-12-07 D91): after the backend's Phases 6 and 7; the lead finalises it | lead + reviewer |
 | 15 | [15-online-payment.md](15-online-payment.md): online payment (Razorpay), A-016's late payment, the cancel page's refund | `frontend_clearwood` | DRAFT (2026-12-07): after the backend's Phase 9 | lead + reviewer |
 | 16 | [16-courier-tracking.md](16-courier-tracking.md): courier tracking detail (Shiprocket) | `frontend_clearwood` | DRAFT (2026-12-07): after the backend's Phase 10 | lead + reviewer |
 
 **Order**: 01 ✓ → 02A ✓ → 03 ✓ → 03B ✓ → 05 ✓ → 06 ✓ → 07 ✓ → 08 ✓ → 09 ✓ → 10 ✓ → 11 ✓ → 12A ✓
-→ 12B ✓ → 13A ✓ → **13B** (after the backend's Phase 3) → 13C (after Phases 4 and 5) → 14 (after
-Phases 6 and 7) → 15 (after Phase 9) → 16 (after Phase 10), with 02B in a backend window. Real
-photos come later from the owner, through the admin; no prompt waits for them. (The old Prompt 04,
-design system and shell, was merged into 03; the old 12 is now 12A, 12B, 13 and 14:
+→ 12B ✓ → 13A ✓ → 14A ✓ → **13B** (after the backend's Phase 3) → 13C (after Phases 4 and 5) →
+14B (after Phases 6 and 7) → 15 (after Phase 9) → 16 (after Phase 10), with 02B in a backend
+window. Real photos come later from the owner, through the admin; no prompt waits for them. (The
+old Prompt 04, design system and shell, was merged into 03; the old 12 is now 12A, 12B, 13 and 14:
 [PLAN-NEXT-PROMPTS.md](PLAN-NEXT-PROMPTS.md) §1i; the old 13 is now 13A, 13B, 13C, 15 and 16: §1j
-there.)
+there; 14 is now 14A and 14B: D91.)
 
 ## Before each prompt
 

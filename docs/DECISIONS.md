@@ -2893,3 +2893,219 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   At 13A's STACK GATE (asked once, 2026-12-07) the lead was not available to answer, so the
   stack was never confirmed free and none ran: `npm run e2e:real` (the shipment page, D79's
   close step, D82's words), `npm run e2e:dev` and D81's per-shopper proof are all owed.
+
+## D84 — 14A Step 0: the STACK GATE unanswered again; the runs stay owed to 13B
+
+* **Asked once** (2026-12-07, at the start of 14A): the lead was not available to answer, so the
+  local stack was never confirmed free and nothing ran against it: no `e2e:real`, no `e2e:dev`, no
+  second API, no outbox read. The API on :7181 (12B's, dev outbox on), the admin's :3000 and the
+  user's :3001 were left running; backend Phase 3's :7188 was never touched.
+* **Owed to 13B's Step 0** (unchanged from D83, plus 14A's final code): `npm run e2e:real` (the
+  shipment page, D79's close step, D82's words), `npm run e2e:dev`, and D81's per-shopper proof.
+* **The proof's second API moves to :7187** (`16a045e`): :7188 is backend Phase 3's own API, so
+  `scripts/e2e/per-shopper-proof.mjs` now defaults to :7187 and refuses :7188 outright (exit 2,
+  verified), and the session's start script follows. Its expectation is D81's: with the shopper's
+  address, shopper B is still answered after A reaches the limit; without it, B is refused too.
+
+## D85 — The width matrix: every route at 12 widths, measured (Prompt 14A, Q1)
+
+* **The tool** (`58d96a1`; `ux/capture.ts`, `ux/states.ts`, `ux/matrix.spec.ts`,
+  `ux/matrix-cms.spec.ts`, `playwright.ux.config.ts`, `scripts/ux/gallery.mjs`; `npm run
+  ux:matrix`, `npm run ux:gallery`): 74 states on 39 routes (and the branded 404) at RULES' 12
+  widths, signed out, signed in and without JavaScript: 1,869 captures. It runs on the fake e2e
+  stack (the same ports, so never beside `npm run e2e`); `UX_ONLY` / `UX_REDO` select states.
+* **Each capture is measured as well as photographed**: overflow, clipped and covered text and
+  controls, targets under 44 px, type under 12 px, raw API values, money and dates out of form,
+  layout shift, a blank `main`, the heading order, axe with JavaScript. The gallery
+  (`.artifacts/ux-14a/index.html`, git-ignored) is route × width, each cell its screenshot and
+  problems.
+* **Tool fixes after its first full run**: a target of 43.98 px is 44 (the threshold is 43.5);
+  without JavaScript a page's own timers never fire, so the capture waits from the runner; axe
+  needs JavaScript and is skipped for the no-JavaScript variant. The fake API gained an unlisted
+  piece with a very long name (`fixture-long-name`), resolvable but in no listing.
+* **The findings** are `docs/UX_AUDIT_14.md` (28: 9 P1, 19 P2; 27 STOREFRONT, 1 ADMIN); each
+  fix has its own commit and a test that fails without it.
+
+## D86 — Lighthouse as a dev dependency; the performance pass (Prompt 14A, Q4)
+
+* **`lighthouse` 13.7.0, exact, as a dev dependency** (the lockfile grows by about 850 lines; no
+  runtime code, no route's JavaScript changes): Q4 asks for Lighthouse, and its simulated
+  throttling gives LCP, CLS and TBT that repeat run to run on this loaded machine, which the
+  browser's own timing in the e2e tests does not. INP needs real input, so the runner
+  (`scripts/perf/lighthouse.mjs`) also taps each page in Edge with the CPU slowed 4× on the
+  phone and reads the Event Timing API. Edge is launched through `chrome-launcher` (Lighthouse's
+  own dependency); nothing is downloaded.
+* **Results** (the fake stack's production build, medians of 3; phone = 390 with Lighthouse's
+  mobile throttling, desktop = 1440). Two runs: the first before N1's fix (below), the final on
+  14A's last code, with the machine busier (Lighthouse's benchmark index 2,000 – 2,900 against
+  2,800 – 4,000: the backend's Phase 3 and the admin's pass ran beside it):
+
+  | Page | LCP phone / desktop | CLS | TBT phone | INP phone / desktop (first → final) |
+  | --- | --- | --- | --- | --- |
+  | Home | 1,217 / 589 ms | 0 | 65 ms | 40 → 64 / 32 → 24 ms |
+  | Listing | 933 / 587 ms | 0 | 126 ms | **216 → 176** / 24 → 24 ms |
+  | Product | 949 / 599 ms | 0 | 103 ms | 96 → 240 (136 re-measured) / 24 → 48 ms |
+  | Cart | 859 / 545 ms | 0 | 101 ms | under 16 / under 16 ms |
+  | Checkout review | 775 / 577 ms | 0 | 217 ms | 64 → 80 / under 16 ms |
+  | Account | 759 / 649 ms | 0 | 129 ms | 32 → 64 / 32 ms |
+  | Shipment page | 859 / 652 ms | 0 | 107 ms | 40 → 64 / 32 ms |
+
+  Every page is inside RULES (LCP ≤ 2.5 s, target 2.0 s; CLS ≤ 0.05; INP ≤ 200 ms). The
+  listing's "Filters" on a phone measured 216 ms in the first run: F1's modal made the whole page
+  behind the sheet inert in the same task (136 ms median with it, 104 without, five taps each at
+  4× CPU), so the page now turns inert in the frame after the sheet has painted (152 ms median
+  over seven taps, 176 in the final run); the keyboard wrap (which needs only `data-open`) holds
+  from the first frame. The product page's 240 ms in the final run is the busy machine's: nothing
+  on its "Add to cart" path changed, and seven taps right after measured a median of 136 ms (136
+  – 200). 14B measures it again on a free machine.
+* **The enlarged images' cost, unmeasured here**: the fake's images are 16 px squares and the
+  local seed's originals 1,200 px, so these LCPs are the page's own cost (HTML, CSS, fonts,
+  JavaScript). With real photographs the LCP image decides it, and until the renditions ask
+  (D78: not registered yet) lands, the browser downloads 12B's enlargement factors: 1.39× the
+  pixels at 1440 DPR 1, 2.78× at DPR 2, the hero 1.76× on phones, the product page 1.44× and
+  1.37×. On Lighthouse's mobile throttling (1.6 Mbps) a 200 KB hero photo enlarged 1.76× costs
+  about 0.8 s more to arrive, which the home's 1.2 s LCP can absorb under 2.5 s but not under the
+  2.0 s target. 14B measures it on the real stack.
+
+## D87 — The copy glossary (Prompt 14A, Q2; UX_AUDIT_12 row 21)
+
+* **`docs/COPY_GLOSSARY.md`**: one word for one thing (Mobile number, Email, Pincode, Sign in,
+  Create an account, Code, Wishlist, Save for later, Cart, Cash on delivery, Place order, Track an
+  order, Track a shipment, Delivery, Enquire now, WhatsApp us), stock and lead times
+  (`leadTimeText`: "about 3 weeks", never "~"), orders, money, dates in IST, refusals and limits,
+  and D88's pattern. The admin's content (menus, CMS blocks) is the admin's and not covered.
+* **Choices**: "Mobile number" for the shopper's (Phone only for the shop's own); "Enquire now"
+  on every button that opens the enquiry form (the backend's CMS lead-form default), "Send
+  enquiry" only on the form; "WhatsApp us"; a heart is "Save {name} to your wishlist" so it is
+  never taken for the cart's "Save for later"; one 429 sentence (BC-32's); ’ wherever a shopper
+  reads.
+* **`src/tests/copy-glossary.test.ts`** fails on any known synonym in `src/` (comments, tests and
+  the shopper's own pre-filled WhatsApp message excepted).
+* **Found by the e2e on the way**: the header's wiring took a heart's piece name from its label
+  ("Save " stripped), so the new label made the live region say "…to your wishlist to your
+  wishlist". The name now travels as `data-heart-name`.
+
+## D88 — When the API fails: one calm pattern on every page (Prompt 14A, Q6)
+
+* **What the error matrix found** (`.artifacts/b14a/error-probe.mjs`: every page type × the API
+  down, 429, 500, 503, a proxy's 413 / 502 (HTML) and 504 (empty) × with and without
+  JavaScript): the listing, cart, checkout and account already said so calmly. But **the static
+  pages** (home, collections, help) answered a plain-text "Internal Server Error" (500) when the
+  API failed while they regenerated, and **every page whose own read threw** (product, search,
+  FAQ, CMS and help pages, a collection, a shared list) sent Next's error document: the error
+  boundary with JavaScript, **a blank page without it**.
+* **Why** (Next 16, Cache Components, probed): an error thrown inside `'use cache'` fails a
+  static page's whole regeneration even when the page catches it (`/collections` already caught
+  its read and still answered 500); and as D65 found for `notFound()`, a page resuming a
+  prerendered shell can only send the error document for anything it throws.
+* **Decision.**
+  * `cachedRead` never throws an API failure: it returns it as a value kept 15 s (`expire` 300 s,
+    Next's minimum for a prerenderable entry), so the API is asked again soon but not on every
+    request; `serverGet` / `serverGetOrNull` throw it outside the cache. A bug still throws.
+  * **The last answer stands in**: this server keeps each cached read's last answer (on
+    `globalThis`, bounded at 500, oldest out) and serves it when a refresh fails within the
+    read's own `expire`, so a blip during a background refresh re-renders a page as it was.
+    `/_cw/revalidate` forgets the answers of the tags it expires: the admin changed that content.
+    The cost: a fresh server process during an outage has no last answers and says it could not
+    load, where Next would have kept serving the build's stale page (until its `expire`, then
+    the plain 500).
+  * **Each page says what it could not load**, server-rendered, inside the shop's frame
+    (`LoadProblem`, `PageUnavailable`): "We couldn’t load {these products, this piece, the
+    results, the collections, the questions, the help centre, our showrooms, this page, this
+    article, this help topic, this collection, this form, this list}" · "Please try again in a
+    moment." · Try again (a plain link to the same address, its query kept). A page titled by
+    that content is `noindex` while it fails (`UNAVAILABLE_METADATA`). With the resolver down the
+    proxy sends any one-segment path to the category route, so it says "this page".
+  * `getSettings` answers "no settings" (every switch off) on a failure, as the shell has since
+    Prompt 03, so no page fails for want of them. A page that can do without a piece keeps going
+    without it; the fallback home says "We couldn’t load the shop" only when none of its
+    sections has anything to show. A lead-form page is "not found" only when every source that
+    offers forms answered. A 413 on a read is our side's failure; a form's 413 says "That was too
+    much to send at once. Please shorten it and try again." (the shop sends no files).
+  * **The fake API** gained the matrix's failures (`POST /__control {fail: {match, status |
+    'down', body: 'envelope' | 'html' | 'empty'}}`) and answers `PAGE` for a live CMS page, as
+    the backend has since BC-19 (it answered NOT_FOUND, so the fake stack reached a fallback the
+    real one never does).
+* **Tests**: `server.test.ts` (a failure is kept briefly and thrown outside; the last answer
+  stands in within `expire` and not after a revalidation), the route's, `errors.test.ts` (413 on
+  a read); `e2e/errors.spec.ts`, its own last project (the fake's failure is global): product
+  (500 and the whole API down), search (502), a listing (413), collections (429), FAQ (down),
+  help (504), a CMS page (503), the home's fallback and the shipment page's 413, each with and
+  without JavaScript (20). On a fresh server with the whole API down the home says "We couldn’t
+  load the shop" with and without JavaScript (probed; the e2e server always has last answers).
+
+## D89 — Accessibility and touch (Prompt 14A, Q3)
+
+* **axe** on every matrix capture with JavaScript (all 12 widths, signed out and in): 0
+  violations.
+* **F1, the filter sheet is a modal**: while open with JavaScript it is `role=dialog`,
+  `aria-modal`, everything outside it inert (only what it set is released), and Tab wraps inside
+  it (inert alone let Shift+Tab leave the page for the browser's own controls). The inert part
+  waits one frame (D86).
+* **Targets**: the applied-filter chips and "Clear all" (F2), the mini cart's name link (F3) and
+  the footer's links (F4, UX_AUDIT_12 row 17: 44 px rows from 1024 too) get 44 px; below 768 the
+  hero says "1 / 3" instead of 32 px dots (F10). F5 – F8: the sticky bar's stock word, the
+  card's lead time, the announcement and the results' heading.
+* **Row 22, `FieldChecks`** (`src/components/ui/field-checks.tsx`, `src/lib/forms/field-checks.ts`):
+  with JavaScript the plain forms (sign-in, register, codes, the account's forms, checkout
+  details, tracking) check each field as the shopper leaves it, in the glossary's words at the
+  field (`aria-invalid`, `aria-describedby`); a submit with problems says them all and focuses the
+  first; the browser's own bubbles are off (`noValidate`). Not while a button of the form is being
+  pressed: the message line would move the button from under the pointer and lose the click
+  (found by the tracking test). Without JavaScript nothing changes.
+* **Keyboard alone** (`e2e/keyboard.spec.ts`): browse → a piece → the cart; the cart → checkout
+  (cash on delivery) → the order page; an order page → cancel; sign in, create an account, sign
+  in with a code; each account page; search from the header; track an order and a shipment.
+  Every stop on the way shows its focus ring; the mini cart and the search dialog give focus back.
+* **F12, the delivery field is never lost to its live check** (found by gate passes): on a phone
+  the first tap on the product page's delivery field could close the keyboard and lose the
+  first digits (8 in 8 at first; WCAG 3.2.1), because the field was replaced while its live check
+  loaded. Two causes, traced node by node: right after load the buy box shows the sticky bar
+  (the main button starts below a phone's fold), and that re-render reached the delivery check's
+  Suspense boundary before its lazy island had loaded, so React dropped the boundary's server
+  HTML and rendered it afresh, field included; and the hand-over to the island's own field ran
+  in a passive effect, a task after the swap. `DeliveryCheck` is memoised (its props never change
+  with the buy box's own state), so on a direct load the field stays the server's until the
+  island hydrates it in place, as on the desktop; `restoreTouchedFocus`
+  (`src/lib/lazy-hydrate.ts`) runs in a layout effect, so where the island does replace a form (a
+  visit from a listing shows the fallback first), its own field (the same id) takes the value
+  and the keyboard in the same task (`2b7e456`, `7466fd3`). Two phone tests read where the
+  keyboard is at the moment of any replacement, in a MutationObserver, which runs before a key
+  press can; on the earlier code both fail 10 times in 10. +0.2 KB on the product page
+  (149.8 KB), +0.1 KB on `/`.
+
+## D90 — Search engines (Prompt 14A, Q5)
+
+* **The checker** (`scripts/seo/check.mjs`): a production-like build (`.next-seo`, its own site
+  URL `https://www.clearwood.test`, served on :3231 against the fake API) read as a crawler: on
+  38 routes, a unique title, a description, an absolute canonical, robots, Open Graph, and the
+  JSON-LD parsed and compared with what the page shows (the product's name, price and stock, the
+  breadcrumb, the FAQ, the site search). `next build` reads `.env.local`, so the build and the
+  server set `CLEARWOOD_PREVIEW_TOOLS=0` explicitly (else the prerendered pages say noindex).
+* **Found and fixed**: every page shared the shop's name and description as its Open Graph (a
+  piece shared on WhatsApp showed "Fixture Furniture Co"), none had `og:url`, a CMS page without
+  an OG image had no Open Graph at all (`openGraph: undefined` dropped the layout's), and a
+  lead-form page without an intro had no description. `pageOpenGraph` (`src/lib/open-graph.ts`)
+  gives each public page its own title, description, address and site name, and a piece its
+  image (the backend's Product JSON-LD image). The checker's own text reading (the breadcrumb's
+  and the FAQ's `aria-hidden` signs) was fixed in the checker.
+* **Result**: 38 routes, 0 problems: 17 public pages indexable with their own title, description,
+  canonical and Open Graph; filtered, sorted, paged and search states `noindex, follow`; private
+  pages `noindex, nofollow`; the 404 `noindex`. Product (with its Offer), BreadcrumbList,
+  FAQPage, CollectionPage, Organization and WebSite (with the search action) match the page.
+* **Robots and sitemaps** are the backend's (`/robots.txt`, `/sitemap.xml`,
+  `/sitemap-{section}.xml` at its root), rewritten to it by the storefront (`next.config.ts`;
+  nginx in production). **Ask** (deploy, 14B): the backend's `SITEMAP_BASE_URL` (default
+  `http://localhost:7181`) must be the storefront's public origin, or robots and the sitemap
+  index point crawlers at the API.
+
+## D91 — Prompt 14 split: 14A done, 14B after backend Phases 6 – 7
+
+* **14A** (this prompt): the shop that runs today, bug-free and complete in UI and UX on the fake
+  API (D84 – D90).
+* **14B** (draft `docs/prompts/14-hardening-launch.md`): production limits on the real stack, the
+  infrastructure pack, the security review and the launch checklist, after the backend's Phases 6
+  and 7. It starts with Step 0 (whatever 13B's could not run) and D86's image cost measured on
+  real photographs, and takes D90's `SITEMAP_BASE_URL` ask into its deploy checklist.
+* **13B's Step 0** keeps only what did not run: `npm run e2e:real`, `npm run e2e:dev` and D81's
+  per-shopper proof (its second API on :7187, D84), now on 14A's code.

@@ -4,6 +4,116 @@
 
 ---
 
+## 2026-12-07 — Prompt 14A (13A's owed real-API runs, then a full UI/UX quality pass of the shop that runs today)
+
+**Complete; its Step 0 not run.** Run beside the admin's pass 4 and the backend's Phase 3 on one
+machine, under the lead's limits: the backend and the admin read-only (the backend's checkout
+`main` `a143814`, clean); no real-API run without the STACK GATE; never backend Phase 3's :7188;
+no process stopped that this session did not start (the API on :7181, the admin's :3000, the
+user's :3001 untouched); no deploy. Every build and gate ran against the fake API (:7998).
+
+**Gates** (final tree):
+* `npm run verify` against the fake API: 584 tests in 74 files (570 in 71 at 13A), 8/8 gates,
+  contracts and coverage checks, every page within budget, `/` 146.7 KB JS and 16.4 KB CSS.
+* `npm run e2e -- --workers=2` three passes in a row, no retries: 327 passed each time (6.3, 7.0
+  and 6.2 min; 289 at 13A; new: the `errors` project's 20, the keyboard journeys' 7, the
+  findings' tests). Two workers on the shared machine (D66). Seven earlier attempts stopped;
+  each failure was classified, and fixed in its own commit where the code or a test was at
+  fault:
+  1. the CMS project's stores baseline, which F4 had moved (`1d67b9c`, compared first);
+  2. a cart keyboard test pressing a key before React had hydrated the cart (`ffe6d9d`, test
+     drift);
+  3. the WhatsApp button's phone test, which found F12, a storefront bug (`2b7e456`);
+  4. the keyboard journey asserting the `?welcome=new` address that the account drops once its
+     notice is said (`0c12dd5`, test drift). Re-running the journeys then found two contexts that
+     took over 30 s to close while the machine stalled (both workers at once, its CPU at 93 %;
+     the page itself closes in 30 – 62 ms): the journeys, whose bodies had come within a second
+     of the default 30 s, get 90 s (`6c7a5bc`; the config's note, `34232e4`);
+  5. after two green passes, F12's own test: the first fix held only most of the time, as on a
+     phone the field was replaced twice while its live check loaded (`7466fd3`, a storefront
+     bug, D89);
+  6. after a green pass, the machine, not the code: the site's `/api` rewrite got "read
+     ECONNRESET" from the fake API on one suggestion request and answered a bare 500 (as once in
+     13A's runs, on another path); 144 deliberate requests through the site at the keep-alive
+     edge, and a standalone model of it, never reproduced it, so nothing changed (14B's draft
+     carries it for deploy Option B);
+  7. after a green pass, the phone baseline of the open filter sheet: a click right after
+     `settle()` met the header still sliding back down, and Playwright's fourth try scrolled its
+     target to the top, under the sheet (`780f14a`, test drift).
+* `npm run fake:fidelity`, fake against fake: 55 steps, 0 differences.
+* `npm run contracts:check -- --against-backend`: 29 shared files, 123 routes, backend `a143814`,
+  matching its working tree.
+
+**Step 0** (D84): the STACK GATE asked once; the lead was not available, so the stack was never
+confirmed free and nothing ran against it. `16a045e`: D81's proof now takes its second API on
+:7187 and refuses :7188 (backend Phase 3's). **Owed to 13B's Step 0**, on 14A's code: `npm run
+e2e:real`, `npm run e2e:dev`, D81's per-shopper proof.
+
+**Q1, the width matrix** (D85): `58d96a1` the tool and its gallery, `5cc73b5` two false signals.
+74 states on 39 routes at the 12 widths, signed out, signed in and without JavaScript: 1,869
+captures, each measured (overflow, clipping, targets, type size, raw values, money, dates,
+shift, blank pages, heading order, axe). Gallery: `.artifacts/ux-14a/index.html` (route ×
+width; git-ignored, `npm run ux:matrix && npm run ux:gallery`), re-captured on the final code
+(touch targets under 44 px 245 → 0, covered controls 9 → 2; what is left is known, the audit's
+list), the audit's own captures kept in `.artifacts/ux-14a-before/`. **The audit**
+(`docs/UX_AUDIT_14.md`): 28 findings, 9 P1 and 19 P2; 27 STOREFRONT, 1 ADMIN, 0 BACKEND; 26
+fixed, 2 left (F9, the wordmark, waits for the owner's logo; F11 is the admin's content).
+
+**The fixes**, each with a test that fails without it: `3ee14e9` and `d970a96` R22 (`FieldChecks`,
+UX_AUDIT_12 row 22), `12bd1b1` F1 (the filter sheet a modal; N1, its INP), `45b18fd` F2,
+`26b3edc` F8, `766a67c` F3, `4cf4240` F4 (UX_AUDIT_12 row 17), `c1038e8` F7, `a9cfbde` F5,
+`870edd8` F6 and C3, `c8d6edd` F10, `bf7e763` C1, C2, C4, C5 (the copy pass), `f6e1bc3` E1 – E8
+(the error matrix, D88) and S1 (Open Graph, D90), `2b7e456` and `7466fd3` F12 (found by gate
+passes: on a phone the delivery field's first tap could lose the keyboard and the first digits),
+`fdb6883` the fake's failures on request; `1945138` and `1d67b9c` 36 baselines, each compared old
+against new first.
+
+**Q2, the glossary** (D87, `docs/COPY_GLOSSARY.md`, `src/tests/copy-glossary.test.ts`, 32 hits on
+13A's tree).
+
+**Q3, accessibility** (D89): axe on every matrix capture with JavaScript, 0 violations;
+`49af688` seven keyboard-only journeys, focus visible at every stop, the drawer and the search
+dialog give focus back; touch targets F2, F3, F4, F10; row 22; F12 (on a phone the delivery
+field is no longer replaced while its live check loads, and where a form is replaced, the
+island's own field takes the keyboard at once).
+
+**Q4, performance** (D86, `c7293ff` Lighthouse 13.7.0 as a dev dependency): LCP 0.76 – 1.22 s on
+phones and 0.55 – 0.65 s on desktop, CLS 0, INP within 200 ms on the seven pages after N1 (the
+listing's "Filters" 216 → 152 ms; the product page's 240 ms reading in the final run was the busy
+machine's, 136 ms re-measured). The enlarged images' cost named (D86), for 14B on real photos.
+
+**Q5, SEO** (D90, `9722b53` the checker, `9ba92bc` its build ignored): 38 routes, 0 problems;
+every public page its own Open Graph (S1).
+
+**Q6, the error matrix** (D88): 238 rows on 13A's code found plain-text 500s (home, collections,
+help) and blank pages without JavaScript (a piece, search, FAQ, CMS and help pages); 336 rows
+after: every page answers 200 inside the shop's frame and says what it could not load, with a
+way to try again, with and without JavaScript.
+
+**JS per route** (gzip, against 13A): `/` 146.7 (146.6; +0.1, F12's hand-over in the shared
+lazy-island helper), the product page 149.8 (149.6; +0.2, F12), `/cart` 150.7 (150.4; +0.3, the
+shared `leadTimeText`, C3), the review 145.2 (145.2), `/account` 144.7 (144.7), the cancel page
+147.0 (145.6) and `/account/security` and `/close` 147.8 (146.4) (+1.4, `FieldChecks`, R22),
+`/account/closed` 143.5 (143.5), `/track-order/shipment` 143.5 (143.5). Every route's budget test
+passes (the cart's `/` + 12 KB, the product page's `/` + 8 KB and 150 KB, the bundle report's 150
+KB for the prerendered pages).
+
+**Raised for the lead** (register ids only, D78): the backend's `SITEMAP_BASE_URL` must be the
+storefront's public origin in production (D90; 14B's deploy checklist); the renditions ask
+(still not registered); BC-43 and BC-44 as at 13A. Nothing new for the backend's code. For 14B's
+infrastructure pack: Next's `/api` rewrite answers a bare 500 when its upstream connection is
+reset (seen twice on the fake stack under load); it is the shoppers' path only under deploy
+Option B.
+
+**Pushed** (fast-forward, `origin/main` an ancestor): `7d965bd..` this entry's commit, 31 commits
+(the 30 above and this record), after the gates above. A push deploys nothing.
+
+**Next**: 13B after the backend's Phase 3 is pushed (`docs/prompts/13b-cod-contract.md`; its Step
+0: the three runs above, the register re-checked, the re-pin); then 13C and 14B
+(`docs/prompts/14-hardening-launch.md`).
+
+---
+
 ## 2026-12-07 — Prompt 13A (12B reviewed and pushed, the shipment page, one budget per shopper, the small items, the plan)
 
 **Complete.** Run beside the admin's pass 3 and the backend's Phase 3 on one machine (its CPU at
