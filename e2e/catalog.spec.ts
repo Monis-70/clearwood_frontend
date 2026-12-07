@@ -345,6 +345,36 @@ test.describe('listing quality', () => {
     expect(await axe(page)).toEqual([]);
   });
 
+  test('@mobile the open filter sheet is a modal dialog: the page behind is out of reach (UX_AUDIT_14 F1)', async ({
+    page,
+  }) => {
+    await page.goto('/fixture-seating');
+    const open = page.locator('[data-open-filters]');
+    await open.click();
+    const sheet = page.getByRole('dialog', { name: 'Filters' });
+    await expect(sheet).toHaveAttribute('aria-modal', 'true');
+    await expect(page.getByRole('link', { name: 'Close filters' })).toBeFocused();
+    // Backwards from its first control, the keyboard stays in the sheet (the page behind is inert).
+    await page.keyboard.press('Shift+Tab');
+    expect(await sheet.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+    const headerInert = () =>
+      page.evaluate(() => document.querySelector('header')?.closest('[inert]') !== null);
+    expect(await headerInert()).toBe(true);
+    // A filter changed in the open sheet: the server's new state is still behind a modal.
+    const inStock = sheet.getByRole('checkbox', { name: /In stock/ });
+    if (!(await inStock.isVisible())) {
+      await inStock.locator('xpath=ancestor::details[1]/summary').click();
+    }
+    await inStock.check();
+    await expect(page).toHaveURL(/inStockOnly=true/);
+    await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible();
+    expect(await headerInert()).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(open).toBeFocused();
+    expect(await headerInert()).toBe(false);
+    await expect(page.getByRole('dialog', { name: 'Filters' })).toHaveCount(0);
+  });
+
   test('keyboard: skip to products, reach a filter, toggle it; the count is announced', async ({
     page,
   }) => {

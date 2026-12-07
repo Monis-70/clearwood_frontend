@@ -31,6 +31,40 @@ function partsOf(ids: ListingIds): Parts | null {
   return form instanceof HTMLFormElement && filters && results ? { form, filters, results } : null;
 }
 
+/**
+ * 14A (UX_AUDIT_14 F1): the open sheet is a modal dialog. Everything outside it is inert, so
+ * neither the keyboard nor a screen reader can leave it for the page it covers; the toolbar's
+ * count is then out of reach too, so the sheet's own "Show N products" says a change instead.
+ * Only what this sets is released (an element already inert stays so). Held again after each
+ * state the server renders while the sheet is open (React may replace nodes outside it).
+ */
+let inerted: HTMLElement[] = [];
+
+function releaseModal(sheet: HTMLElement | null) {
+  for (const node of inerted) node.inert = false;
+  inerted = [];
+  if (!sheet) return;
+  sheet.removeAttribute('role');
+  sheet.removeAttribute('aria-modal');
+  sheet.querySelector('[data-apply-label]')?.removeAttribute('aria-live');
+}
+
+function holdModal(sheet: HTMLElement) {
+  releaseModal(null);
+  sheet.setAttribute('role', 'dialog');
+  sheet.setAttribute('aria-modal', 'true');
+  sheet.querySelector('[data-apply-label]')?.setAttribute('aria-live', 'polite');
+  for (let node: HTMLElement | null = sheet; node && node !== document.body;) {
+    const parent: HTMLElement | null = node.parentElement;
+    for (const sibling of parent?.children ?? []) {
+      if (sibling === node || !(sibling instanceof HTMLElement) || sibling.inert) continue;
+      sibling.inert = true;
+      inerted.push(sibling);
+    }
+    node = parent;
+  }
+}
+
 /** The canonical query for the form's state (the same rules as listing-params.ts, without zod). */
 function queryFromForm(form: HTMLFormElement): string {
   const data = new FormData(form);
@@ -123,6 +157,7 @@ export function ListingEnhancer({
       const current = parts();
       if (!current?.filters.hasAttribute('data-open')) return;
       current.filters.removeAttribute('data-open');
+      releaseModal(current.filters);
       document.documentElement.style.removeProperty('overflow');
       if (toResults) current.results.scrollIntoView({ block: 'start' });
       opener()?.focus();
@@ -131,6 +166,18 @@ export function ListingEnhancer({
       filters.setAttribute('data-open', '');
       document.documentElement.style.overflow = 'hidden';
       filters.querySelector<HTMLElement>('input, summary, button, a')?.focus();
+      // The page behind turns inert just after the sheet has painted: that restyles the whole
+      // page, and the tap's own next paint (INP, 14A Q4) need not wait for it. Tab already wraps.
+      window.requestAnimationFrame(() => {
+        window.setTimeout(() => {
+          if (filters.hasAttribute('data-open')) holdModal(filters);
+        }, 0);
+      });
+    };
+    // From 1024 the sheet is the page's rail: a window that grows past it closes the sheet.
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const onWide = () => {
+      if (wide.matches) close(false);
     };
 
     const ownPriceInput = (target: EventTarget | null) =>
@@ -221,7 +268,30 @@ export function ListingEnhancer({
       }
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close(false);
+      if (event.key === 'Escape') {
+        close(false);
+        return;
+      }
+      // 14A (UX_AUDIT_14 F1): the open sheet keeps the keyboard. The page behind is inert, so
+      // without this Tab past its ends would leave the page for the browser's own controls.
+      const current = parts();
+      if (event.key !== 'Tab' || !current?.filters.hasAttribute('data-open')) return;
+      const stops = [
+        ...current.filters.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea, summary',
+        ),
+      ].filter((node) => node.checkVisibility());
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      if (!first || !last) return;
+      const inside = current.filters.contains(document.activeElement);
+      if (event.shiftKey && (!inside || document.activeElement === first)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (!inside || document.activeElement === last)) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     // Back/forward restores the position kept in this listing's history entry.
     let saving: number | undefined;
@@ -250,6 +320,7 @@ export function ListingEnhancer({
     document.addEventListener('click', onClick, true);
     document.addEventListener('keydown', onKey);
     window.addEventListener('scroll', onScroll, { passive: true });
+    wide.addEventListener('change', onWide);
     return () => {
       window.clearTimeout(timer);
       window.clearTimeout(saving);
@@ -260,6 +331,8 @@ export function ListingEnhancer({
       document.removeEventListener('click', onClick, true);
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('scroll', onScroll);
+      wide.removeEventListener('change', onWide);
+      releaseModal(parts()?.filters ?? null);
       document.documentElement.style.removeProperty('overflow');
     };
   }, [router]);
@@ -271,6 +344,9 @@ export function ListingEnhancer({
     const parts = partsOf({ form: ids.form, filters: ids.filters, results: ids.results });
     if (!parts) return;
     parts.results.removeAttribute('aria-busy');
+    // A change made in the open sheet: it stays a modal over whatever the server rendered.
+    if (parts.filters.hasAttribute('data-open')) holdModal(parts.filters);
+    else if (inerted.length > 0) releaseModal(parts.filters);
     // The form's inputs are uncontrolled: re-sync them with the state the server rendered.
     parts.form.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((input) => {
       input.checked = input.defaultChecked;
