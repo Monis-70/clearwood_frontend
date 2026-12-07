@@ -24,7 +24,7 @@ export function CategoryCard({ category }: { category: CategoryNode }) {
       className="group flex h-full min-h-24 items-center justify-between gap-3 rounded-md bg-bg-media px-4 py-3 transition-colors duration-(--d-2) hover:bg-cream"
     >
       <span className="flex min-w-0 flex-col gap-1">
-        <span className="font-display text-[17px] leading-tight text-ink">{category.name}</span>
+        <span className="font-display text-body-lg leading-tight text-ink">{category.name}</span>
         {category.listingCount > 0 ? (
           <span className="text-small text-ink-soft tabular">
             {plural(category.listingCount, { one: 'product', other: 'products' })}

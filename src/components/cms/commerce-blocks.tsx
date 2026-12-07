@@ -73,7 +73,7 @@ export function CategoryCircles({
                 href={categoryPath(category.slug)}
                 prefetch={false}
                 data-prefetch=""
-                className="flex h-full min-h-20 items-center rounded-md bg-bg-media px-4 py-3 font-display text-[17px] leading-tight text-ink transition-colors duration-(--d-2) hover:bg-cream"
+                className="flex h-full min-h-20 items-center rounded-md bg-bg-media px-4 py-3 font-display text-body-lg leading-tight text-ink transition-colors duration-(--d-2) hover:bg-cream"
               >
                 {category.name}
               </Link>

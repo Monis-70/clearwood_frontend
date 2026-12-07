@@ -102,4 +102,11 @@ describe('CategoryCard (BC-12)', () => {
     rerender(<CategoryCard category={{ ...node, listingCount: 0 }} />);
     expect(container).not.toHaveTextContent(/products?/);
   });
+
+  it('names the category on the type scale, body-lg, not an off-scale 17 px (UX_AUDIT_12 row 20)', () => {
+    const { getByText } = render(<CategoryCard category={category(null)} />);
+    const name = getByText('Fixture shelf');
+    expect(name).toHaveClass('text-body-lg');
+    expect(name.className).not.toMatch(/text-\[\d+px\]/);
+  });
 });
