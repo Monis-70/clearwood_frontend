@@ -382,6 +382,17 @@
   display: none;
 }
 
+/*
+ * 13A (D82, UX_AUDIT_12 row 23): below 1024 the cart's summary runs the page's full width, and
+ * the button would ride over its right-aligned amounts while the page scrolls. The summary has
+ * its own "WhatsApp us" (the second way to order), so the button steps aside while there is one.
+ */
+@media (max-width: 1023.98px) {
+  [data-fab]:has([data-cart-summary]) .cw-fab {
+    display: none;
+  }
+}
+
 @media (max-width: 1023.98px) {
   [data-fab]:has(
       :is(

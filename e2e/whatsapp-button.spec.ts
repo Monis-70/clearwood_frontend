@@ -83,12 +83,38 @@ for (const [width, height] of SIZES) {
     const covered: string[] = [];
     for (const [name, path] of PAGES) {
       await page.goto(path);
+      if (name === 'cart') {
+        // 13A (D82, UX_AUDIT_12 row 23): below 1024 the cart's summary, with its own "WhatsApp
+        // us", runs full width, and the button steps aside rather than ride over its amounts.
+        await expect(page.locator('[data-cart-summary]')).toBeVisible();
+        await expect(button(page)).toBeHidden();
+        continue;
+      }
       await expect(button(page)).toBeVisible();
       for (const control of await coveredControls(page)) covered.push(`${name}: ${control}`);
     }
     expect(covered).toEqual([]);
   });
 }
+
+test('on the cart, the summary’s own WhatsApp below 1024, the floating button above it and on an empty cart (UX_AUDIT_12 row 23)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await add(page, 'fixture-card-2');
+  await page.goto('/cart');
+  const summary = page.locator('[data-cart-summary]');
+  await expect(summary.getByRole('link', { name: 'WhatsApp us' })).toBeVisible();
+  await expect(button(page)).toBeHidden();
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await expect(button(page)).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.context().clearCookies();
+  await page.goto('/cart');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your cart');
+  await expect(summary).toHaveCount(0);
+  await expect(button(page)).toBeVisible();
+});
 
 test('on a phone it sits 16 px above the safe area and rides above the product page’s sticky bar', async ({
   page,
@@ -112,15 +138,15 @@ test('on a phone it sits 16 px above the safe area and rides above the product p
 
 test('it steps aside while a text field has focus, and comes back after', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await add(page, 'fixture-card-2');
-  await page.goto('/cart');
-  const field = page.getByLabel('Delivery pincode');
+  // The product page's delivery check (the cart's summary hides the button below 1024, row 23).
+  await page.goto('/products/fixture-card-1');
+  const field = page.getByLabel('Check delivery to your pincode');
   await field.focus();
   await expect(button(page)).toBeHidden();
   await field.blur();
   await expect(button(page)).toBeVisible();
   // A button taking focus is not typing: the floating button stays.
-  await page.getByRole('button', { name: 'Apply', exact: true }).focus();
+  await page.getByRole('button', { name: 'Check', exact: true }).focus();
   await expect(button(page)).toBeVisible();
 });
 
