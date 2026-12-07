@@ -2772,3 +2772,52 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   STACK GATE.
 * **Sizes**: the page carries 143.4 KB of JavaScript (gzip), below `/` (146.6 KB), with 15.0 to
   15.8 KB of HTML.
+
+## D81 — One rate-limit budget per shopper (Prompt 13A, item 4: Prompt 14's item 1, BC-5's second half)
+
+* **Why.** The API's named limiters count per client (backend `authRateLimit.ts`: by IP, by IP
+  and identifier, or by the shopper with the IP as the fallback). The SSR token exempts only the
+  global limiter, never a named one (`rateLimitKeys.ts` `isTrustedSsrRequest`, BC-5). A
+  server-side call that does not carry the shopper's address counts in the storefront's own
+  bucket, and one shopper spending it locks out every other.
+* **The audit**: every server-side call to a route with a named limiter. The registry's
+  `rateLimit` is the list (`coverage:check` holds it to the backend's inventory).
+
+  | Route (limiter) | Server-side caller | The shopper's address |
+  | --------------- | ------------------ | --------------------- |
+  | `POST /checkout/init` (`checkout`), `POST /checkout/{id}/place` (`checkout-place`) | checkout's handlers (`checkout/forms.ts`) | personal client |
+  | `POST /orders/track` (`order-track`) | tracking without JavaScript (`track.ts`), a guest's confirmation | personal client, anonymous |
+  | `GET /track/shipments/{awb}` (`shipment-track`) | the shipment page (D80) | personal client, anonymous |
+  | `POST /auth/register`, `/login`, `/otp/request`, `/otp/verify`, `/forgot-password`, `/reset-password` (`customer-*`) | the sign-in forms (`account/forms.ts`) | personal client |
+  | `POST /auth/change-password`, `/auth/me/close` | Security, the close page | personal client |
+  | `POST /cart/coupon` (`cart-coupon`) | the cart without JavaScript (`cart/forms.ts`) | personal client |
+  | `POST /cart/items` (`cart-write`), `POST /auth/refresh`, the product view, the pincode lookup, `POST /enquiries` | the browser only, through `/api` (nginx adds the address) | not sent by the server |
+  | `POST /checkout/verify`, `POST /pricing/validate-coupon` | never (a gate; unused) | — |
+
+  Every server-side call already went as the shopper: the personal client forwards
+  `X-Forwarded-For`, never sends the SSR token, and is the only server code that may reach
+  these routes. Nothing needs an ask.
+* **Two fixes, so it stays that way**:
+  * **Nothing else may send them.** The anonymous senders (`sendFromServer`, so `serverGet` too,
+    and the proxy's `proxyGet`) now refuse any endpoint with a named limiter, before any cache
+    or request. They carry the token and no address, so such a call would be the shared bucket
+    by construction (`server.test.ts`).
+  * **The chain survives what a client writes.** nginx appends the real client to whatever the
+    client sent (`$proxy_add_x_forwarded_for`). The personal client dropped the whole chain when
+    any entry was not an address (a proxy's `unknown`, a port) or when it ran past 512
+    characters, and the API then counted that shopper in the storefront's bucket. Now each entry
+    is kept if it is an address (`node:net` `isIP`), the nearest ten (`forwardedChain`,
+    `personal.test.ts`). The API reads the chain from its right, so what a client puts on the
+    left was never trusted and still is not.
+* **What it relies on**, now in DEPLOY.md step 4: nginx's `X-Forwarded-For
+  $proxy_add_x_forwarded_for` (and `X-Real-IP`) on `/`, `/api/` and the forms' location, and the
+  API's `TRUST_PROXY=loopback` (`verify-production.sh` warns otherwise). With `false` every
+  shopper is nginx or the storefront.
+* **Without nginx** (development, the e2e servers) Next.js fills a missing `X-Forwarded-For`
+  with the TCP peer (`base-server.js`: `??= socket.remoteAddress`), this machine, so every
+  shopper there shares one bucket. Only nginx's chain tells them apart.
+* **The proof** waits for the STACK GATE: `scripts/e2e/per-shopper-proof.mjs` against a second
+  API on :7188 (a session script, never committed). That API runs with `TRUST_PROXY=loopback`,
+  its own Redis prefix and `AUTH_RATE_LIMIT_MAX=3` a minute. Two shoppers, as nginx would pass
+  them (203.0.113.10 and .20), ask the server-rendered shipment page: with the address, A past
+  the limit and then B; without it, the same.

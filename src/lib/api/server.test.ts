@@ -3,8 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '@/tests/msw';
 
-import { catalogRoutes, contentRoutes, systemRoutes } from './endpoints';
+import {
+  catalogRoutes,
+  checkoutRoutes,
+  contentRoutes,
+  pricingRoutes,
+  systemRoutes,
+} from './endpoints';
 import { ApiError } from './errors';
+import { proxyGet } from './proxy-client';
 import { SERVER_TIMEOUT_MS, sendFromServer, serverGet, serverGetOrNull } from './server';
 
 const cacheCalls = vi.hoisted(() => ({ life: [] as unknown[], tags: [] as string[][] }));
@@ -25,6 +32,19 @@ beforeEach(() => {
 });
 
 describe('server client', () => {
+  it('never sends a route behind a named limiter: it counts per shopper (13A, D81)', async () => {
+    // No handler: a request would fail the test (src/tests/msw.ts).
+    await expect(
+      sendFromServer(checkoutRoutes.trackShipment, { params: { awb: 'FX000118IN' } }),
+    ).rejects.toThrow('named limiter');
+    await expect(
+      serverGet(checkoutRoutes.trackShipment, { params: { awb: 'FX000118IN' } }),
+    ).rejects.toThrow('named limiter');
+    await expect(
+      proxyGet('http://127.0.0.1:7999', pricingRoutes.pincode, { pincode: '560001' }),
+    ).rejects.toThrow('named limiter');
+  });
+
   it('sends only anonymous headers: never a cookie or Authorization', async () => {
     const seen: Headers[] = [];
     server.use(

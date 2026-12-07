@@ -53,6 +53,24 @@ describe('sessionFrom', () => {
   it('drops a cookie value that could smuggle another header', () => {
     expect(sessionFrom(jar({ cw_cart: 'x\r\nset-cookie: y' })).cookie).toBeNull();
   });
+
+  it('keeps the shopper’s address whatever else the chain holds (13A, D81)', () => {
+    // nginx appends the real client to whatever the client sent ($proxy_add_x_forwarded_for), and
+    // the API (TRUST_PROXY=loopback) reads the chain from the right: junk on the left must not
+    // cost the shopper their own address, or they would count in this server's one bucket.
+    const chain = (value: string) => sessionFrom([], value).forwardedFor;
+    expect(chain('unknown, 203.0.113.9')).toBe('203.0.113.9');
+    expect(chain('1.2.3.4:5678, evil;x, 203.0.113.9')).toBe('203.0.113.9');
+    expect(chain(`${'9'.repeat(600)}, 203.0.113.9`)).toBe('203.0.113.9');
+    expect(chain('2001:db8::1, ::ffff:203.0.113.9 ,10.0.0.2')).toBe(
+      '2001:db8::1, ::ffff:203.0.113.9, 10.0.0.2',
+    );
+    // At most the ten nearest hops travel on.
+    const hops = Array.from({ length: 14 }, (_, index) => `198.51.100.${index + 1}`);
+    expect(chain(hops.join(', '))).toBe(hops.slice(-10).join(', '));
+    expect(chain('unknown')).toBeNull();
+    expect(chain('')).toBeNull();
+  });
 });
 
 describe('guestSession and anonymousSession', () => {

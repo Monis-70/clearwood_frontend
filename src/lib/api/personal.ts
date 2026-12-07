@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { isIP } from 'node:net';
+
 import { cookies, headers } from 'next/headers';
 
 import { config } from '@/lib/config';
@@ -67,6 +69,25 @@ export interface PersonalSession {
 
 /** A browser's `User-Agent` worth passing on: printable, and no longer than a real one gets. */
 const USER_AGENT = /^[\x20-\x7E]{1,512}$/;
+/** The nearest hops of `X-Forwarded-For` that travel on (the API reads the chain from its right). */
+const MOST_HOPS = 10;
+
+/**
+ * 13A (D81): the shopper's address chain, entry by entry. nginx appends the real client to
+ * whatever the client sent (`$proxy_add_x_forwarded_for`), and the API (`TRUST_PROXY=loopback`)
+ * takes the nearest address it does not trust, from the right. So what a client writes on the
+ * left must never cost the chain (a proxy's `unknown`, a port, a very long header): only
+ * addresses are kept, the nearest ten. Without one, the API would count this shopper in the
+ * storefront's own bucket, shared by everyone in the same case.
+ */
+export function forwardedChain(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const hops = value
+    .split(',')
+    .map((hop) => hop.trim())
+    .filter((hop) => isIP(hop) !== 0);
+  return hops.length > 0 ? hops.slice(-MOST_HOPS).join(', ') : null;
+}
 
 function build(
   kept: Map<string, string>,
@@ -80,13 +101,12 @@ function build(
   const sent = new Map(kept);
   if (!access) sent.delete(CSRF_COOKIE);
   const pairs = [...sent].map(([name, value]) => `${name}=${value}`);
-  const chain = forwardedFor?.trim();
   const agent = browser?.trim();
   const known = agent && USER_AGENT.test(agent) ? agent : null;
   return {
     cookie: pairs.length > 0 ? pairs.join('; ') : null,
     csrf: access ? (sent.get(CSRF_COOKIE) ?? null) : null,
-    forwardedFor: chain && /^[0-9a-fA-F.:, ]{1,512}$/.test(chain) ? chain : null,
+    forwardedFor: forwardedChain(forwardedFor),
     browser: known,
     userAgent: sendBrowser ? known : null,
     customer: { access, refresh },

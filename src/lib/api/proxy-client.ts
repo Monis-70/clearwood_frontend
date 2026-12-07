@@ -17,6 +17,8 @@ export async function proxyGet<T>(
   query?: QueryParams,
 ): Promise<T | null> {
   if (def.method !== 'GET' || def.auth === 'cus') throw new Error(`proxy reads only: ${def.path}`);
+  // 13A (D81): a named limiter counts per shopper; the proxy speaks for no shopper.
+  if (def.rateLimit) throw new Error(`A named limiter counts per shopper: ${def.path}`);
   const headers: Record<string, string> = {
     accept: 'application/json',
     'user-agent': 'ClearWoodStorefront/1.0 (proxy)',

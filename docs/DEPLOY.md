@@ -115,7 +115,19 @@ Check the API's own environment too (it is configured in the backend, not here):
 
 * `SITEMAP_BASE_URL=https://www.clearwoodfurnitures.shop` (canonicals and the sitemap agree);
 * `CORS_ORIGINS` contains `https://www.clearwoodfurnitures.shop` (writes send an `Origin`);
-* the API trusts the proxy's `X-Forwarded-For` (per-IP rate limits see real clients);
+* **one rate-limit budget per shopper** (13A, D81): the API's named limits (sign-in, codes,
+  checkout, order and shipment tracking, cart writes) count per client, and the SSR token never
+  exempts them. Every call to such a route goes as the shopper: from the browser through nginx's
+  `/api/` location, or from the storefront's server with the shopper's address chain (the
+  personal client; nothing else may send those routes). Both rely on:
+  * nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` (and `X-Real-IP
+    $remote_addr`) in the `/` and `/api/` locations and the forms' location
+    (`deploy/nginx/storefront.conf.template`);
+  * the API's `.env`: `TRUST_PROXY=loopback`, so it takes the nearest address it does not trust,
+    from the right of that chain (the real client nginx appended), and a client cannot choose its
+    own. `verify-production.sh` warns when it is anything else. With `TRUST_PROXY=false` every
+    shopper counts as nginx or the storefront (one bucket for all), and the first to spend it
+    locks out the rest;
 * **instant refresh after admin edits** (backend `e591889`): every admin write that changes what
   the storefront shows makes the API call this storefront's `POST /_cw/revalidate` with the tags
   `catalog`, `nav`, `cms` and/or `settings` (coalesced, fire-and-forget). Set, in the API's `.env`:

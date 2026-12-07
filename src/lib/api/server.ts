@@ -35,6 +35,20 @@ function urlFor(def: EndpointDef, options: ServerCallOptions): string {
 }
 
 /**
+ * 13A (D81): a route behind a named limiter counts per client, and the SSR token never exempts
+ * it (backend `authRateLimit.ts`). Sent from here, with no shopper's address, every shopper would
+ * count in this server's one bucket, and the first to spend it would lock out the rest. Those
+ * routes go as the shopper (`personalRequest`, with the address chain) or from the browser.
+ */
+export function refuseNamedLimiter(def: EndpointDef): void {
+  if (def.rateLimit) {
+    throw new Error(
+      `A named limiter counts per shopper; ask as the shopper: ${def.method} ${def.path}`,
+    );
+  }
+}
+
+/**
  * The only function that sends a request from the server. It never sends cookies, credentials or
  * Authorization (RULES D3): server renders are anonymous, so a shared cache can never hold one
  * shopper's data. One retry with jitter for GETs on network errors and 502/503/504; never for
@@ -44,6 +58,7 @@ export async function sendFromServer<T, M>(
   def: EndpointDef,
   options: ServerCallOptions = {},
 ): Promise<ApiResult<T, M>> {
+  refuseNamedLimiter(def);
   const url = urlFor(def, options);
   const attemptOnce = async (attempt: number): Promise<ApiResult<T, M>> => {
     const requestId = newRequestId();
@@ -169,6 +184,7 @@ const currentRender = cache(() => (config.previewTools ? recordRender() : null))
 async function read<T, M>(def: EndpointDef, options: ServerCallOptions): Promise<Settled<T, M>> {
   if (def.method !== 'GET') throw new Error(`The server only reads: ${def.method} ${def.path}`);
   if (def.auth === 'cus') throw new Error(`Customer data is never read on the server: ${def.path}`);
+  refuseNamedLimiter(def);
   const key = readKey(options);
   const render = currentRender();
   if (render && !render.reads.includes(`${def.path} ${key}`))
