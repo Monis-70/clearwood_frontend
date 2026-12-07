@@ -421,6 +421,29 @@ export const listingCards: ProductCardDto[] = [
   }),
 ];
 
+/**
+ * 14A (Q1): a piece with a long name, for the width matrix's long-name states. Only its slug
+ * reaches it (its product page, the cart, the wishlist, checkout): no listing, rail, search or
+ * count shows it, so no other page or baseline moves.
+ */
+export const LONG_NAME_SLUG = 'fixture-long-name';
+export const unlistedCards: ProductCardDto[] = [
+  productCard({
+    id: 'card-long',
+    slug: LONG_NAME_SLUG,
+    name: 'Fixture sheesham six-seater dining set with two cushioned benches, a matching sideboard and hand-carved legs in a honey finish',
+    primaryCategoryName: 'Fixture dining',
+    image: squareImage(77),
+    pricePaise: 12_499_000,
+    stockStatus: 'IN_STOCK',
+    inStock: true,
+  }),
+];
+
+/** Every piece the fake knows by slug or id: the listed ones, then the unlisted. */
+export const knownCards: ProductCardDto[] = [...listingCards, ...unlistedCards];
+export const cardBySlug = (slug: string) => knownCards.find((card) => card.slug === slug) ?? null;
+
 // Products carry only the first three finishes; the rest show as zero-count values.
 const finishOf = (index: number) => FINISHES[index % 3]?.[0] ?? 'fin-walnut';
 const available = (card: ProductCardDto) => card.stockStatus !== 'OUT_OF_STOCK';

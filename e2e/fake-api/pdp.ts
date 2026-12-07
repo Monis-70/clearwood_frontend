@@ -9,7 +9,7 @@ import type {
   ProductDetailDto,
 } from '../../src/contracts/shared/types/storefront';
 
-import { cards, listingCards } from './fixtures';
+import { cardBySlug, cards, knownCards } from './fixtures';
 
 /**
  * Product page fixtures for the fake API (Prompt 06), typed from the vendored DTOs and generic on
@@ -261,7 +261,7 @@ const bySlug = {
   get(slug: string): Fixture | undefined {
     const known = specific.get(slug);
     if (known) return known;
-    const base = listingCards.find((item) => item.slug === slug);
+    const base = cardBySlug(slug);
     if (!base) return undefined;
     return {
       card: base,
@@ -496,7 +496,7 @@ export type LineProduct = NonNullable<ReturnType<typeof lineProduct>>;
 
 /** A product's slug from its id (the wishlist takes either). */
 export function slugOfProduct(id: string): string | null {
-  return listingCards.find((item) => item.id === id)?.slug ?? null;
+  return knownCards.find((item) => item.id === id)?.slug ?? null;
 }
 
 /** The fake resolver's product answers: a renamed slug 301s to its product (Prompt 06 A1). */

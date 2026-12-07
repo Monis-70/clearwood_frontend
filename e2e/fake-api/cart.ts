@@ -12,7 +12,7 @@ import type {
 } from '../../src/contracts/shared/types/cart';
 import type { LineBreakdown, PriceBreakdown } from '../../src/contracts/shared/types/pricing';
 
-import { listingCards } from './fixtures';
+import { cardBySlug, knownCards } from './fixtures';
 import { customerIdOf } from './identity';
 import { lineProduct, serviceability, slugOfProduct, type LineProduct } from './pdp';
 
@@ -648,7 +648,7 @@ function defaultList(session: Session): List {
   return list;
 }
 
-const cardOf = (slug: string) => listingCards.find((card) => card.slug === slug) ?? null;
+const cardOf = (slug: string) => cardBySlug(slug);
 
 function listDto(session: Session, list: List): WishlistDto {
   const items = list.items.map((item) => {
@@ -878,7 +878,7 @@ export async function handleCart(request: IncomingMessage, response: ServerRespo
     const slugs = new Set(Array.isArray(body.slugs) ? (body.slugs as string[]) : []);
     if (slugs.size === 0 || slugs.size > 50)
       return send(response, fail(422, 'VALIDATION_ERROR', 'Provide slugs or ids'));
-    return send(response, ok(listingCards.filter((card) => slugs.has(card.slug))));
+    return send(response, ok(knownCards.filter((card) => slugs.has(card.slug))));
   }
 
   const shared = /^\/api\/v1\/wishlists\/shared\/([^/]+)$/.exec(pathname)?.[1];

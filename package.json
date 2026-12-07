@@ -20,6 +20,8 @@
     "e2e": "playwright test",
     "e2e:real": "playwright test -c playwright.real.config.ts",
     "e2e:dev": "playwright test -c playwright.dev.config.ts",
+    "ux:matrix": "playwright test -c playwright.ux.config.ts",
+    "ux:gallery": "node scripts/ux/gallery.mjs",
     "contracts:sync": "node scripts/contracts/sync.mjs",
     "contracts:check": "node scripts/contracts/check.mjs",
     "coverage:check": "tsx scripts/check-coverage.ts",
