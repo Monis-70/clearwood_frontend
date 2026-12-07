@@ -210,6 +210,11 @@ test.describe('what only a message can prove (real stack, the development outbox
     );
     const code = await latest(request, shopper.email, 'code');
     expect(await axe(page)).toEqual([]);
+    // 13A (D79, finding 1): a new code asked for at once is refused (OTP_RESEND_TOO_SOON, the
+    // first still stands), and the code step stays, so the first code can be typed in.
+    await page.getByRole('button', { name: 'Send me a new code' }).click();
+    await expect(page).toHaveURL(/\/account\/security\/close\?step=code/);
+    await expect(page.getByLabel('Code', { exact: true })).toBeVisible();
     await page.getByLabel('Type CLOSE MY ACCOUNT to confirm').fill('Close my account');
     await page.getByLabel('Code', { exact: true }).fill(code);
     await page.getByRole('button', { name: 'Close my account' }).click();
