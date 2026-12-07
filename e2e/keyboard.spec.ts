@@ -75,6 +75,10 @@ async function typeInto(page: Page, field: Locator, text: string, unseen: string
 }
 
 test.describe('keyboard only (14A Q3)', () => {
+  // Each journey walks its pages a key press at a time, reading the focus ring at every stop: on
+  // the shared machine its body alone came within a second of the default 30 s.
+  test.describe.configure({ timeout: 90_000 });
+
   test('browse → a piece → the cart: the drawer gives focus back', async ({ page }) => {
     const unseen: string[] = [];
     await page.goto('/');
@@ -106,7 +110,6 @@ test.describe('keyboard only (14A Q3)', () => {
   });
 
   test('the cart → checkout (cash on delivery) → the order page', async ({ page, request }) => {
-    test.slow(); // one long walk across five pages, a key press at a time
     const unseen: string[] = [];
     const shopper = await createCustomer(request);
     await signInByApi(page, shopper);
