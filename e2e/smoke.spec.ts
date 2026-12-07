@@ -1,7 +1,18 @@
 import { home, settings, version } from './fake-api/fixtures';
 import { expect, expectNoHorizontalOverflow, test } from './support/guard';
+import { smallTargets } from './support/targets';
 
 test.describe('smoke (fake API)', () => {
+  test('every footer link is a 44 px touch target at 1024 and 1440 (UX_AUDIT_12 row 17)', async ({
+    page,
+  }) => {
+    for (const width of [1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      expect(await smallTargets(page.locator('footer a[href]')), `${width}`).toEqual([]);
+    }
+  });
+
   test('the home page shows the headline the API sent', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(home.seo.description);

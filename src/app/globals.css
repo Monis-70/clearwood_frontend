@@ -712,7 +712,7 @@ html[data-header-condensed] [data-listing-toolbar] {
 }
 
 @utility cw-foot-link {
-  @apply inline-flex min-h-11 items-center text-small text-ink-soft transition-colors duration-(--d-1) hover:text-ink lg:min-h-9;
+  @apply inline-flex min-h-11 items-center text-small text-ink-soft transition-colors duration-(--d-1) hover:text-ink;
 }
 
 /*

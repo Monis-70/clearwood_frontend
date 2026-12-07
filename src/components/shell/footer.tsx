@@ -121,8 +121,9 @@ export function FooterColumn({ column }: { column: Column }) {
 }
 
 /**
- * One contact line. A link's line is a 44 px touch target below 1024 px (12A C, D68): the lines
- * stack, so only real height keeps neighbouring targets apart; from 1024 it is as before.
+ * One contact line. A link's line is a 44 px touch target at every width (12A C, D68, below
+ * 1024; 14A, UX_AUDIT_12 row 17, from 1024 too): the lines stack, so only real height keeps
+ * neighbouring targets apart.
  */
 function ContactRow({
   icon,
@@ -135,18 +136,15 @@ function ContactRow({
 }) {
   return (
     <li
-      className={cn(
-        'flex gap-3 text-small text-ink-soft',
-        link ? 'max-lg:items-center lg:items-start' : 'items-start',
-      )}
+      className={cn('flex gap-3 text-small text-ink-soft', link ? 'items-center' : 'items-start')}
     >
-      <Icon icon={icon} size={16} className={cn('shrink-0', link ? 'lg:mt-1' : 'mt-1')} />
+      <Icon icon={icon} size={16} className={cn('shrink-0', !link && 'mt-1')} />
       <span>{children}</span>
     </li>
   );
 }
 
-const CONTACT_LINK = 'max-lg:inline-flex max-lg:min-h-11 max-lg:items-center hover:text-ink';
+const CONTACT_LINK = 'inline-flex min-h-11 items-center hover:text-ink';
 
 /**
  * The FOOTER banner above the columns (§5.6 as amended, DECISIONS D23): the 3:2 image, then its
@@ -284,7 +282,7 @@ export function FooterStores({
                 href={store.mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center text-action underline underline-offset-4 md:min-h-9"
+                className="inline-flex min-h-11 items-center text-action underline underline-offset-4"
               >
                 Directions
               </a>
@@ -297,7 +295,7 @@ export function FooterStores({
           <Link
             href={moreHref}
             prefetch={false}
-            className="mt-3 inline-flex min-h-11 items-center text-small font-medium text-action underline underline-offset-4 md:min-h-9"
+            className="mt-3 inline-flex min-h-11 items-center text-small font-medium text-action underline underline-offset-4"
           >
             {moreLabel}
           </Link>
@@ -380,7 +378,7 @@ export async function SiteFooter({
           <h2 className="mb-3 text-small font-semibold tracking-[0.06em] text-ink uppercase">
             Contact
           </h2>
-          <ul className="flex flex-col gap-1 lg:gap-2.5">
+          <ul className="flex flex-col gap-1">
             {settings.phone ? (
               <ContactRow icon={Phone} link>
                 <a href={telHref(settings.phone)} className={cn(CONTACT_LINK, 'tabular')}>
@@ -447,7 +445,7 @@ export async function SiteFooter({
                     <Link
                       href={link.href}
                       prefetch={false}
-                      className="inline-flex min-h-11 items-center hover:text-white md:min-h-9"
+                      className="inline-flex min-h-11 items-center hover:text-white"
                     >
                       {link.label}
                     </Link>
