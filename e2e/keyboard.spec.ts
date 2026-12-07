@@ -185,7 +185,9 @@ test.describe('keyboard only (14A Q3)', () => {
     await typeInto(page, page.getByLabel('Password', { exact: true }), NEW_PASSWORD, unseen);
     await tabTo(page, page.getByRole('button', { name: 'Create an account' }), unseen);
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/account\?welcome=new$/);
+    // The account says its welcome, then drops `welcome=new` from its address (the page's notice).
+    await expect(page.locator('[data-page-notice]')).toContainText('Your account is ready.');
+    await expect(page).toHaveURL(/\/account$/);
     await page.context().clearCookies();
 
     await page.goto('/account/login');
@@ -213,7 +215,8 @@ test.describe('keyboard only (14A Q3)', () => {
       unseen,
     );
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/account\?welcome=1$/);
+    await expect(page.locator('[data-page-notice]')).toContainText('signed in');
+    await expect(page).toHaveURL(/\/account$/);
     expect(unseen, 'stops whose focus did not show').toEqual([]);
   });
 
