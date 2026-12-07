@@ -12,6 +12,7 @@ import { resolveCustomer } from './session';
 import {
   accountProblemOf,
   cancelBlockedWords,
+  cancelNotice,
   isAccountProblem,
   mergeCodes,
   parseMergeCodes,
@@ -183,6 +184,51 @@ describe('account words (lead decisions 6 and 7)', () => {
     }
     expect(cancelBlockedWords('DELIVERED', 'order')).toBe(cancelBlockedWords('DELIVERED'));
     expect(problemText('cancel-confirm')).toBe('Please type CANCEL to confirm.');
+  });
+
+  it('says a payment arrived only when the order, read again, is paid and still cancellable (BC-9, A-016)', () => {
+    const paid = {
+      cancellable: true,
+      cancelBlockedReason: null,
+      paymentStatus: 'CAPTURED',
+    } as const;
+    const dispatched = {
+      cancellable: false,
+      cancelBlockedReason: 'DISPATCHED',
+      paymentStatus: 'PENDING',
+    } as const;
+    const unpaid = {
+      cancellable: true,
+      cancelBlockedReason: null,
+      paymentStatus: 'PENDING',
+    } as const;
+    expect(cancelNotice(paid, 'payment-arrived', false)).toEqual({
+      text: problemText('payment-arrived'),
+      refused: false,
+      changed: true,
+    });
+    // 409 ORDER_CHANGED is any lost race (a dispatch too): an order that can no longer be
+    // cancelled says why, like a refusal, never that a payment came through.
+    expect(cancelNotice(dispatched, 'payment-arrived', false)).toEqual({
+      text: cancelBlockedWords('DISPATCHED'),
+      refused: true,
+      changed: true,
+    });
+    expect(cancelNotice(unpaid, 'payment-arrived', false)).toEqual({
+      text: problemText('failed'),
+      refused: false,
+      changed: true,
+    });
+    expect(cancelNotice(dispatched, null, true)).toEqual({
+      text: cancelBlockedWords('DISPATCHED'),
+      refused: true,
+      changed: false,
+    });
+    expect(cancelNotice(paid, 'cancel-confirm', false)).toEqual({
+      text: null,
+      refused: false,
+      changed: false,
+    });
   });
 
   it('finds an order’s cancel page in the address, whichever way its number is written (BC-9)', () => {

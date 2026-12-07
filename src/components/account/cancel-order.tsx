@@ -13,6 +13,7 @@ import {
   CANCEL_CONFIRMATION,
   CANCEL_NOTE_MAX,
   cancelBlockedWords,
+  cancelNotice,
   orderStatusWords,
 } from '@/lib/account/words';
 import { formatPaise, plural } from '@/lib/format/number';
@@ -39,9 +40,9 @@ export function CancelOrder({
     ? null
     : (cancelBlockedWords(order.cancelBlockedReason) ?? CANCEL_BLOCKED_WORDS.DISPATCHED);
   const pieces = order.items.reduce((sum, item) => sum + item.qty, 0);
-  // A-016: the payment came through as the shopper cancelled; the order is confirmed and can
-  // still be cancelled, so the notice says it above the form.
-  const arrived = result.problem === 'payment-arrived' ? result.message : null;
+  // A refused cancel, or one that crossed a change (A-016: a payment, or any other), is said
+  // against the order as it is now (13A, D79): above the form, never as the form's own problem.
+  const said = cancelNotice(order, result.problem, refused);
   return (
     <AccountShell
       current="orders"
@@ -50,7 +51,7 @@ export function CancelOrder({
           Cancel order <span className="whitespace-nowrap">{order.orderNumber}</span>
         </>
       }
-      notice={<PageNotice text={refused && blocked ? blocked : arrived} tone="problem" />}
+      notice={<PageNotice text={said.text} tone="problem" />}
     >
       <div className="flex max-w-xl flex-col gap-6" data-cancel-order={order.orderNumber}>
         <p className="text-body text-ink-soft" data-cancel-summary="">
@@ -59,7 +60,7 @@ export function CancelOrder({
         </p>
         {blocked ? (
           <>
-            {refused ? null : (
+            {said.refused ? null : (
               <p className="text-body text-ink" data-cancel-blocked={order.cancelBlockedReason}>
                 {blocked}
               </p>
@@ -75,8 +76,8 @@ export function CancelOrder({
             action="/_cw/account/cancel"
             name="cancel"
             customer
-            message={arrived ? null : result.message}
-            field={arrived ? null : result.field}
+            message={said.changed ? null : result.message}
+            field={said.changed ? null : result.field}
             label={`Cancel order ${order.orderNumber}`}
           >
             <input type="hidden" name="order" value={order.orderNumber} />

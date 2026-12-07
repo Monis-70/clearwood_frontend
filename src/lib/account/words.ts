@@ -1,5 +1,6 @@
 import type { CancelBlockedReason } from '@shared/enums';
 import type { CartMergeReportDto } from '@shared/types/cart';
+import type { OrderDto } from '@shared/types/order';
 
 import { plural } from '@/lib/format/number';
 
@@ -294,6 +295,33 @@ export function cancelBlockedWords(
   if (!reason) return null;
   if (where === 'order' && !SAID_ON_THE_ORDER.has(reason)) return null;
   return CANCEL_BLOCKED_WORDS[reason] ?? null;
+}
+
+/**
+ * BC-9 and A-016 (13A, D79): the cancel page's notice after the API answered, read against the
+ * order as it is now. The API answers 409 ORDER_CHANGED whenever its status write loses a race
+ * (backend `orderStateMachine.ts`), a dispatch as much as a payment, so the handler's
+ * `payment-arrived` is a "something changed". A payment that came through is said only when the
+ * order is paid and can still be cancelled; a change that ended the cancel says why, like the
+ * API's refusal (`refused`, 409 ORDER_NOT_CANCELLABLE); any other change, plainly.
+ */
+export function cancelNotice(
+  order: Pick<OrderDto, 'cancellable' | 'cancelBlockedReason' | 'paymentStatus'>,
+  problem: AccountProblem | null,
+  refused: boolean,
+): { text: string | null; refused: boolean; changed: boolean } {
+  const changed = problem === 'payment-arrived';
+  const blocked = order.cancellable
+    ? null
+    : (cancelBlockedWords(order.cancelBlockedReason) ?? CANCEL_BLOCKED_WORDS.DISPATCHED);
+  if ((refused || changed) && blocked) return { text: blocked, refused: true, changed };
+  if (!changed) return { text: null, refused: false, changed };
+  const paid = order.paymentStatus === 'CAPTURED';
+  return {
+    text: ACCOUNT_PROBLEM[paid ? 'payment-arrived' : 'failed'],
+    refused: false,
+    changed,
+  };
 }
 
 /** Prompt 11 decision 8: a shipment's status (`SHIPMENT_STATUSES`) as the shopper reads it. */
