@@ -390,6 +390,9 @@ export function ListingView({
           expanded={expanded}
         />
         <div id={ids.results} tabIndex={-1} data-results="" className="min-w-0 outline-none">
+          {/* 14A (UX_AUDIT_14 F8): the cards' h3s sit under a heading of their own (the only h2,
+              "Filters", is hidden at every width: the sheet is closed, the rail has none). */}
+          <h2 className="sr-only">Products</h2>
           {shown > 0 ? (
             <>
               {!cumulative && params.page > 1 ? (

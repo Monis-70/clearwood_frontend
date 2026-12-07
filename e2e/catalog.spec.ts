@@ -279,6 +279,22 @@ const axe = async (page: Page) =>
 
 /** Prompt 05 §1 rows not covered above: sort, aligned rows, failure, accessibility. */
 test.describe('listing quality', () => {
+  test('the products sit under a heading of their own: no level is skipped (UX_AUDIT_14 F8)', async ({
+    page,
+  }) => {
+    for (const path of ['/fixture-seating', '/search?q=fixture', '/collections/fixture-edit']) {
+      await page.goto(path);
+      const levels = await page.evaluate(() =>
+        [...document.querySelectorAll('h1, h2, h3, h4')]
+          .filter((node) => !node.closest('#site-header, footer'))
+          .filter((node) => node.checkVisibility() || node.classList.contains('sr-only'))
+          .map((node) => Number(node.tagName.slice(1))),
+      );
+      expect(levels[0], path).toBe(1);
+      const skipped = levels.filter((level, index) => index > 0 && level > levels[index - 1]! + 1);
+      expect(skipped, path).toEqual([]);
+    }
+  });
   test('sorting behaves like filtering: canonical URL, noindex, the new order', async ({
     page,
   }) => {
