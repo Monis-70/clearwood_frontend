@@ -278,11 +278,64 @@ async function write(request: IncomingMessage, response: ServerResponse, url: UR
   });
 }
 
+const STATUS_TEXT: Record<number, string> = {
+  413: 'Request Entity Too Large',
+  429: 'Too Many Requests',
+  500: 'Internal Server Error',
+  502: 'Bad Gateway',
+  503: 'Service Temporarily Unavailable',
+  504: 'Gateway Time-out',
+};
+
+/**
+ * 14A (Q6): one failure of the error matrix. `down` resets the connection as a stopped API
+ * would; `envelope` is the API's own error (a 429 with its `Retry-After`); `html` is nginx's own
+ * error page and `empty` no body at all, as a proxy answers 413, 502 and 504.
+ */
+function failAs(
+  request: IncomingMessage,
+  response: ServerResponse,
+  failure: NonNullable<typeof scenario.fail>,
+) {
+  if (failure.status === 'down') {
+    request.socket.destroy();
+    return;
+  }
+  const { status } = failure;
+  if (failure.body === 'envelope') {
+    const code =
+      status === 429 ? 'RATE_LIMITED' : status === 503 ? 'SERVICE_UNAVAILABLE' : 'INTERNAL_ERROR';
+    return send(
+      response,
+      status,
+      {
+        success: false,
+        error: { code, message: 'Fixture failure (raw backend text)', traceId: 'fake-failure' },
+      },
+      status === 429 ? { 'retry-after': '30' } : {},
+    );
+  }
+  const text = `${status} ${STATUS_TEXT[status] ?? 'Error'}`;
+  response.writeHead(status, {
+    'content-type': failure.body === 'html' ? 'text/html' : 'text/plain',
+  });
+  response.end(
+    failure.body === 'html'
+      ? `<html><head><title>${text}</title></head><body><center><h1>${text}</h1></center><hr><center>nginx</center></body></html>`
+      : '',
+  );
+}
+
 const server = createServer((request: IncomingMessage, response: ServerResponse) => {
   const url = new URL(request.url ?? '/', `http://127.0.0.1:${PORT}`);
   if (url.pathname === '/__calls') return callLog(response, request.method ?? 'GET', url);
   callCount += 1;
   calls.push({ scope: scopeOf(request), line: `${request.method} ${url.pathname}${url.search}` });
+  // 14A (Q6): the error matrix's failure, before any handler (the test controls never fail).
+  const failure = scenario.fail;
+  if (failure && url.pathname.startsWith(API) && new RegExp(failure.match).test(url.pathname)) {
+    return failAs(request, response, failure);
+  }
   // Prompt 11: checkout sessions, place, tracking and the checkout test control.
   if (isCheckoutPath(url.pathname)) {
     void handleCheckout(request, response, url);

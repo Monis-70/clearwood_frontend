@@ -37,6 +37,12 @@ export async function setScenario(
     clockOffsetMs?: number;
     otp?: 'sms' | 'log';
     settings?: Record<string, unknown> | null;
+    /** 14A Q6: API paths matching `match` fail so (e2e/fake-api/server.ts `failAs`); null heals. */
+    fail?: {
+      match: string;
+      status: number | 'down';
+      body?: 'envelope' | 'html' | 'empty';
+    } | null;
   },
 ): Promise<void> {
   const answer = await request.post(`${FAKE_API}/__control`, { data: change });

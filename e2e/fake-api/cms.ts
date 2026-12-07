@@ -19,7 +19,20 @@ export const scenario = {
   otp: 'sms' as 'sms' | 'log',
   /** 12B (BC-35, BC-38): public settings the fixture does not set, for the `shop-settings` project. */
   settings: {} as Record<string, unknown>,
+  /**
+   * 14A (Q6): the error matrix's failure, for the `errors` project: every API path matching
+   * `match` (a regular expression) answers it. `down` drops the connection (the API is down);
+   * `envelope` is the API's own error; `html` and `empty` are a proxy's page or nothing (nginx's
+   * 413, 502 and 504 carry no envelope).
+   */
+  fail: null as null | {
+    match: string;
+    status: number | 'down';
+    body: 'envelope' | 'html' | 'empty';
+  },
 };
+
+const FAIL_BODIES = new Set(['envelope', 'html', 'empty']);
 
 export function control(body: Record<string, unknown>) {
   if (body.home === 'fallback' || body.home === 'cms') scenario.home = body.home;
@@ -28,6 +41,21 @@ export function control(body: Record<string, unknown>) {
   if (body.settings === null) scenario.settings = {};
   else if (typeof body.settings === 'object' && !Array.isArray(body.settings)) {
     scenario.settings = { ...(body.settings as Record<string, unknown>) };
+  }
+  if (body.fail === null) scenario.fail = null;
+  else if (typeof body.fail === 'object' && !Array.isArray(body.fail)) {
+    const fail = body.fail as Record<string, unknown>;
+    if (
+      typeof fail.match === 'string' &&
+      (fail.status === 'down' || typeof fail.status === 'number') &&
+      FAIL_BODIES.has(String(fail.body ?? 'envelope'))
+    ) {
+      scenario.fail = {
+        match: fail.match,
+        status: fail.status,
+        body: (fail.body ?? 'envelope') as 'envelope' | 'html' | 'empty',
+      };
+    }
   }
   return { ...scenario };
 }
