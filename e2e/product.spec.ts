@@ -249,6 +249,21 @@ test.describe('product page: gallery, details and delivery', () => {
     await page.getByRole('button', { name: 'Check', exact: true }).click();
     await expect(form.getByText('We don’t deliver to 999999 yet.', { exact: false })).toBeVisible();
   });
+
+  test('@mobile the delivery field keeps the keyboard and what was typed when its live check arrives (UX_AUDIT_14 F12)', async ({
+    page,
+  }) => {
+    await page.goto(PDP);
+    const field = page.getByLabel('Check delivery to your pincode');
+    // The first focus loads the live check, which replaces the server's form, field and all.
+    await field.focus();
+    await page.keyboard.type('5600');
+    await expect(page.locator('form[data-delivery][data-ready]')).toBeAttached();
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue('5600');
+    await page.keyboard.type('34');
+    await expect(field).toHaveValue('560034');
+  });
 });
 
 test.describe('product page: cart, customise and the phone bar', () => {

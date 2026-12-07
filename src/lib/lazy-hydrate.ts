@@ -35,6 +35,12 @@ export function whenNear(selector: string, margin = '600px'): Promise<void> {
 }
 
 /**
+ * The text field whose touch or focus opened a `whenTouched` gate: the island that loads may
+ * replace the server's form, field and all (`restoreTouchedFocus`).
+ */
+let touchedField: HTMLInputElement | null = null;
+
+/**
  * Opens on the first focus, press or touch inside an element matching `selector` (wherever it is
  * rendered later), at once when `now`, and in any case after `ms` (so a later client-side visit
  * finds the code ready).
@@ -49,9 +55,36 @@ export function whenTouched(selector: string, now: boolean, ms = 4_000): Promise
       resolve();
     };
     const onEvent = (event: Event) => {
-      if (event.target instanceof Element && event.target.closest(selector)) done();
+      if (!(event.target instanceof Element) || !event.target.closest(selector)) return;
+      // On a phone the touch comes before the focus: either one names the field.
+      if (event.target instanceof HTMLInputElement && event.target.id) touchedField = event.target;
+      done();
     };
     for (const type of types) document.addEventListener(type, onEvent, true);
     const timer = window.setTimeout(done, ms);
   });
+}
+
+/**
+ * 14A (UX_AUDIT_14 F12): when an island has replaced the server's form, field and all, its own
+ * field (the same id) takes over from the one whose touch or focus opened the gate: what the
+ * shopper typed meanwhile (the replaced node still holds it), and the keyboard, if it fell to the
+ * page with the old field. Else the first tap on a field closed a phone's keyboard and lost the
+ * first digits.
+ */
+export function restoreTouchedFocus(field: HTMLInputElement | null): void {
+  const old = touchedField;
+  if (!field || !old || old.id !== field.id) return;
+  touchedField = null;
+  // Hydrated in place (the same node, still in the page): nothing was lost.
+  if (old === field || old.isConnected) return;
+  if (!field.value && old.value) field.value = old.value;
+  const active = document.activeElement;
+  if (active !== null && active !== document.body) return;
+  field.focus({ preventScroll: true });
+  try {
+    field.setSelectionRange(field.value.length, field.value.length);
+  } catch {
+    // A field type without a caret (none here): the focus is what matters.
+  }
 }

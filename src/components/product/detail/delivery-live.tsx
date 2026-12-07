@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ServiceabilityResult } from '@shared/types/pricing';
 
 import { announce } from '@/lib/announce';
+import { restoreTouchedFocus } from '@/lib/lazy-hydrate';
 import { rememberedPincode, rememberPincode } from '@/lib/preferences';
 import { isPincode } from '@/lib/product/display';
 
@@ -76,6 +77,8 @@ export default function DeliveryLive({
   useEffect(() => {
     // Hydrated: from here on, Check works (tests wait for this; no state, so no extra render).
     field.current?.form?.setAttribute('data-ready', '');
+    // The first tap or focus on the server's field is what loaded this; it may have replaced it.
+    restoreTouchedFocus(field.current);
     const saved = rememberedPincode();
     if (!saved || !isPincode(saved) || !field.current) return;
     if (!field.current.value) field.current.value = saved;
