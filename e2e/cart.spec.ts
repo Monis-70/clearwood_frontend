@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test';
 import { LOUNGE, SHELF, SOFA, TABLE, add, steer } from './support/cart';
 import { LAYOUT_SHIFT_SCRIPT, axe } from './support/cms';
 import { expect, expectNoHorizontalOverflow, test } from './support/guard';
+import { smallTargets } from './support/targets';
 
 /**
  * Prompt 09 (cart and wishlist) on the fake API (e2e/fake-api/cart.ts): every §1 row of
@@ -567,6 +568,18 @@ test.describe('header badges and the mini cart', () => {
     await expect(page).toHaveURL(/\/cart$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your cart');
     await expect(drawer).toBeHidden();
+  });
+
+  test('@mobile every link and button in the mini cart is a 44 px touch target (UX_AUDIT_14 F3)', async ({
+    page,
+  }) => {
+    await add(page, LOUNGE);
+    await page.goto('/');
+    await expect(page.locator('a[data-search-trigger][aria-haspopup="dialog"]')).toBeVisible();
+    await page.locator('a[data-counter="cart"]').click();
+    const drawer = page.getByRole('dialog', { name: 'Your cart (1 item)' });
+    await expect(drawer).toBeVisible();
+    expect(await smallTargets(drawer.locator('a[href], button'))).toEqual([]);
   });
 
   test('the badge’s digit is on the type scale, and the badge holds "99+" (UX_AUDIT_12 row 19)', async ({

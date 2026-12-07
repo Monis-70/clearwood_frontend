@@ -180,7 +180,7 @@ export default function MiniCart({
                     <a
                       href={productPath(line.productSlug)}
                       onClick={follow(productPath(line.productSlug))}
-                      className="text-body font-medium text-ink hover:underline"
+                      className="cw-hit text-body font-medium text-ink hover:underline"
                     >
                       {line.name}
                     </a>
