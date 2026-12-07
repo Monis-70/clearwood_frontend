@@ -110,6 +110,10 @@ for path in /collections /search /cart /checkout /wishlist /track-order /contact
   esac
 done
 [[ "$(status_of "$SITE/_cw/status")" == "404" ]] && pass "/_cw/status is not public" || fail "/_cw/status is public"
+# Every form posts to /_cw/{family}/{action}, with or without JavaScript (D58): nginx passes those
+# (13A, D79). An empty POST is refused by the handler itself, never with nginx's 404.
+code="$(status_of -X POST "$SITE/_cw/auth/login")"
+[[ "$code" != "404" ]] && pass "the forms reach the storefront (/_cw/auth/login -> $code)" || fail "/_cw/auth/login -> 404: nginx blocks the forms (deploy/nginx/storefront.conf.template)"
 
 # Category URLs are decided in the storefront's proxy, which asks the API's resolver: these fail
 # when the proxy cannot reach the API (CLEARWOOD_API_ORIGIN) or nginx rewrites the Host header.

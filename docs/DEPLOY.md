@@ -8,7 +8,9 @@ Browser ── https://www.clearwoodfurnitures.shop ──► nginx :443 (TLS, L
                                                       ├─ /api/*            → API      127.0.0.1:7180 (same origin, D11)
                                                       ├─ /media/*          → API      127.0.0.1:7180
                                                       ├─ /_next/static/*   → disk     /var/www/clearwood-storefront/shared/static
-                                                      ├─ /_cw/*            → 404 (internal only)
+                                                      ├─ /_cw/{cart,wishlist,auth,account,checkout}/{action}
+                                                      │                    → Next.js  (the forms' handlers, D58)
+                                                      ├─ /_cw/* (the rest) → 404 (internal only)
                                                       └─ everything else   → Next.js  localhost:7190 (PM2 "clearwood-storefront")
 https://clearwoodfurnitures.shop and http://*   ──► 301 → https://www.clearwoodfurnitures.shop
 ```
@@ -125,10 +127,12 @@ Check the API's own environment too (it is configured in the backend, not here):
 
   `localhost`, not `127.0.0.1`: the storefront listens on `HOSTNAME=localhost`
   (`deploy/ecosystem.config.cjs`), and the call stays on the server (nginx answers 404 for
-  `/_cw/*` from the internet). The two secrets must be identical (32+ characters); otherwise the
-  storefront answers 401, the API logs `storefront revalidation refused`, and edits wait for the
-  cache to expire (1 to 5 minutes). Leave both blank to rely on expiry only. Restart the API
-  after changing them (`pm2 reload clearwood-api`).
+  `/_cw/revalidate` and every other internal `/_cw` path from the internet; only the forms'
+  handlers, `/_cw/{cart,wishlist,auth,account,checkout}/{action}`, are public). The two secrets
+  must be identical (32+ characters); otherwise the storefront answers 401, the API logs
+  `storefront revalidation refused`, and edits wait for the cache to expire (1 to 5 minutes).
+  Leave both blank to rely on expiry only. Restart the API after changing them
+  (`pm2 reload clearwood-api`).
 * **server renders past the per-IP limit** (BC-5, backend `bf6e12c`): every page render and the
   storefront's proxy call the API from this one machine, so they would share one client
   address's budget (`RATE_LIMIT_MAX` a minute) and a busy hour would refuse renders. The
