@@ -23,7 +23,7 @@ export function Wordmark({ name, className }: { name: string | null; className?:
         <span className="text-small font-medium">Home</span>
       )}
       {rest.length > 0 ? (
-        <span className="mt-1 text-[9px] leading-none font-semibold tracking-[0.18em] text-ink-soft uppercase">
+        <span className="mt-1 text-micro leading-none font-semibold tracking-[0.14em] text-ink-soft uppercase">
           {rest.join(' ')}
         </span>
       ) : null}
