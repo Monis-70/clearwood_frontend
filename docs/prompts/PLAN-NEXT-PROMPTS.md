@@ -213,15 +213,28 @@ its Razorpay work moves to Phase 9. Prompt 13 is split (D83):
 | # | Prompt | When | Status |
 | --- | --- | --- | --- |
 | 13A | [13a-tracking-limits.md](13a-tracking-limits.md): push 12B after an independent review, the register's ids (D78), the public shipment-tracking page, one rate-limit budget per shopper, the small open items | now, fake API (its real-API proofs at the lead's STACK GATE) | DONE (2026-12-07; D78–D83); its real-API runs not run (no answer at the STACK GATE): 13B's Step 0 |
-| 13B | [13b-cod-contract.md](13b-cod-contract.md): the cash-on-delivery contract (COD caps and their words, the refund state from `paymentStatus` (A-078), the place replay and reset (A-080), BC-43 `hasPassword`, A-076's re-pin) | after the backend's Phase 3 is pushed | DRAFT |
+| 13B | [13b-cod-contract.md](13b-cod-contract.md): re-scoped by §1k: catch up with the backend without cash on delivery (the pin, money per GST head, the cancellation window, `hasPassword`, the Phases 4 – 5 rows in the pin) | after the backend's Phase 3 is pushed | DONE (2026-12-09; D92 – D99) |
 | 13C | [13c-shipping-returns.md](13c-shipping-returns.md): manual shipping in words (RTO, LOST, cancellations) and shoppers' returns (A-047, A-017's `COMPLETING`) | after the backend's Phases 4 and 5 | DRAFT |
 | 14 | [14-hardening-launch.md](14-hardening-launch.md): hardening and a cash-on-delivery launch rehearsal, minus what 13A closed | after the backend's Phases 6 and 7 | SPLIT (2026-12-07, D91): 14A and 14B |
 | 14A | [14a-ux-quality.md](14a-ux-quality.md): 13A's owed real-API runs (Step 0), then the UI/UX quality pass of the shop that runs today: the width matrix and audit, the copy glossary, accessibility, performance, SEO, the error matrix | now, fake API (its Step 0 at the lead's STACK GATE) | DONE (2026-12-07; D84–D91, `docs/UX_AUDIT_14.md`); its Step 0 not run (no answer at the STACK GATE): 13B's Step 0 |
 | 14B | [14-hardening-launch.md](14-hardening-launch.md): production limits on the real stack, the infrastructure pack, the security review, the launch checklist | after the backend's Phases 6 and 7 | DRAFT |
-| 15 | [15-online-payment.md](15-online-payment.md): online payment (Razorpay) | after the backend's Phase 9 | DRAFT |
+| 15 | [15-online-payment.md](15-online-payment.md): online payment (Razorpay); from §1k the only way to pay, and the shop takes orders once it is live | after the backend's Phase 9 | DRAFT |
 | 16 | [16-courier-tracking.md](16-courier-tracking.md): courier tracking detail (Shiprocket) | after the backend's Phase 10 | DRAFT |
 
 [13-payments-returns.md](13-payments-returns.md) is kept, marked SUPERSEDED, for its inputs.
+
+## 1k. The owner's decision: online payment only (2026-12-09)
+
+The shop will take **online payment only**; cash on delivery is not offered (lead decision L2
+(13B/14C), D93). So:
+
+* **13B** was re-scoped to catching up with the backend without cash on delivery, and is DONE
+  (2026-12-09; D92 – D99): the backend pinned at `07d3c2e`, Phase 3's and Phases 4 – 5's
+  storefront actions that are about neither cash on delivery nor online payment.
+* **The shop takes orders once Prompt 15 is live.** Until then cash on delivery stays only as the
+  local stack's way to place test orders; 15 makes checkout online-only and takes every
+  cash-on-delivery word off the shopper's pages.
+* **14C** (the design pass) runs after 13B, in the same brief: direction A built, B and C previewed.
 
 ## 2. Facts verified while planning (2026-09-28 and 29)
 
@@ -391,8 +404,8 @@ in `docs/design/IMAGE_LICENSES.md`. Reference-site images are never used (copyri
 * Real photography (MEDIA_BRIEF).
 * Approval for stand-in imagery on the local stack.
 * Whether the 8 seeded testimonials and 2 stores are real.
-* The payment and COD decision (online payment is on hold; the COD cap defaults to ₹50,000 and no
-  method is available above it).
+* The payment decision: online payment only (the owner, 2026-12-09, §1k); cash on delivery is
+  not offered.
 * Domain and topology (Option A, B or C).
 * Seller legal details for the footer (confirm with counsel).
 * Approval to run 02A and 02B (backend changes).

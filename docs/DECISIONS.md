@@ -3109,3 +3109,182 @@ shopper on) or an explicit state, never a thrown `redirect()` / `notFound()`.
   real photographs, and takes D90's `SITEMAP_BASE_URL` ask into its deploy checklist.
 * **13B's Step 0** keeps only what did not run: `npm run e2e:real`, `npm run e2e:dev` and D81's
   per-shopper proof (its second API on :7187, D84), now on 14A's code.
+
+## D92 — The pin: backend 07d3c2e (lead decision L1 (13B/14C))
+
+* **Pinned at Step 0.3** (2026-12-09, `0a938d2`): the backend's `origin/main` as it was at Step 0,
+  `07d3c2e`, its main checkout clean and equal to it. It holds Phase 3 (`a143814..4ef517f`) and
+  the Part A of backend Phases 4 – 5 (`4ef517f..07d3c2e`, pushed at 02:18 while Step 0 waited for
+  the locks). Never re-pinned in this session; rows the backend pushes after it are 13C's.
+* **What the pin vendors and what Part A adopts**: every contract is vendored (the cash-on-delivery
+  and online-payment ones too); Part A adopts the storefront actions of the rows that are about
+  neither cash on delivery (D93) nor online payment (Prompt 15): A1 the fake's shapes
+  (`8cc47b5`), A2 money (`8419f35`, D94), A3 the cancellation window (`2e91a79`, D95), A4
+  `hasPassword` (`0529bf7`, D96), A5 the Phases 4 – 5 rows (D98), A6 their real-stack proofs
+  (`754ca95`). L6's documents go to 13C (D97).
+* **Two new public routes** (`POST /checkout/{sessionId}/contact/code` and `/contact/verify`):
+  cash on delivery's mobile-number step, never called (`coverage:check` lists them as not
+  declared).
+* **The register** (Step 0.4, the backend's `docs/BC_REGISTER.md` at the pin): BC-43 DONE
+  (`66d7056`, A4); BC-44 open (backend Phases 4 – 5); the renditions ask (D78) is **BC-46** and the
+  shared shipment DTO ask (D80) is **BC-47**, both open for backend Phases 4 – 5.
+* **Rows by commit** (the handoff's §3 rows newer than `a143814`): money `430edee` (A2); the window
+  `d62f98f` (A3; its COD fee and RAZORPAY `DISABLED` parts are D93's and Prompt 15's);
+  `hasPassword` `66d7056` (A4); cash on delivery, vendored only: `b08b7bd`, `ec1bd75`, `6406e17`;
+  online payment, Prompt 15's: `db9723e` (`OrderDto.refund` and its words), `14b3878` (the place
+  replay and its reset), `d363c78` (verify), `cc51d87` (the refund state from `paymentStatus`:
+  refunds follow online payment under D93).
+
+## D93 — No cash on delivery (lead decision L2 (13B/14C); the owner's decision of 2026-12-09)
+
+* **The owner's decision**: the shop will take online payment only. 13B builds nothing for cash on
+  delivery: no COD fee, caps or the words for their codes, no mobile-number code step, no COD
+  refund words, no COD confirmation-email line, no new COD tests. Phase 3's COD rows are vendored
+  by the pin, never adopted.
+* **Nothing that exists for it changes**: the checkout's COD path and its words, the cart's and
+  the product page's cash-on-delivery lines, the assisted-order panel and their tests stay as
+  they are: on the local stack they are how orders get placed (this repository's e2e:real, and
+  the backend's and the admin's runs of it) until online payment exists.
+* **Prompt 15 replaces them**: checkout pays online only, and every cash-on-delivery word leaves
+  the shopper's pages (cart, product page, checkout, confirmation, order page, cancel page)
+  (`docs/prompts/15-online-payment.md`). Until it is live the shop takes no real orders
+  (`docs/prompts/PLAN-NEXT-PROMPTS.md`).
+* **13B re-scoped and done** (`docs/prompts/13b-cod-contract.md`): what its draft held for cash on
+  delivery is dropped; what was not about it is done (D94 – D98) or moved (D97, 13C; Prompt 15).
+
+## D94 — Money (lead decision L3 (13B/14C), A-076)
+
+* **The storefront computes no money**: every figure it shows is one the API returned. `splitGst`
+  has no use in `src/` (only the vendored `money.ts` defines it); nothing needed `gstOnTaxable`.
+* **The fake moved with A-076** (A2, `8419f35`): tax per head (CGST and SGST halves, or IGST) on
+  each line, the order's tax the sum of the rounded heads, `engineVersion` 3; a placed order
+  keeps its heads. ₹18,999 is ₹2,898.16 of GST per head where one rounded total said ₹2,898.15
+  (`scripts/fake-fidelity/fake-money.test.ts`). No fake e2e asserts a figure the change moves.
+* **"The shopper is never told about rounding"**, read as: no notice or explanation of A-076's
+  paisa moves anywhere. The Rounding row the breakdown already shows (D53, the API's own
+  `roundingPaise`, only when it is not zero) stays: without it the rows would not add up to the
+  total.
+* A total that changed before placing stays the 409 `PRICE_CHANGED` path (re-read, the new totals).
+
+## D95 — The cancellation window (lead decision L4 (13B/14C), A-037)
+
+* **Beside "Cancel order"** (A3, `2e91a79`): "You can cancel until 5 Dec 2026, 5:30 am"
+  (`cancellableUntil` in IST), while the API sets it; the link is described by it for screen
+  readers. Nothing while it is null (an order waiting for its payment is not bound).
+* **WINDOW_CLOSED**: the order page and the cancel page hide Cancel and say "The time to cancel
+  this order online has passed. Please contact us and we’ll help.", with the ways to reach us
+  from the settings (`ContactUs`, the "contact link"). **Not the API's message**, as L4 asks: the
+  API sends it only in the cancel's 409 answer, it names the window's length (a payment setting
+  the API does not publish), and a refusal reaches the page through an address that carries
+  closed codes only (D55). After a refused cancel the page's notice says it once and the ways to
+  reach us follow. **Ask for the lead** (no register id yet, "the cancellation-window ask"):
+  publish the window (`cancellationWindowHours` in the public settings), or carry the API's
+  sentence on `OrderDto`, so the page can say the API's own words.
+* **ORDER_CHANGED** that is neither a payment that came through nor a change that ended the
+  cancel (D79's two): "This order just changed. Reload it and try again." (the handoff's words).
+* Real-stack proof (A6): the order page's line equals the API's own `cancellableUntil` in IST.
+
+## D96 — `hasPassword` (lead decision L5 (13B/14C), BC-43)
+
+* **Security** (A4, `0529bf7`): `hasPassword` false shows "Set a password" (no current-password
+  field; "Set password"; "Your password is set. You’re now signed out on your other devices.");
+  true shows "Change your password" as before.
+* **The current password the API's schema still asks for**: `changePasswordSchema` requires a
+  non-empty `currentPassword`; the service reads it only when the account has a password
+  (`customer-auth.service.ts` `changePassword`), so the handler sends a placeholder for a first
+  password. A tab that set one meanwhile is answered 401 on `currentPassword`: the handler turns
+  that into an address to follow (with JavaScript too), and the page, read again, asks for that
+  password. **Ask for the lead** ("the first-password ask"): make `currentPassword` optional in
+  the schema for an account without a password, so the request says what it means.
+* **Closing**: an account with a password gives it and is offered no code (it was offered one
+  whenever codes were live); one without is told "Your account has no password, so we’ll confirm
+  it’s you with a code sent to {its own mobile number or email}." and gets the code step (13A's
+  resend check kept); while codes are off it is told how to reach us ("Closing an account without
+  a password isn’t available online right now. Please contact us and we’ll help.").
+* **Proven on the real stack** (A6, :3102): a code sign-in makes an account with `hasPassword`
+  false; it sets a first password (the real API takes the placeholder) that then signs in; it
+  closes by a code; an account with a password is offered no code.
+* The password field's hidden username is the mobile number when the account has no email.
+
+## D97 — Documents (lead decision L6 (13B/14C))
+
+* **Read at the pin**: `GET /me/orders/{orderNumber}/documents` lists every document of the order,
+  so it can answer a CREDIT_NOTE; but the shopper's only download is `GET
+  /me/orders/{orderNumber}/invoice` (the tax invoice). A credit note downloads only through the
+  admin's `/admin/documents/{documentNumber}/download`. Offering it "the same way" as the invoice
+  (D62) needs a shopper route the API does not have, so nothing is built: **13C's**, with an ask
+  ("the credit-note ask": a shopper download for an order's credit notes). Under D93 refunds, and
+  so credit notes, follow online payment.
+
+## D98 — The Phases 4 – 5 rows in the pin (A5)
+
+Each its own commit with its row; the words through the glossary (D87, ’ and the synonym test).
+Where a row's sentence says what the shop already says correctly, the shop's stays (as D70 did).
+
+* **`d4b5daa` (A-195)** (`3c70b2d`): a value too long, too short, too many or too few is said from
+  the issue's own limit ("This is too long: at most 191 characters.", "Choose at most 20.",
+  "Enter at most 99."; "Please fill this in." for a text's minimum of 1); without a limit, the
+  calm general words. The error map (the enquiry form) uses them; the account and checkout forms
+  carry the first text issue as `too-long` / `too-short`, its field and the API's number (`max`,
+  as the address limit does). Fixed with it: a field name with a digit (`line1`,
+  `billing-line1`) was dropped from the address on both pages, so without JavaScript a refusal on
+  the address's first line never marked its field.
+* **`2a470a8`** (`9a82a43`): an email holds 191 characters (`EMAIL_MAX_LENGTH`, tested against the
+  shared `emailSchema`): the sign-up, profile, checkout contact, forgot-password and code inputs,
+  and both servers' checks. The enquiry form (a client island) keeps its own zod check. The
+  address state is chosen from the list (39 characters at most), never typed.
+* **`c2ec7b5`** (`3563423`): a refusal is marked beside the field `details.field` names: a taken
+  email or mobile number at sign-up and on the profile, the wrong one of two codes on a contact
+  change. **The words stay ours**: the taken email or number keeps decision 6's sentence, which
+  never says that an account exists (the handoff's "This email is already registered" would); a
+  wrong code and a wrong current password keep the glossary's sentences, which say what the
+  handoff's do. The fake names the same fields.
+* **`b5bd676`, its address part** (`885524e`): NOT_SERVICEABLE beside the address the API names
+  (`shippingAddress.pincode`, or `shippingAddressId`), in the row's words: "We don’t deliver to
+  this pincode yet. Try another address." The assisted-order panel below it offers the order with
+  us, so the field no longer repeats "contact us". Its payment part is Prompt 15's.
+* **`774208c` (A-053)** (`3ee0158`): a 503 SERVICE_UNAVAILABLE with `Retry-After`: the browser
+  client waits it once and asks again for the shopper's own action (a read, or a write with its
+  idempotency key, never a write without one; a wait over 10 seconds is not sat through); a page
+  and a form handler never wait (D88's pattern). Words: "We couldn’t reach our shop just now.
+  Please try again in a moment." **"Our shop", not the row's "our store"**: on this site the
+  stores are the showrooms (`/stores`) and the website is the shop, as D88 says it; the synonym
+  test keeps "our store" out.
+* **`87d80ed`** (`9a46e34`): the enquiry form refused as a whole (`details.field` formKey):
+  "This enquiry form isn’t available right now. Call or WhatsApp us instead." (it said "Please
+  check the highlighted details" with nothing highlighted). The row's other sentences are said
+  already: a cart option that no longer resolves is A-006's sentence (D70; "piece" is the
+  glossary's word), and a search too short says the API's own minimum ("Type at least {min}
+  characters to search."), which "Type a little more to search." would lose.
+* **`ed85169`** (a guest's shared list deleted after 31 idle days answers 404): the shop already
+  answers the branded 404 ("the link may be out of date"). The row's sentence ("This list is no
+  longer available.") needs the 404 to know which address it answers, which D21's global
+  not-found does not; a proxy header read there needs a build to prove: **13C's**.
+* **Not adopted**: `6406e17` (a COD order's confirmation email, D93). **Nothing to do**: the rows
+  whose storefront action is "nothing" or "re-pin shared" (`3a33ffd`, `b33179d`, `4e35246`,
+  `1a22d9e`, `bc09c5f`, `b6a8017`, `0ea0960`, `3b88cef`, `0493f94`, `b275f69`, `cd934bc`,
+  `a74e59f`, `9a3745d`, `53fbe47`, `4ac4117`, `6005bec`, `ab9ebcb`, `867b7cf`, `81ba358`,
+  `3ee962a`, `5f0a854`, `4b99f4a`, `ea03bcb`, `c2737cd`, `b285be9`, `b2d25dd`, `281913a`,
+  `d073e84`, `0272fea`, `032a466`, `d530600`, `41f2e66`); `1e5120b` asks the :7187 proof API for
+  `NODE_ENV`, which `Get-ClearwoodStackVars` sets.
+* **JavaScript**: no route grew against 14A's table (gzip, the bundle report and the e2e budget
+  tests): `/` 146.7, the product page 149.8, `/cart` 150.7, the review 145.2, the confirmation
+  144.8, `/account` 144.7, the cancel page 147.0, Security and the close page 147.8.
+
+## D99 — Working while the locks were out of reach (13B/14C)
+
+* **What happened**: from 02:18 both locks were free of owners, but the lock helper's activity scan
+  refused them for about 90 minutes: the backend's helper worktrees (`cw-p45-*`) ran vitest
+  continuously, and their tests ran `prisma db seed` on scratch databases (one seed ran 13
+  minutes). The scan is machine-wide, so any session's short unit run blocks HEAVY too.
+  `-SkipActivityCheck` was never used. **For the lead** (the tool): scope the scan to the stack it
+  guards (its databases and ports), or let the helper worktrees take a lock of their own.
+* **How Part A was built meanwhile**: in a separate git worktree (`cw-store-13b-wip`, branch
+  `wip-13b`), on an unofficial sync of the same backend commit for the types. Its commits were
+  cherry-picked onto `main` after the official pin (`0a938d2`); the two syncs were byte-identical
+  and the trees equal after the port. The worktree and its branch were removed.
+* **The baseline (Step 0.2) at `ced05ae`**: contracts, coverage, the gates, typecheck, lint, format
+  and 584 unit tests (14A's count) green; its build could not run in a worktree whose
+  `node_modules` was a link (Turbopack refuses one pointing out of the project), so the build is
+  proven on `main` by Part A's verify (14A's final verify at `8283cd0` built green, and `ced05ae`
+  adds only docs).

@@ -28,3 +28,16 @@
 
 * Pickup, refund to source or store credit (the backend decides; the storefront says it)?
 * Does a return start from the order page only, or also from the shipment page?
+
+## Moved here from 13B (2026-12-09)
+
+* **GST credit notes** (lead decision L6 (13B/14C), D97): the shopper's documents list can name a
+  CREDIT_NOTE at the 13B pin, but the only shopper download is the tax invoice. Offer it beside
+  the invoice the way D62 does, once the backend has the download ("the credit-note ask").
+* **A guest's shared list gone** (`ed85169`, D98): its link answers 404 after 31 idle days; say
+  "This list is no longer available." on that 404 (the global not-found needs to know the
+  address: a proxy header, proved by a build).
+* **The rest of backend Phases 4 – 5**: what its rows add that is bigger than a form or a refusal
+  (shipments, returns, the cart's changes, BC-46 renditions, BC-44 free delivery, BC-47 the
+  shared shipment DTO), and every row pushed after the 13B pin `07d3c2e` (listed by
+  `contracts:check -- --against-backend` at 13B's push: see `docs/PROGRESS.md`).

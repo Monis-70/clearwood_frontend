@@ -16,18 +16,18 @@ backend's main checkout clean at `4ef517f` = its `origin/main` (Phase 3); `check
 
 | Item | State | Commits |
 | --- | --- | --- |
-| 0.1 the label, the state, this checklist | done | this commit |
-| 0.2 baseline `npm run verify` (HEAVY) | pending | |
-| 0.3 re-pin (STACK and HEAVY; L1) | pending | |
-| 0.4 the register (BC-43 done, BC-44 open, BC-46 renditions) | pending | |
-| A1 the fake API at the pin | pending | |
-| A2 money (A-076, L3) | pending | |
-| A3 the order page: cancellation window (L4) and documents (L6) | pending | |
-| A4 BC-43 `hasPassword` (L5) | pending | |
-| A5 the Phases 4 – 5 rows the pin includes (L1) | pending | |
-| A6 e2e:real (Phase 3's assertions; the close tests) | pending | |
-| A7 Part A's docs | pending | |
-| Part A gates (verify, e2e ×3) and push sequence | pending | |
+| 0.1 the label, the state, this checklist | done | `ced05ae` |
+| 0.2 baseline `npm run verify` (HEAVY) | done (03:56, at `ced05ae`): contracts, coverage, gates, typecheck, lint, format, 584 tests green; the build not run (a linked `node_modules`, D99) | — |
+| 0.3 re-pin (STACK and HEAVY; L1) | done (03:57): backend `07d3c2e` (D92) | `0a938d2` |
+| 0.4 the register (BC-43 done, BC-44 open, BC-46 renditions) | done: BC-43 DONE `66d7056`; BC-44, BC-46 (renditions) and BC-47 (the shipment DTO) open, backend Phases 4 – 5 | A7 |
+| A1 the fake API at the pin | done | `8cc47b5` |
+| A2 money (A-076, L3) | done (D94) | `8419f35` |
+| A3 the order page: cancellation window (L4) and documents (L6) | done (D95; L6 to 13C, D97) | `2e91a79` |
+| A4 BC-43 `hasPassword` (L5) | done (D96) | `0529bf7` |
+| A5 the Phases 4 – 5 rows the pin includes (L1) | done (D98) | `3c70b2d` `9a82a43` `3563423` `885524e` `3ee0158` `9a46e34` |
+| A6 e2e:real (Phase 3's assertions; the close tests) | done (run in the gate) | `754ca95` |
+| A7 Part A's docs | done | this commit |
+| Part A gates (verify, e2e ×3) and push sequence | in progress | |
 | B1 reference round 2 | pending | |
 | B2 the design audit (`docs/DESIGN_AUDIT_14C.md`) | pending | |
 | B3 directions A, B and C | pending | |

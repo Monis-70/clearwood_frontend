@@ -1,10 +1,11 @@
 # Copy glossary — the storefront's words
 
 One word for one thing, everywhere a shopper reads it. Written in Prompt 14A (D87) from every
-customer-facing string in `src/` and the words the width matrix captured on every page. **What
+customer-facing string in `src/` and the words the width matrix captured on every page; 13B
+added its sentences (D95 – D98). **What
 the admin writes is content, not copy** (menu labels, CMS blocks, announcements, product and
 page text): the admin owns it; this glossary covers what the storefront itself says.
-`src/tests/copy-glossary.test.ts` keeps the known synonyms out of `src/`.
+`src/tests/copy-glossary.test.ts` keeps the known synonyms out of `src/` (13B added "our store").
 
 ## Voice
 
@@ -39,6 +40,8 @@ page text): the admin owns it; this glossary covers what the storefront itself s
 | **Delivery** | shipping (as a charge), postage | the charge and the estimate ("Delivery", "Usually delivered in 5–7 days"); "shipped" and "ready to ship" describe the parcel |
 | **Enquire now** | Talk to our workshop (as a button), Send a request, Send us an enquiry, Enquire | every button that opens the enquiry form (also the CMS lead-form block's default label, from the backend); the sentence beside it may speak of "our workshop"; **Send enquiry** is only the form's own button |
 | **WhatsApp us** | WhatsApp the workshop, Chat on WhatsApp (as text), Message us | every link or button that opens WhatsApp; **WhatsApp** alone only as a channel's name in a list of ways to reach us (beside the phone and the email); the floating button's name is "Chat with {shop} on WhatsApp" (an icon needs the whole sentence) |
+| **Shop** ("our shop", "the shop") | our store, the store | the website itself ("We couldn’t load the shop", "We couldn’t reach our shop just now"); **stores** are only the showrooms (`/stores`, "our showrooms") |
+| **Set a password** | — | Security's heading for an account a one-time code made (`hasPassword` false); its button is **Set password**; otherwise **Change your password** and **Change password** |
 
 ## Stock and lead times
 
@@ -61,6 +64,24 @@ A lead time is always `leadTimeText` (`src/lib/product/display.ts`): whole weeks
 * Shipments (D62, D80): Expected (only while the parcel is on its way), Delivered, the courier's
   name, the events in the API's customer-visible words.
 * An order number is shown whole: `CW/2026-27/000123`.
+* Cancelling (13B, D95): **Cancel order**, and beside it while the API sets an end, "You can
+  cancel until 5 Dec 2026, 5:30 am" (IST; the link is described by it). Past the end: "The time
+  to cancel this order online has passed. Please contact us and we’ll help.", with the ways to
+  reach us, never the window's length (the API does not publish it). A cancel that crossed a
+  change: "This order just changed. Reload it and try again." (a payment that came through, or a
+  change that ended the cancel, keep D79's own sentences).
+
+## The account (13B)
+
+* Setting a first password (D96): "Your account has no password yet. Setting one also signs you
+  out on every other device. You stay signed in here." · done: "Your password is set. You’re now
+  signed out on your other devices." · set meanwhile in another tab: "Your account has a password
+  now. To change it, please enter the current one too."
+* Closing an account without a password (D96): "Your account has no password, so we’ll confirm
+  it’s you with a code sent to {its own mobile number or email}." · while codes are off: "Closing
+  an account without a password isn’t available online right now. Please contact us and we’ll
+  help."
+* A refusal about one field is said beside that field (`details.field`, D98), in these words.
 
 ## Money
 
@@ -83,6 +104,10 @@ A lead time is always `leadTimeText` (`src/lib/product/display.ts`): whole weeks
 | Too slow (a timeout, 504) | This is taking longer than usual. Please try again. |
 | Too large (413, a form that sends text; the storefront sends no files) | That was too much to send at once. Please shorten it and try again. A 413 on a read is a proxy's failure: our side's words above. |
 | An action that did not go through | We couldn’t do that just now. Please try again. |
+| The API's database briefly out of reach (503 `SERVICE_UNAVAILABLE`, D98) | We couldn’t reach our shop just now. Please try again in a moment. (a shopper's own action in the browser first waits the API's `Retry-After` once; a page never waits: D88's pattern) |
+| Too long or too short (the API's own limit, A-195, D98) | This is too long: at most 191 characters. · This is too short: at least 10 characters. · Choose at most 20. · Enter at most 99. ("Please fill this in." for a text's minimum of 1) |
+| A pincode we don't deliver to (checkout, beside the address) | We don’t deliver to this pincode yet. Try another address. (the assisted-order panel below it offers to take the order with us) |
+| An enquiry form no longer offered | This enquiry form isn’t available right now. Call or WhatsApp us instead. |
 | Offline | You’re offline. We’ll carry on as soon as your connection is back. |
 | A field | Please enter your email. · Please check this email. · Please enter a 10-digit mobile number. · Please enter a 6-digit pincode. · Please fill this in. (`src/lib/forms/field-checks.ts`) |
 

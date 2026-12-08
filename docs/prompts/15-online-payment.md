@@ -25,3 +25,32 @@
 
 * D59, D60, D61, D70, D75, D79; the old 13's open questions (does online payment launch with the
   site; which failures are said in words and which go to the assisted-order panel).
+
+## From 13B (2026-12-09): online payment only (lead decision L2 (13B/14C), D93)
+
+The owner decided on 2026-12-09 that the shop takes **online payment only**. Until this prompt
+is live the shop takes no real orders (cash on delivery stays only as the local stack's way to
+place test orders).
+
+* **Checkout pays online only.** The review offers the online payment and nothing else; the
+  assisted-order panel's cash-on-delivery reasons go with it.
+* **Every cash-on-delivery word leaves the shopper's pages**: the cart, the product page, checkout,
+  the confirmation, the order page and the cancel page (the COD lines, the COD limit and its
+  words, "Cash on delivery" as a method, the glossary's row). Their tests are replaced, not kept.
+* **Without JavaScript** an online payment cannot run (the provider's script): what a shopper
+  without it is offered (the assisted order, a payment link) is an open question for the lead.
+  Item 1's "without JavaScript, cash on delivery stays the way to order" no longer holds.
+
+## The online-payment actions the 13B pin already vendors (lead decision L1 (13B/14C), D92)
+
+The backend's `07d3c2e` holds these; 13B built nothing for them (RULES §3.3, §3.5), and the fake
+carries their fields only so its shapes match:
+
+* opening Razorpay; `POST /checkout/verify` and its outcomes (`d363c78`); the method's `DISABLED`
+  state for RAZORPAY (`d62f98f`);
+* the place replay and its reset (A-080, `14b3878`);
+* a late payment refunded (A-016) and the abandon call;
+* the refund words on the order (`OrderDto.refund`, `db9723e`; the handoff's §4: REQUESTED,
+  PROCESSING, PROCESSED, ATTENTION), and the refund state beside the status from `paymentStatus`
+  (`cc51d87`: "Partly refunded", "Refunded");
+* `b5bd676`'s payment part: the payment refusals beside the payment choice (`paymentProvider`).
