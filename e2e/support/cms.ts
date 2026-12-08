@@ -37,6 +37,8 @@ export async function setScenario(
     clockOffsetMs?: number;
     otp?: 'sms' | 'log';
     settings?: Record<string, unknown> | null;
+    /** 14C B4: every CMS set at this many items (e2e/fake-api/cms.ts `sized`); null as authored. */
+    sets?: number | null;
     /** 14A Q6: API paths matching `match` fail so (e2e/fake-api/server.ts `failAs`); null heals. */
     fail?: {
       match: string;

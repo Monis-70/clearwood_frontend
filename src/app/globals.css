@@ -692,6 +692,109 @@ html[data-header-condensed] [data-listing-toolbar] {
 }
 
 /*
+ * 14C B4 (outcome 1): a designed set fills every row at any count, in CSS only. Twelve tracks; a
+ * tile spans 12 ÷ the tiles in its row. `cw-set` (tiles): two to a row below 768, three to 1023,
+ * four from 1024. `cw-set-cards` (quotes, stores): one, two, three. A count that does not divide
+ * ends in fuller rows (4 of three → 2 + 2, 5 of four → 3 + 2, 6 of four → 3 + 3), never a lone tile
+ * beside a hole. Each tile is an inline-size container, so what it holds can follow its width.
+ */
+@utility cw-set {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--cw-grid-row-gap) var(--cw-grid-gap);
+
+  & > * {
+    grid-column: span 12;
+    container-type: inline-size;
+  }
+
+  @media (max-width: 47.99rem) {
+    & > * {
+      grid-column: span 6;
+    }
+
+    & > :nth-child(odd):last-child {
+      grid-column: span 12;
+    }
+  }
+
+  @media (min-width: 48rem) and (max-width: 63.99rem) {
+    & > * {
+      grid-column: span 4;
+    }
+
+    &:has(> :nth-child(3n + 4):last-child) > :nth-last-child(-n + 4),
+    &:has(> :nth-child(3n + 2):last-child) > :nth-last-child(-n + 2) {
+      grid-column: span 6;
+    }
+
+    & > :only-child {
+      grid-column: span 12;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    & > * {
+      grid-column: span 3;
+    }
+
+    &:has(> :nth-child(4n + 5):last-child) > :nth-last-child(-n + 5),
+    &:has(> :nth-child(4n + 3):last-child) > :nth-last-child(-n + 3) {
+      grid-column: span 4;
+    }
+
+    &:has(> :nth-child(4n + 5):last-child) > :nth-last-child(-n + 2),
+    &:has(> :nth-child(4n + 2):last-child) > :nth-last-child(-n + 2) {
+      grid-column: span 6;
+    }
+
+    &:has(> :nth-child(6):last-child) > :nth-child(n) {
+      grid-column: span 4;
+    }
+
+    & > :only-child {
+      grid-column: span 12;
+    }
+  }
+}
+
+@utility cw-set-cards {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--cw-grid-gap);
+
+  & > * {
+    grid-column: span 12;
+    container-type: inline-size;
+  }
+
+  @media (min-width: 48rem) and (max-width: 63.99rem) {
+    & > * {
+      grid-column: span 6;
+    }
+
+    & > :nth-child(odd):last-child {
+      grid-column: span 12;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    & > * {
+      grid-column: span 4;
+    }
+
+    &:has(> :nth-child(3n + 4):last-child) > :nth-last-child(-n + 4),
+    &:has(> :nth-child(3n + 2):last-child) > :nth-last-child(-n + 2) {
+      grid-column: span 6;
+    }
+
+    & > :only-child {
+      grid-column: span 12;
+    }
+  }
+}
+
+/*
  * 12A C (D68): a control drawn smaller than 44 px keeps a 44 × 44 px touch target. A transparent
  * ::after grows its hit area around it; neither its look nor the layout changes. Used only where
  * the grown areas of neighbouring controls never overlap (stacked lists get real height instead).

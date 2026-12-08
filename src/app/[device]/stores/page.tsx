@@ -46,7 +46,7 @@ export default async function StoresPage() {
       {stores === UNAVAILABLE ? (
         <LoadProblem what="our showrooms" retry={PATH} className="mt-8 max-w-(--cw-prose)" />
       ) : stores.length > 0 ? (
-        <ul className="mt-8 grid gap-(--cw-grid-gap) md:grid-cols-2 lg:grid-cols-3">
+        <ul data-set="showrooms" className="cw-set-cards mt-8">
           {stores.map((store) => (
             <li key={store.id}>
               <StoreCard store={store} headingLevel="h2" />

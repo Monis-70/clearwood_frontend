@@ -6,6 +6,7 @@ import { home as fallbackHome } from './fake-api/fixtures';
 import { axe, heroHydrated, LAYOUT_SHIFT_SCRIPT, setScenario } from './support/cms';
 import { expect, test } from './support/guard';
 import { SHOT, settle } from './support/settle';
+import { layoutAudit } from '../ux/layout';
 
 /**
  * Prompt 07, the `cms` project (playwright.config.ts): runs after every other project, switches
@@ -241,6 +242,47 @@ test.describe('visual baselines (CMS scenario), phone', () => {
       await page.goto(path);
       await settle(page);
       await expect(page).toHaveScreenshot(`${name}-390.png`, { ...SHOT, fullPage: true });
+    });
+  }
+});
+
+/**
+ * 14C B4 (outcome 1): every designed set fills its rows at any count, at a phone's, a tablet's
+ * and a desktop's width (the fake API's `sets` steer repeats each set's items). The sets drawn
+ * with the set system so far are listed; each later fix adds its own.
+ */
+const DESIGNED_SETS = new Set(['testimonials', 'showrooms']);
+
+test.describe('every designed set fills its rows, at any count (14C B4)', () => {
+  test.afterAll(async ({ request }) => {
+    await setScenario(request, { sets: null });
+  });
+
+  for (const count of [1, 2, 3, 4, 5, 6, 7]) {
+    test(`${count} of each: no row with a hole at 390, 768 or 1440`, async ({
+      browser,
+      page,
+      request,
+    }) => {
+      await setScenario(request, { sets: count });
+      const phone = await browser.newContext({ ...devices['Pixel 7'] });
+      try {
+        const pages: Array<[Page, number]> = [
+          [await phone.newPage(), 390],
+          [page, 768],
+          [page, 1440],
+        ];
+        for (const [tab, width] of pages) {
+          if (width !== 390) await tab.setViewportSize({ width, height: 900 });
+          await tab.goto('/');
+          const holes = ((await tab.evaluate(layoutAudit))?.holes ?? []).filter((hole) =>
+            DESIGNED_SETS.has(String(hole.set)),
+          );
+          expect(holes, `${count} of each at ${width} px`).toEqual([]);
+        }
+      } finally {
+        await phone.close();
+      }
     });
   }
 });

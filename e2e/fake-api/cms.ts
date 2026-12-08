@@ -30,6 +30,12 @@ export const scenario = {
     status: number | 'down';
     body: 'envelope' | 'html' | 'empty';
   },
+  /**
+   * 14C (B4): every set of the CMS home (categories, promises, quotes, badges, showrooms, social
+   * tiles, brands) at this many items, 1 – 12, so each count's layout can be proven; null as
+   * authored.
+   */
+  sets: null as number | null,
 };
 
 const FAIL_BODIES = new Set(['envelope', 'html', 'empty']);
@@ -57,7 +63,31 @@ export function control(body: Record<string, unknown>) {
       };
     }
   }
+  if (body.sets === null) scenario.sets = null;
+  else if (typeof body.sets === 'number' && body.sets >= 1 && body.sets <= 12) {
+    scenario.sets = Math.floor(body.sets);
+  }
   return { ...scenario };
+}
+
+/** 14C (B4): `items` at the steered count (`scenario.sets`), repeated with fresh ids if short. */
+function sized<T extends object>(items: T[], id?: keyof T & string): T[] {
+  const count = scenario.sets;
+  if (count === null || items.length === 0) return items;
+  return Array.from({ length: count }, (_, index) => {
+    const item = items[index % items.length] as T;
+    return index < items.length || !id ? item : { ...item, [id]: `${String(item[id])}-${index}` };
+  });
+}
+
+/** The featured quotes at the steered count; as authored (one not featured) otherwise. */
+function sizedQuotes<T extends { id: string; isFeatured: boolean }>(rows: T[]): T[] {
+  return scenario.sets === null
+    ? rows
+    : sized(
+        rows.filter((row) => row.isFeatured),
+        'id',
+      );
 }
 
 const now = () => Date.now() + scenario.clockOffsetMs;
@@ -205,14 +235,17 @@ function everyBlock() {
       'CATEGORY_CIRCLES',
       { title: 'Fixture categories', showLabels: true },
       {
-        categories: tree.slice(0, 3).map((node, index) => ({
-          id: node.id,
-          slug: node.slug,
-          name: node.name,
-          path: node.path,
-          productCount: 0,
-          icon: index === 0 ? cmsImage(`circle-${index}`, 800, 1000) : null,
-        })),
+        categories: sized(
+          tree.slice(0, 3).map((node, index) => ({
+            id: node.id,
+            slug: node.slug,
+            name: node.name,
+            path: node.path,
+            productCount: 0,
+            icon: index === 0 ? cmsImage(`circle-${index}`, 800, 1000) : null,
+          })),
+          'id',
+        ),
       },
     ),
     block(
@@ -220,12 +253,12 @@ function everyBlock() {
       'USP_STRIP',
       {},
       {
-        items: [
+        items: sized([
           { title: 'Fixture promise one', subtitle: 'A subtitle', media: null },
           { title: 'Fixture promise two', media: cmsImage('usp-icon', 80, 80) },
           { title: 'Fixture promise three' },
           { title: 'Fixture promise four' },
-        ],
+        ]),
       },
     ),
     block(
@@ -329,9 +362,9 @@ function everyBlock() {
     block(
       'quotes',
       'TESTIMONIALS',
-      { title: 'Fixture testimonials', featuredOnly: true, limit: 6 },
+      { title: 'Fixture testimonials', featuredOnly: true, limit: scenario.sets ?? 6 },
       {
-        testimonials: [
+        testimonials: sizedQuotes([
           {
             id: 't1',
             authorName: 'Fixture Author One',
@@ -362,7 +395,7 @@ function everyBlock() {
             isFeatured: false,
             avatar: null,
           },
-        ],
+        ]),
       },
     ),
     block(
@@ -393,17 +426,20 @@ function everyBlock() {
       'TRUST_BADGES',
       {},
       {
-        items: [
+        items: sized([
           { label: 'Fixture guarantee', caption: 'A caption', media: null },
           { label: 'Fixture warranty', media: null },
-        ],
+        ]),
       },
     ),
     block(
       'stores',
       'STORE_LOCATOR',
-      { title: 'Fixture showrooms', storeIds: ['s2'] },
-      { stores: STORES },
+      {
+        title: 'Fixture showrooms',
+        storeIds: scenario.sets === null ? ['s2'] : sized(STORES, 'id').map((store) => store.id),
+      },
+      { stores: sized(STORES, 'id') },
     ),
     block('newsletter', 'NEWSLETTER_SIGNUP', { headline: 'Never rendered' }),
     block(
@@ -433,11 +469,11 @@ function everyBlock() {
       'INSTAGRAM_GRID',
       { title: 'Fixture social', handle: '@fixture' },
       {
-        items: [
+        items: sized([
           { media: cmsImage('insta-1', 800, 800), linkUrl: 'https://social.example.test/p/1' },
           { media: cmsImage('insta-2', 800, 800) },
           { media: cmsImage('insta-3', 800, 800), linkUrl: '/fixture-seating' },
-        ],
+        ]),
       },
     ),
     block(
@@ -445,22 +481,25 @@ function everyBlock() {
       'BRAND_STRIP',
       { title: 'Fixture brands' },
       {
-        brands: [
-          {
-            id: 'br1',
-            slug: 'fixture-brand',
-            name: 'Fixture Brand',
-            logoMediaId: null,
-            logo: null,
-          },
-          {
-            id: 'br2',
-            slug: 'other-brand',
-            name: 'Other Brand',
-            logoMediaId: 'logo',
-            logo: cmsImage('logo', 400, 150),
-          },
-        ],
+        brands: sized(
+          [
+            {
+              id: 'br1',
+              slug: 'fixture-brand',
+              name: 'Fixture Brand',
+              logoMediaId: null as string | null,
+              logo: null as CmsMediaDto | null,
+            },
+            {
+              id: 'br2',
+              slug: 'other-brand',
+              name: 'Other Brand',
+              logoMediaId: 'logo',
+              logo: cmsImage('logo', 400, 150),
+            },
+          ],
+          'id',
+        ),
       },
     ),
     block('spacer', 'SPACER', { heightPx: 32, showDivider: true }),

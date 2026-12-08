@@ -328,7 +328,7 @@ export function Testimonials({
       width="wide"
       block={block.type}
     >
-      <ul className="grid gap-(--cw-grid-gap) md:grid-cols-2 lg:grid-cols-3">
+      <ul data-set="testimonials" className="cw-set-cards">
         {block.items.map((item) => {
           const avatar = resolveImage(item.avatar, {
             frame: 1,
@@ -341,7 +341,7 @@ export function Testimonials({
             <li key={item.id}>
               <figure className="flex h-full flex-col gap-4 rounded-md bg-porcelain p-6">
                 {item.ratingBp ? <Stars ratingBp={item.ratingBp} /> : null}
-                <blockquote className="font-display text-h4 leading-snug text-ink">
+                <blockquote className="max-w-[34em] font-display text-h4 leading-snug text-ink">
                   <p>“{item.quote}”</p>
                 </blockquote>
                 <figcaption className="mt-auto flex items-center gap-3">
@@ -425,7 +425,7 @@ export function StoreLocator({
       width="wide"
       block={block.type}
     >
-      <ul className="grid gap-(--cw-grid-gap) md:grid-cols-2 lg:grid-cols-3">
+      <ul data-set="showrooms" className="cw-set-cards">
         {block.stores.map((store) => (
           <li key={store.id}>
             <StoreCard store={store} />
