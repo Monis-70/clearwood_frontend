@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
@@ -7,14 +7,54 @@ import { devices, type Browser, type Page } from '@playwright/test';
 import { signInByApi } from '../e2e/support/account';
 import { WIDTHS } from '../e2e/support/guard';
 
+import { layoutAudit } from './layout';
+
 /**
  * 14A (Q1, Q3): one cell of the width matrix is a state of a route, a variant (signed out, signed
  * in, or without JavaScript) and one of RULES §8's twelve widths. Each cell writes a full-page
- * capture and its measurements under .artifacts/ux-14a/ (git-ignored); `npm run ux:gallery`
- * turns them into index.html. A cell already written is skipped, so a stopped run resumes.
+ * capture and its measurements under UX_OUT (git-ignored; .artifacts/ux-14a/ when unset, 14A's
+ * record, which later captures never write into); `npm run ux:gallery` with the same UX_OUT turns
+ * them into index.html. A cell already written is skipped, so a stopped run resumes.
  */
 export const SITE = 'http://localhost:3201';
-export const OUT = path.resolve('.artifacts', 'ux-14a');
+export const OUT = path.resolve(process.env.UX_OUT ?? path.join('.artifacts', 'ux-14a'));
+
+/** 14C (B3): a direction's token file, injected over the page's own (`UX_DIRECTION=B`). */
+const DIRECTION = process.env.UX_DIRECTION
+  ? readFileSync(
+      path.resolve('src', 'styles', 'directions', `${process.env.UX_DIRECTION.toLowerCase()}.css`),
+      'utf8',
+    )
+  : null;
+
+/**
+ * 14C (B2, B3, B6): the ten states the design pass compares, each in one variant, at 390 and 1440
+ * (`UX_SET=design`).
+ */
+const DESIGN_SET: Readonly<Record<string, Variant>> = {
+  'home-cms': 'out',
+  home: 'out',
+  category: 'out',
+  'pdp-made-to-order': 'out',
+  'cart-lines': 'out',
+  'checkout-review': 'out',
+  'account-order-confirmed': 'in',
+  'account-home': 'in',
+  'help-article': 'out',
+  'not-found': 'out',
+};
+const DESIGN_WIDTHS = [390, 1440] as const;
+
+/** The states and variants a run captures: all, or `UX_ONLY=<regexp>`, or `UX_SET=design`. */
+export function selection(state: State): { state: State; variants: readonly Variant[] } | null {
+  const only = process.env.UX_ONLY ? new RegExp(process.env.UX_ONLY) : null;
+  if (only && !only.test(state.id)) return null;
+  if (process.env.UX_SET === 'design') {
+    const variant = DESIGN_SET[state.id];
+    return variant ? { state: { ...state, widths: DESIGN_WIDTHS }, variants: [variant] } : null;
+  }
+  return { state, variants: state.variants };
+}
 
 export type Variant = 'out' | 'in' | 'nojs';
 
@@ -501,6 +541,7 @@ export async function captureState(browser: Browser, state: State, variant: Vari
         await page.setViewportSize({ width, height: HEIGHTS[width] ?? 900 });
         errors.length = 0;
         const response = await page.goto(target, { waitUntil: 'load' });
+        if (DIRECTION) await page.addStyleTag({ content: DIRECTION });
         await settle(page);
         if (state.open && variant !== 'nojs' && !(await state.open(page))) {
           writeCell(state, variant, width, { skipped: 'not at this width' });
@@ -508,6 +549,7 @@ export async function captureState(browser: Browser, state: State, variant: Vari
         }
         const deep = DEEP_WIDTHS.has(width);
         const measured = await page.evaluate(audit, deep);
+        const layout = await page.evaluate(layoutAudit);
         const covered = await page.evaluate(coveredNow, 'top' as const);
         if (!state.open) {
           await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -535,6 +577,7 @@ export async function captureState(browser: Browser, state: State, variant: Vari
           status: response?.status() ?? null,
           errors: [...errors],
           ...measured,
+          layout,
           covered,
           axe,
           head,

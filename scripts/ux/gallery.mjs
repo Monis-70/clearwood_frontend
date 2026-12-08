@@ -1,13 +1,13 @@
-// 14A (Q1): the width matrix's gallery. Reads .artifacts/ux-14a/data/<variant>/<state>/<width>.json
-// (written by `npm run ux:matrix`) and writes .artifacts/ux-14a/index.html, a page the owner can
-// open from the disk: one grid per variant, states down, the twelve widths across, each cell the
-// top of its full-page capture (click for the whole page) with its measured problems as badges.
-// Also writes summary.json, every cell's problems in one file.
+// 14A (Q1): the width matrix's gallery. Reads <UX_OUT>/data/<variant>/<state>/<width>.json
+// (written by `npm run ux:matrix` with the same UX_OUT; .artifacts/ux-14a when unset) and writes
+// <UX_OUT>/index.html, a page the owner can open from the disk: one grid per variant, states down,
+// the twelve widths across, each cell the top of its full-page capture (click for the whole page)
+// with its measured problems as badges. Also writes summary.json, every cell's problems in one file.
 //   node scripts/ux/gallery.mjs
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-const OUT = path.resolve('.artifacts', 'ux-14a');
+const OUT = path.resolve(process.env.UX_OUT ?? path.join('.artifacts', 'ux-14a'));
 const DATA = path.join(OUT, 'data');
 const WIDTHS = [320, 375, 390, 412, 480, 768, 820, 1024, 1280, 1366, 1440, 1920];
 const VARIANTS = [
@@ -109,7 +109,7 @@ for (const row of summary)
     counts[code] = (counts[code] ?? 0) + 1;
   }
 
-let html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ClearWood storefront — width matrix (14A)</title>
+let html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ClearWood storefront — width matrix (${path.basename(OUT)})</title>
 <style>
 body{font:14px/1.4 system-ui,sans-serif;margin:24px;color:#2b2522;background:#faf8f5}
 h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:32px 0 8px}
@@ -122,7 +122,7 @@ td.state{white-space:nowrap;font-weight:600}td.state small{display:block;font-we
 .none{color:#9a918a;font-size:11px}nav a{margin-right:12px}
 </style></head><body>
 <h1>ClearWood storefront — width matrix</h1>
-<p>Prompt 14A, on the fake API. ${cells.length} captures: ${states.length} states × their variants × RULES §8's twelve widths (320–1920). Each image is the top of a full-page capture: click it for the whole page. Badges are measured problems (hover for details); a dialog's or drawer's capture is the screen only.</p>
+<p>${escape(path.basename(OUT))}, on the fake API. ${cells.length} captures: ${states.length} states × their variants × RULES §8's twelve widths (320–1920). Each image is the top of a full-page capture: click it for the whole page. Badges are measured problems (hover for details); a dialog's or drawer's capture is the screen only.</p>
 <p>Problems by kind: ${
   Object.entries(counts)
     .sort()

@@ -2,7 +2,7 @@ import { test } from '@playwright/test';
 
 import { setScenario } from '../e2e/support/cms';
 
-import { captureState, type State } from './capture';
+import { captureState, selection, type State } from './capture';
 
 /**
  * 14A (Q1): the states only the fake API's CMS scenario shows (the 13-block home, the stores, the
@@ -31,9 +31,11 @@ test.afterAll(async ({ request }) => {
 });
 
 for (const state of CMS_STATES) {
-  for (const variant of state.variants) {
+  const picked = selection(state);
+  if (!picked) continue;
+  for (const variant of picked.variants) {
     test(`${state.id} (${variant})`, async ({ browser }) => {
-      await captureState(browser, state, variant);
+      await captureState(browser, picked.state, variant);
     });
   }
 }
