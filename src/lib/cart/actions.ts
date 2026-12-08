@@ -161,6 +161,8 @@ export function problemOf(error: unknown): ProblemCode {
   if (code === 'VARIANT_OPTIONS_MISMATCH') return 'options';
   if (status === 404) return 'not-found';
   if (status === 400 || status === 422) return 'invalid';
+  // Backend `774208c`: the API's database is briefly out of reach.
+  if (status === 503 && code === 'SERVICE_UNAVAILABLE') return 'store-unreachable';
   return 'failed';
 }
 

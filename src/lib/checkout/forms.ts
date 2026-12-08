@@ -8,7 +8,7 @@ import type { PriceBreakdown, ServiceabilityResult } from '@shared/types/pricing
 
 import { addressBody } from '@/lib/account/forms';
 import { accountRoutes, checkoutRoutes, pricingRoutes } from '@/lib/api/endpoints';
-import { lengthIssueOf } from '@/lib/api/errors';
+import { isStoreUnreachable, lengthIssueOf } from '@/lib/api/errors';
 import { currentSession, personalRequest, type PersonalSession } from '@/lib/api/personal';
 import { serverGet } from '@/lib/api/server';
 import { isSameOrigin } from '@/lib/cart/forms';
@@ -270,6 +270,7 @@ async function detailsOutcome(fields: Fields, session: PersonalSession): Promise
         .find((value): value is string => typeof value === 'string');
       return fail('invalid', path ? checkoutFieldOf(path) : undefined);
     }
+    if (isStoreUnreachable(error)) return fail('store-unreachable');
     return fail('failed');
   }
 }
@@ -367,6 +368,9 @@ function placeFailure(error: unknown, sessionId: string, key: string, shown: unk
   if (code === 'IDEMPOTENCY_IN_PROGRESS' || code === 'TIMEOUT' || code === 'NETWORK_ERROR') {
     return { ...at('placing', { key }), retry: true };
   }
+  // Backend `774208c`: nothing was placed (the database was out of reach); never sent again by
+  // itself from here.
+  if (isStoreUnreachable(error)) return at('store-unreachable');
   return at('failed');
 }
 

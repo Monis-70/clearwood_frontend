@@ -2,7 +2,12 @@ import type { CancelBlockedReason } from '@shared/enums';
 import type { CartMergeReportDto } from '@shared/types/cart';
 import type { OrderDto } from '@shared/types/order';
 
-import { lengthIssueOf, textLimitWords } from '@/lib/api/errors';
+import {
+  isStoreUnreachable,
+  lengthIssueOf,
+  STORE_UNREACHABLE,
+  textLimitWords,
+} from '@/lib/api/errors';
 import { formatDateTime } from '@/lib/format';
 import { plural } from '@/lib/format/number';
 
@@ -89,6 +94,8 @@ export const ACCOUNT_PROBLEM = {
   'session-ended': 'Your session has ended. Please sign in again.',
   'signed-out-safety': 'For your safety we signed you out on this device. Please sign in again.',
   unavailable: 'This isn’t available online right now. Please contact us and we’ll help.',
+  // Backend `774208c`: the API's database briefly out of reach (503 SERVICE_UNAVAILABLE).
+  'store-unreachable': STORE_UNREACHABLE,
   failed: 'We couldn’t do that just now. Please try again.',
 } as const;
 export type AccountProblem = keyof typeof ACCOUNT_PROBLEM;
@@ -139,6 +146,7 @@ export function accountProblemOf(error: unknown, action?: string): AccountProble
     details?: unknown;
   };
   if (code === 'CAPABILITY_OFF') return 'unavailable';
+  if (isStoreUnreachable(error)) return 'store-unreachable';
   // A-002: a code is burnt after its last wrong guess, and codes are rationed per hour; a wrong
   // one is 400 OTP_INVALID wherever a code is checked (sign-in, a new email or phone).
   if (code === 'OTP_ATTEMPTS_EXCEEDED') return 'otp-attempts';

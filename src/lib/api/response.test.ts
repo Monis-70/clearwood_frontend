@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { ApiError } from './errors';
-import { isRetryable, readEnvelope, retryAfterSeconds, retryDelayMs } from './response';
+import {
+  isRetryable,
+  readEnvelope,
+  retryAfterSeconds,
+  retryDelayMs,
+  unreachableWaitMs,
+} from './response';
 
 const context = { requestId: 'req-12345678', method: 'GET', path: '/catalog/products/{slug}' };
 
@@ -131,5 +137,22 @@ describe('retry policy', () => {
   it('adds jitter', () => {
     expect(retryDelayMs(() => 0)).toBe(150);
     expect(retryDelayMs(() => 1)).toBe(400);
+  });
+
+  it('waits the API’s own Retry-After for a database out of reach, never a long one (774208c)', () => {
+    const unreachable = (retryAfterSeconds: number | null) =>
+      new ApiError({
+        status: 503,
+        code: 'SERVICE_UNAVAILABLE',
+        message: '',
+        retryAfterSeconds,
+        ...context,
+      });
+    expect(unreachableWaitMs(unreachable(5))).toBe(5000);
+    expect(unreachableWaitMs(unreachable(0))).toBe(0);
+    expect(unreachableWaitMs(unreachable(11))).toBeNull();
+    expect(unreachableWaitMs(unreachable(null))).toBeNull();
+    // A proxy's 503 is not the API asking for a wait.
+    expect(unreachableWaitMs(error(503, 'UPSTREAM_UNAVAILABLE'))).toBeNull();
   });
 });

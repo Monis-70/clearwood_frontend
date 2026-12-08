@@ -1,7 +1,11 @@
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
+import { STORE_UNREACHABLE } from '@/lib/api/errors';
 import { sessionFrom } from '@/lib/api/personal';
+import { problemOf as cartProblemOf } from '@/lib/cart/actions';
+import { PROBLEM_WORDS } from '@/lib/cart/words';
+import { checkoutProblemText } from '@/lib/checkout/words';
 import { server } from '@/tests/msw';
 
 import { contactStepOf, contactStepPath, contactStepTitle } from './contact';
@@ -175,6 +179,19 @@ describe('account words (lead decisions 6 and 7)', () => {
       'Changing your email or mobile number isn’t available online right now. Please contact us and we’ll help.',
     );
     expect(accountProblemOf({ status: 409, code: 'CONFLICT' }, 'contact')).toBe('contact-taken');
+  });
+
+  it('says a database out of reach in one sentence, on every form (774208c)', () => {
+    const unreachable = { status: 503, code: 'SERVICE_UNAVAILABLE' };
+    expect(accountProblemOf(unreachable, 'profile')).toBe('store-unreachable');
+    expect(problemText('store-unreachable')).toBe(STORE_UNREACHABLE);
+    expect(checkoutProblemText('store-unreachable')).toBe(STORE_UNREACHABLE);
+    expect(cartProblemOf(unreachable)).toBe('store-unreachable');
+    expect(PROBLEM_WORDS['store-unreachable']).toBe(STORE_UNREACHABLE);
+    // A proxy's 503 is our side's general failure, as before.
+    expect(accountProblemOf({ status: 503, code: 'UPSTREAM_UNAVAILABLE' }, 'profile')).toBe(
+      'failed',
+    );
   });
 
   it('says a cancel that crossed a payment in our words (A-016)', () => {

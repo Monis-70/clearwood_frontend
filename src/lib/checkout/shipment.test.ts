@@ -196,7 +196,11 @@ describe('shipmentState: the page’s one read (13A, D80, D81)', () => {
       awb: 'FX404',
       message: 'Something went wrong on our side. It isn’t you. Please try again in a moment.',
     };
-    expect(await shipmentState('FX404')).toEqual(down);
+    // 774208c: the API's own 503 says its database is briefly out of reach.
+    expect(await shipmentState('FX404')).toEqual({
+      ...down,
+      message: 'We couldn’t reach our shop just now. Please try again in a moment.',
+    });
     expect(await shipmentState('FX404')).toEqual(down);
     expect(await shipmentState('FX404')).toEqual(down);
     expect(asked).toHaveLength(5);

@@ -115,6 +115,10 @@ export const PROBLEM_WORDS = {
   unavailable: 'That piece can’t be added right now.',
   // A-006 (backend `dcd74fa`): an option the chosen piece doesn't carry (we add by slug today).
   options: 'That option isn’t available for this piece. Please choose again.',
+  // Backend `774208c`: the API's database briefly out of reach (503 SERVICE_UNAVAILABLE). The
+  // error map's sentence (`STORE_UNREACHABLE`), written out so the cart's island stays without
+  // the error map; a test keeps the two the same.
+  'store-unreachable': 'We couldn’t reach our shop just now. Please try again in a moment.',
   failed: 'We couldn’t do that just now. Please try again.',
   // Prompt 11: back from checkout (decisions 1 and 4).
   'checkout-issues':

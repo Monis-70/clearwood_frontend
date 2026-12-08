@@ -1,4 +1,4 @@
-import { textLimitWords } from '@/lib/api/errors';
+import { STORE_UNREACHABLE, textLimitWords } from '@/lib/api/errors';
 import { formatPaise } from '@/lib/format/number';
 
 import type { PanelReason } from './model';
@@ -34,6 +34,8 @@ export const CHECKOUT_PROBLEM = {
   'cod-limit': 'This order is above the cash-on-delivery limit.',
   'cod-unavailable': 'Cash on delivery isn’t available for this order.',
   'rate-limited': 'That was a lot of tries in a minute. Please wait a moment and try again.',
+  // Backend `774208c`: the API's database briefly out of reach (503 SERVICE_UNAVAILABLE).
+  'store-unreachable': STORE_UNREACHABLE,
   failed: 'We couldn’t do that just now. Please try again.',
 } as const;
 export type CheckoutProblem = keyof typeof CHECKOUT_PROBLEM;

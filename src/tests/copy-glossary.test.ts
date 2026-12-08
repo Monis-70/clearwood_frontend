@@ -39,6 +39,8 @@ const SYNONYMS: Array<[string, RegExp]> = [
   ['enquiry', /\b[Ii]nquir/],
   ['cancelled', /\bcanceled\b/],
   ['That was a lot of tries in a minute', /\bToo many requests\b/],
+  // 13B (774208c): the website is the shop; the stores are the showrooms (/stores).
+  ['our shop (the website)', /\bour store\b/i],
   ['about N days (leadTimeText)', /~\$\{|ships in ~/],
   ['₹ (formatINR)', /\bRs\.?\s?\d|\bINR\s?\d/],
   [

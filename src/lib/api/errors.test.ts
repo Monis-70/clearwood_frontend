@@ -7,6 +7,7 @@ import {
   lengthIssueOf,
   limitWords,
   safeServerText,
+  STORE_UNREACHABLE,
 } from './errors';
 
 const make = (
@@ -119,6 +120,20 @@ describe('describeError', () => {
       make(409, 'CONFLICT', { details: [{ path: ['email'], code: 'too_small' }] }),
     );
     expect(described.fields).toEqual({});
+  });
+
+  it('says a database out of reach in the handoff’s words, and offers to try again (774208c)', () => {
+    expect(describeError(make(503, 'SERVICE_UNAVAILABLE', { retryAfterSeconds: 5 }))).toMatchObject(
+      {
+        kind: 'server',
+        title: 'We couldn’t reach our shop just now',
+        message: 'Please try again in a moment.',
+        action: 'retry',
+      },
+    );
+    expect(STORE_UNREACHABLE).toBe(
+      'We couldn’t reach our shop just now. Please try again in a moment.',
+    );
   });
 
   it('says a limit with the issue’s own number, by what was too long or short (A-195)', () => {

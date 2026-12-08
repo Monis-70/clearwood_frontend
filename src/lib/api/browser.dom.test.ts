@@ -68,6 +68,38 @@ describe('browser client', () => {
     expect(key.length).toBeGreaterThanOrEqual(8);
   });
 
+  it('waits out the API’s short Retry-After once, for a read or a write with its key (774208c)', async () => {
+    const unreachable = () =>
+      HttpResponse.json(
+        { success: false, error: { code: 'SERVICE_UNAVAILABLE', message: 'x' } },
+        { status: 503, headers: { 'retry-after': '0' } },
+      );
+    const keys: Array<string | null> = [];
+    let enquiries = 0;
+    server.use(
+      http.post(`${ORIGIN}/api/v1/cart/items`, ({ request }) => {
+        keys.push(request.headers.get('idempotency-key'));
+        return keys.length === 1 ? unreachable() : ok({ lines: [1] });
+      }),
+      http.post(`${ORIGIN}/api/v1/enquiries`, () => {
+        enquiries += 1;
+        return unreachable();
+      }),
+    );
+    const key = newIdempotencyKey();
+    const added = await browserRequest(cartRoutes.addItem, {
+      body: { variantId: 1 },
+      idempotencyKey: key,
+    });
+    expect(added.data).toEqual({ lines: [1] });
+    expect(keys).toEqual([key, key]);
+    // A write without a key is never sent twice: the shopper is told, and tries again.
+    await expect(
+      browserRequest(contentRoutes.enquiry, { body: { formKey: 'bulk' } }),
+    ).rejects.toMatchObject({ status: 503, code: 'SERVICE_UNAVAILABLE' });
+    expect(enquiries).toBe(1);
+  });
+
   it('names the cart version it acted on as If-Match, only when given one (BC-24)', async () => {
     const seen: Array<string | null> = [];
     server.use(

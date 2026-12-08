@@ -111,3 +111,19 @@ export function isRetryable(error: ApiError): boolean {
   if (error.code === 'TIMEOUT') return false;
   return error.status === 0 || error.status === 502 || error.status === 503 || error.status === 504;
 }
+
+/** The longest `Retry-After` a shopper's action waits out by itself; longer is said at once. */
+export const MAX_RETRY_AFTER_SECONDS = 10;
+
+/**
+ * Backend `774208c` (A-053): the API's database is briefly out of reach (503
+ * SERVICE_UNAVAILABLE) and it says how long to wait (`Retry-After`): that wait in milliseconds,
+ * for one automatic retry of the shopper's own action; null for any other failure, or a wait too
+ * long to sit through.
+ */
+export function unreachableWaitMs(error: ApiError): number | null {
+  if (error.status !== 503 || error.code !== 'SERVICE_UNAVAILABLE') return null;
+  const seconds = error.retryAfterSeconds;
+  if (seconds === null || seconds > MAX_RETRY_AFTER_SECONDS) return null;
+  return seconds * 1000;
+}

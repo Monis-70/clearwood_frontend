@@ -170,6 +170,22 @@ const COPY: Record<ErrorKind, { title: string; message: string; action: Recovery
   },
 };
 
+/**
+ * Backend `774208c` (A-053): the API's database is briefly out of reach (503
+ * SERVICE_UNAVAILABLE, with `Retry-After`), in the handoff's words. Every form's own table says
+ * the same sentence (`STORE_UNREACHABLE`).
+ */
+export const isStoreUnreachable = (error: unknown): boolean => {
+  const { status, code } = (error ?? {}) as { status?: unknown; code?: unknown };
+  return status === 503 && code === 'SERVICE_UNAVAILABLE';
+};
+const STORE_UNREACHABLE_COPY = {
+  title: 'We couldn’t reach our shop just now',
+  message: 'Please try again in a moment.',
+  action: 'retry',
+} as const;
+export const STORE_UNREACHABLE = `${STORE_UNREACHABLE_COPY.title}. ${STORE_UNREACHABLE_COPY.message}`;
+
 /** Calm copy for the validation issues the shared zod schemas raise (never the raw text). */
 const FIELD_COPY: Record<string, string> = {
   too_small: 'This is too short.',
@@ -272,7 +288,7 @@ export function describeError(error: unknown): CustomerError {
     return { kind: 'server', ...COPY.server, reference: null, retryAfterSeconds: null, fields: {} };
   }
   const kind = kindOf(error);
-  const copy = COPY[kind];
+  const copy = isStoreUnreachable(error) ? STORE_UNREACHABLE_COPY : COPY[kind];
   const retryAfterSeconds = kind === 'rate-limited' ? error.retryAfterSeconds : null;
   const message =
     kind === 'rate-limited' && retryAfterSeconds !== null

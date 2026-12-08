@@ -2,7 +2,14 @@ import { fillPath, type EndpointDef } from './endpoint';
 import { ApiError, isAbortError, isApiError } from './errors';
 import { API_PREFIX } from './prefix';
 import { toQueryString, type QueryParams } from './query';
-import { isRetryable, newRequestId, readEnvelope, retryDelayMs, type ApiResult } from './response';
+import {
+  isRetryable,
+  newRequestId,
+  readEnvelope,
+  retryDelayMs,
+  unreachableWaitMs,
+  type ApiResult,
+} from './response';
 
 /** The customer realm's double-submit cookie (backend realm.config.ts) and its echo header. */
 export const CSRF_COOKIE = 'cw_cus_csrf';
@@ -87,7 +94,8 @@ function isOffline(): boolean {
 /**
  * The browser's only way to call the API: same-origin `/api/v1` through the storefront's rewrite,
  * so cookies are first-party and there is no CORS. Retries a GET once on a network error or
- * 502/503/504; never retries a mutation (the caller retries with the same idempotency key).
+ * 502/503/504; never retries a mutation (the caller retries with the same idempotency key), except
+ * a write carrying its key after the API's own short wait (`774208c`).
  */
 export async function browserRequest<T, M = Record<string, unknown> | null>(
   def: EndpointDef,
@@ -162,7 +170,16 @@ export async function browserRequest<T, M = Record<string, unknown> | null>(
   try {
     return await attemptOnce();
   } catch (error) {
-    if (def.method !== 'GET' || !isApiError(error) || !isRetryable(error)) throw error;
+    if (!isApiError(error)) throw error;
+    // Backend `774208c`: the API asked for a short wait. Its one retry is the shopper's own
+    // action again: a read, or a write with its idempotency key (the same key, so never twice).
+    const wait = unreachableWaitMs(error);
+    if (wait !== null && (def.method === 'GET' || (def.idempotent && options.idempotencyKey))) {
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      if (options.signal?.aborted) throw error;
+      return attemptOnce();
+    }
+    if (def.method !== 'GET' || !isRetryable(error)) throw error;
     if (error.code === 'OFFLINE') throw error;
     await new Promise((resolve) => setTimeout(resolve, retryDelayMs()));
     return attemptOnce();

@@ -202,6 +202,30 @@ describe('details (decisions 1 and 2)', () => {
     expect(calls).toBe(0);
   });
 
+  it('a database out of reach is said in one sentence, never waited for here (774208c)', async () => {
+    let calls = 0;
+    server.use(
+      http.post(`${API}/checkout/init`, () => {
+        calls += 1;
+        return HttpResponse.json(
+          { success: false, error: { code: 'SERVICE_UNAVAILABLE', message: 'raw' } },
+          { status: 503, headers: { 'retry-after': '5' } },
+        );
+      }),
+    );
+    const response = await post(
+      'details',
+      { contactEmail: 'a@example.com', contactPhone: '9812345678', ...ADDRESS, billingSame: 'on' },
+      true,
+    );
+    expect(await response.json()).toMatchObject({
+      ok: false,
+      problem: 'store-unreachable',
+      message: 'We couldn’t reach our shop just now. Please try again in a moment.',
+    });
+    expect(calls).toBe(1);
+  });
+
   it('a customer’s new address we cannot deliver to is never added to the book', async () => {
     jar = CUSTOMER;
     let created = false;
