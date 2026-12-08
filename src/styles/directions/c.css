@@ -1,0 +1,41 @@
+/*
+ * Direction C, "Indigo and teak": a preview only, never imported by the app (14C, lead decision
+ * L11; docs/design/DIRECTIONS.md). The same properties as a.css, each slot in the same role.
+ * Changed from the lead's values to reach AA: focus #b5703a → #b4703a (3:1 on the panel, where the
+ * product gallery draws its ring); eyebrow #8a5a2e → #89592e (4.5:1 on the panel, the store
+ * card's "Flagship showroom"). Derived here (the lead gave none): line, surface, input, action
+ * hover, and the focus on the dark band.
+ */
+:root {
+  /* surfaces */
+  --cw-ivory: #f8f6f1;
+  --cw-cream: #eeeae1;
+  --cw-oat: #e6e0d4;
+  --cw-sand: #ded8ce;
+  --cw-porcelain: #fcfbf8;
+
+  /* ink */
+  --cw-ink: #1b1d24;
+  --cw-ink-soft: #5d6170;
+  --cw-input: #7a7d89;
+
+  /* accent */
+  --cw-clay: #b4703a;
+  --cw-clay-dark: #2c3e73;
+  --cw-clay-deep: #223058;
+  --cw-on-action: #ffffff;
+  --cw-walnut: #89592e;
+  --cw-sage: #7e8c77;
+
+  /* status */
+  --cw-success: #24664a;
+  --cw-warning: #8a5300;
+  --cw-danger: #b23b3b;
+  --cw-info: #1f5a8a;
+
+  /* the dark band */
+  --cw-espresso: #1a2240;
+  --cw-on-espresso: #f5efe6;
+  --cw-on-espresso-muted: #cdbfaf;
+  --cw-focus-on-espresso: #d5a47d;
+}

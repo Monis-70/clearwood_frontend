@@ -1,0 +1,40 @@
+/*
+ * Direction B, "Forest and brass": a preview only, never imported by the app (14C, lead decision
+ * L11; docs/design/DIRECTIONS.md). The same properties as a.css, each slot in the same role.
+ * Changed from the lead's values to reach AA: focus #9c7a44 → #9a7843 (3:1 on the panel, where the
+ * product gallery draws its ring). Derived here (the lead gave none): line, surface, input,
+ * action hover, and the focus on the dark band.
+ */
+:root {
+  /* surfaces */
+  --cw-ivory: #f6f3ec;
+  --cw-cream: #ece6da;
+  --cw-oat: #e4ddcf;
+  --cw-sand: #dcd5c8;
+  --cw-porcelain: #fbfaf6;
+
+  /* ink */
+  --cw-ink: #1c211d;
+  --cw-ink-soft: #576057;
+  --cw-input: #777d75;
+
+  /* accent */
+  --cw-clay: #9a7843;
+  --cw-clay-dark: #234b36;
+  --cw-clay-deep: #1b3a2a;
+  --cw-on-action: #ffffff;
+  --cw-walnut: #7a5a2b;
+  --cw-sage: #7e8c77;
+
+  /* status */
+  --cw-success: #24664a;
+  --cw-warning: #8a5300;
+  --cw-danger: #b23b3b;
+  --cw-info: #1f5a8a;
+
+  /* the dark band */
+  --cw-espresso: #17291f;
+  --cw-on-espresso: #f5efe6;
+  --cw-on-espresso-muted: #cdbfaf;
+  --cw-focus-on-espresso: #c7ac80;
+}

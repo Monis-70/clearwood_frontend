@@ -1,0 +1,46 @@
+/*
+ * Direction A, "ClearWood refined": the shipped colours (14C, lead decision L11;
+ * docs/design/DIRECTIONS.md). Every hue keeps its 03A value and role; the espresso band is new.
+ *
+ * b.css and c.css define exactly these properties. The app imports this file only (globals.css);
+ * the UX capture previews B or C by injecting its file over it (UX_DIRECTION), so choosing a
+ * direction stays a change to this one file. Components never read these slots directly: they use
+ * the semantic aliases in globals.css and the Tailwind colours mapped to the slots.
+ *
+ * Slot → role: ivory paper · cream band · oat panel and media · sand line · porcelain surface ·
+ * ink text · ink-soft muted text · input field border · clay focus · clay-dark action ·
+ * clay-deep action hover · walnut eyebrow · sage quiet accent · espresso the one dark band.
+ */
+:root {
+  /* §1.1 surfaces */
+  --cw-ivory: #faf7f2;
+  --cw-cream: #f2ece3;
+  --cw-oat: #ebe3d9;
+  --cw-sand: #e3dace;
+  --cw-porcelain: #fffdf9;
+
+  /* ink */
+  --cw-ink: #1e1a16;
+  --cw-ink-soft: #6b6058;
+  --cw-input: #8f847a;
+
+  /* accent */
+  --cw-clay: #b4613a;
+  --cw-clay-dark: #8f4a2b;
+  --cw-clay-deep: #7a3f24;
+  --cw-on-action: #ffffff;
+  --cw-walnut: #8a5a3b;
+  --cw-sage: #7e8c77;
+
+  /* status */
+  --cw-success: #24664a;
+  --cw-warning: #8a5300;
+  --cw-danger: #b23b3b;
+  --cw-info: #1f5a8a;
+
+  /* the espresso band (at most one per page, DESIGN_LANGUAGE §1.1) */
+  --cw-espresso: #2a211b;
+  --cw-on-espresso: #f5efe6;
+  --cw-on-espresso-muted: #cdbfaf;
+  --cw-focus-on-espresso: #e0a27e;
+}
