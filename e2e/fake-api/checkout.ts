@@ -369,8 +369,13 @@ function init(request: IncomingMessage, body: Record<string, unknown>): Reply {
     );
   }
   if (!serviceability(resolved.shipping.pincode).isServiceable) {
+    // `b5bd676`: the address it refused, by the key the request named it with.
     return fail(422, 'NOT_SERVICEABLE', 'We do not deliver to that pincode yet', {
       pincode: resolved.shipping.pincode,
+      field:
+        typeof body.shippingAddressId === 'string'
+          ? 'shippingAddressId'
+          : 'shippingAddress.pincode',
     });
   }
   setCartPincode(cart, resolved.shipping.pincode);
@@ -443,6 +448,10 @@ function patch(checkout: Checkout, body: Record<string, unknown>): Reply {
     ) {
       return fail(422, 'NOT_SERVICEABLE', 'We do not deliver to that pincode yet', {
         pincode: resolved.shipping.pincode,
+        field:
+          typeof body.shippingAddressId === 'string'
+            ? 'shippingAddressId'
+            : 'shippingAddress.pincode',
       });
     }
     checkout.shipping = resolved.shipping;

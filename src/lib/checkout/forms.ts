@@ -237,8 +237,14 @@ async function detailsOutcome(fields: Fields, session: PersonalSession): Promise
     if (code === 'CART_NOT_CHECKOUT_READY') {
       return { location: withQuery(CART_PATH, { problem: 'checkout-issues' }), setCookies };
     }
-    if (code === 'NOT_SERVICEABLE')
-      return fail('not-serviceable', shippingAddressId ? 'addressId' : 'pincode');
+    if (code === 'NOT_SERVICEABLE') {
+      // b5bd676: the API names the address it refused (`shippingAddress.pincode`, or
+      // `shippingAddressId` for a saved one); before it did, the request said which.
+      const named = (details as { field?: unknown } | null)?.field;
+      const saved =
+        named === 'shippingAddressId' || (named !== 'shippingAddress.pincode' && shippingAddressId);
+      return fail('not-serviceable', saved ? 'addressId' : 'pincode');
+    }
     // BC-31 (backend `0f61136`): a guest names neither an email nor a mobile number. The form
     // always sends both, so this is said, in the `contact` words, only if that ever changes.
     if (code === 'CONTACT_REQUIRED') return fail('contact', 'contactEmail');

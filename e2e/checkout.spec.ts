@@ -139,7 +139,7 @@ test.describe('checkout without JavaScript', () => {
     await page.getByRole('button', { name: 'Continue to review' }).click();
     await expect(page).toHaveURL('/checkout?problem=not-serviceable&field=pincode');
     await expect(page.locator('#details-problem')).toHaveText(
-      'We don’t deliver to this pincode yet. Please contact us and we’ll help.',
+      'We don’t deliver to this pincode yet. Try another address.',
     );
     const pincode = delivery(page).getByLabel('Pincode');
     await expect(pincode).toHaveAttribute('aria-invalid', 'true');
@@ -166,7 +166,7 @@ test.describe('checkout without JavaScript', () => {
     await page.getByRole('button', { name: 'Continue to review' }).click();
     await expect(page).toHaveURL('/checkout?problem=not-serviceable&field=pincode');
     await expect(page.locator('#details-problem')).toHaveText(
-      'We don’t deliver to this pincode yet. Please contact us and we’ll help.',
+      'We don’t deliver to this pincode yet. Try another address.',
     );
 
     // A served pincode without cash on delivery: the same checkout, the new address, the panel.
@@ -430,9 +430,7 @@ test.describe('checkout with JavaScript', () => {
     await fillGuest(page, '900001');
     await page.getByRole('button', { name: 'Continue to review' }).click();
     const problem = page.locator('#details-problem');
-    await expect(problem).toHaveText(
-      'We don’t deliver to this pincode yet. Please contact us and we’ll help.',
-    );
+    await expect(problem).toHaveText('We don’t deliver to this pincode yet. Try another address.');
     await expect(page).toHaveURL('/checkout');
     await expect(delivery(page).getByLabel('Pincode')).toBeFocused();
     await expect(page.locator('[data-pincode-help]')).toBeVisible();

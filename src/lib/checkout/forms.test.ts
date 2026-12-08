@@ -5,6 +5,7 @@ import { server } from '@/tests/msw';
 
 import { handleCheckoutForm } from './forms';
 import { checkoutResultOf } from './page';
+import { checkoutProblemText } from './words';
 
 const GUEST = 'AbCdEfGhIjKlMnOpQrStUv.1798908102486.c2lnbmF0dXJlLXZhbHVlLXNpZ25lZA';
 let jar: Array<{ name: string; value: string }> = [];
@@ -120,6 +121,22 @@ describe('details (decisions 1 and 2)', () => {
     });
     expect(response.headers.get('location')).toBe(
       '/checkout?problem=not-serviceable&field=pincode',
+    );
+  });
+
+  it('a saved address we do not serve is said beside it, by the field the API names (b5bd676)', async () => {
+    jar = CUSTOMER;
+    server.use(
+      http.post(`${API}/checkout/init`, () =>
+        fail(422, 'NOT_SERVICEABLE', { pincode: '900001', field: 'shippingAddressId' }),
+      ),
+    );
+    const response = await post('details', { addressId: 'addr_1', billingSame: 'on' });
+    expect(response.headers.get('location')).toBe(
+      '/checkout?problem=not-serviceable&field=addressId',
+    );
+    expect(checkoutProblemText('not-serviceable')).toBe(
+      'We don’t deliver to this pincode yet. Try another address.',
     );
   });
 

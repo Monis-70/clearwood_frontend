@@ -16,7 +16,8 @@ export const CHECKOUT_PROBLEM = {
   'too-short': 'This is too short.',
   contact:
     'Please give an email and a 10-digit mobile number, so we can reach you about your order.',
-  'not-serviceable': 'We don’t deliver to this pincode yet. Please contact us and we’ll help.',
+  // b5bd676: beside the address it names; the panel below it offers to take the order with us.
+  'not-serviceable': 'We don’t deliver to this pincode yet. Try another address.',
   'address-missing': 'That address is no longer in your address book. Please choose another.',
   'address-limit':
     'Your address book is full. Please choose a saved address, or remove one in your account.',
