@@ -31,12 +31,20 @@ export function checkoutResultOf(search: Search): CheckoutResult {
   const problem = isCheckoutProblem(code) ? code : null;
   const max = Number(one(search.max));
   const maxPaise = problem === 'cod-limit' && Number.isSafeInteger(max) && max > 0 ? max : null;
+  // A-195: a text's limit, carried as `max` beside a length problem.
+  const limit =
+    (problem === 'too-long' || problem === 'too-short') &&
+    Number.isInteger(max) &&
+    max > 0 &&
+    max < 10_000
+      ? max
+      : null;
   const field = one(search.field);
   const key = one(search.key);
   return {
     problem,
-    message: problem ? checkoutProblemText(problem, maxPaise) : null,
-    field: field && /^[A-Za-z][A-Za-z-]{0,39}$/.test(field) ? field : null,
+    message: problem ? checkoutProblemText(problem, maxPaise, limit) : null,
+    field: field && /^[A-Za-z][A-Za-z0-9-]{0,39}$/.test(field) ? field : null,
     maxPaise,
     key: key && PLACE_KEY.test(key) ? key : null,
     changed: one(search.changed) ?? null,

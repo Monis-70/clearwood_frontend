@@ -1,3 +1,5 @@
+import { formatNumber, plural } from '@/lib/format/number';
+
 /** Codes the client layer produces when there is no usable API error envelope. */
 export type ClientErrorCode =
   | 'NETWORK_ERROR'
@@ -179,6 +181,62 @@ const FIELD_COPY: Record<string, string> = {
 };
 const DEFAULT_FIELD_COPY = 'Please check this.';
 
+const CHARACTERS = { one: 'character', other: 'characters' } as const;
+
+/**
+ * A-195 (backend `d4b5daa`): a value too long, too short, too many or too few, in words built
+ * from the issue's own limit (`type`, `maximum` or `minimum`, `inclusive`), never a copied one;
+ * null when the issue carries none (a date, a big integer, an older answer).
+ */
+export function limitWords(issue: unknown): string | null {
+  if (typeof issue !== 'object' || issue === null) return null;
+  const { code, type, maximum, minimum, inclusive } = issue as Record<string, unknown>;
+  const big = code === 'too_big';
+  if (!big && code !== 'too_small') return null;
+  const limit = big ? maximum : minimum;
+  if (typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit < 0) return null;
+  if (type === 'string') {
+    if (!big && limit <= 1) return 'Please fill this in.';
+    return big
+      ? `This is too long: at most ${plural(limit, CHARACTERS)}.`
+      : `This is too short: at least ${plural(limit, CHARACTERS)}.`;
+  }
+  const count = formatNumber(limit);
+  if (type === 'array' || type === 'set') {
+    return big ? `Choose at most ${count}.` : `Choose at least ${count}.`;
+  }
+  if (type === 'number') {
+    if (inclusive === false) return big ? `Enter less than ${count}.` : `Enter more than ${count}.`;
+    return big ? `Enter at most ${count}.` : `Enter at least ${count}.`;
+  }
+  return null;
+}
+
+/** A text's limit in words (A-195), for a form whose address carried only the API's number. */
+export const textLimitWords = (code: 'too_big' | 'too_small', limit: number): string | null =>
+  limitWords({ code, type: 'string', [code === 'too_big' ? 'maximum' : 'minimum']: limit });
+
+/**
+ * The first issue a 422's `details` holds about a text too long or too short, with a field name
+ * and the API's limit (A-195): what a form that answers with a 303 can carry in its address.
+ */
+export function lengthIssueOf(
+  details: unknown,
+): { path: string; code: 'too_big' | 'too_small'; limit: number } | null {
+  if (!Array.isArray(details)) return null;
+  for (const issue of details) {
+    if (typeof issue !== 'object' || issue === null) continue;
+    const { path, code, type, maximum, minimum } = issue as Record<string, unknown>;
+    if ((code !== 'too_big' && code !== 'too_small') || type !== 'string') continue;
+    const name = Array.isArray(path) ? path.join('.') : typeof path === 'string' ? path : '';
+    const limit = code === 'too_big' ? maximum : minimum;
+    if (!/^[A-Za-z][A-Za-z0-9.]{0,79}$/.test(name)) continue;
+    if (typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit < 1) continue;
+    return { path: name, code, limit };
+  }
+  return null;
+}
+
 function kindOf(error: ApiError): ErrorKind {
   if (error.code === 'OFFLINE') return 'offline';
   if (error.code === 'TIMEOUT' || error.code === 'GATEWAY_TIMEOUT') return 'timeout';
@@ -202,7 +260,8 @@ function fieldsOf(details: unknown): Record<string, string> {
     const { path, code } = issue as { path?: unknown; code?: unknown };
     const name = Array.isArray(path) ? path.join('.') : typeof path === 'string' ? path : '';
     if (!name || fields[name]) continue;
-    fields[name] = (typeof code === 'string' && FIELD_COPY[code]) || DEFAULT_FIELD_COPY;
+    fields[name] =
+      limitWords(issue) ?? ((typeof code === 'string' && FIELD_COPY[code]) || DEFAULT_FIELD_COPY);
   }
   return fields;
 }

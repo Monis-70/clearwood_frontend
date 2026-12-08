@@ -1,3 +1,4 @@
+import { textLimitWords } from '@/lib/api/errors';
 import { formatPaise } from '@/lib/format/number';
 
 import type { PanelReason } from './model';
@@ -9,6 +10,10 @@ import type { PanelReason } from './model';
  */
 export const CHECKOUT_PROBLEM = {
   invalid: 'Please check the details below and try again.',
+  // A-195 (backend `d4b5daa`): with the API's own limit in the address (`max`),
+  // `checkoutProblemText` says it ("This is too long: at most 191 characters.").
+  'too-long': 'This is too long.',
+  'too-short': 'This is too short.',
   contact:
     'Please give an email and a 10-digit mobile number, so we can reach you about your order.',
   'not-serviceable': 'We don’t deliver to this pincode yet. Please contact us and we’ll help.',
@@ -35,10 +40,23 @@ export type CheckoutProblem = keyof typeof CHECKOUT_PROBLEM;
 export const isCheckoutProblem = (value: unknown): value is CheckoutProblem =>
   typeof value === 'string' && Object.hasOwn(CHECKOUT_PROBLEM, value);
 
-/** A problem in words; the COD limit with the API's own number, when an error gave one. */
-export function checkoutProblemText(problem: CheckoutProblem, maxPaise?: number | null): string {
+/**
+ * A problem in words; the COD limit with the API's own number, when an error gave one, and a
+ * text too long or too short with the API's limit (A-195).
+ */
+export function checkoutProblemText(
+  problem: CheckoutProblem,
+  maxPaise?: number | null,
+  limit?: number | null,
+): string {
   if (problem === 'cod-limit' && maxPaise) {
     return `This order is above the cash-on-delivery limit of ${formatPaise(maxPaise)}.`;
+  }
+  if ((problem === 'too-long' || problem === 'too-short') && limit) {
+    return (
+      textLimitWords(problem === 'too-long' ? 'too_big' : 'too_small', limit) ??
+      CHECKOUT_PROBLEM[problem]
+    );
   }
   return CHECKOUT_PROBLEM[problem];
 }

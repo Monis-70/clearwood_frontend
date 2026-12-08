@@ -2,6 +2,7 @@ import type { CancelBlockedReason } from '@shared/enums';
 import type { CartMergeReportDto } from '@shared/types/cart';
 import type { OrderDto } from '@shared/types/order';
 
+import { lengthIssueOf, textLimitWords } from '@/lib/api/errors';
 import { formatDateTime } from '@/lib/format';
 import { plural } from '@/lib/format/number';
 
@@ -58,6 +59,10 @@ export const ACCOUNT_PROBLEM = {
   'password-exists':
     'Your account has a password now. To change it, please enter the current one too.',
   invalid: 'Please check the details below and try again.',
+  // A-195 (backend `d4b5daa`): with the API's own limit in the address (`max`), `problemText`
+  // says it ("This is too long: at most 191 characters.").
+  'too-long': 'This is too long.',
+  'too-short': 'This is too short.',
   'reset-token': 'This link has expired or was already used. Please ask for a new one.',
   'otp-code': 'That code isn’t right or has expired. Please try again, or ask for a new code.',
   // A-002 (backend `dcd74fa`): the API gives no words for these two (12B-1, D70).
@@ -107,6 +112,12 @@ export function problemText(problem: AccountProblem, count?: number | null): str
   }
   if (problem === 'otp-resend' && count) {
     return `Please wait ${plural(count, { one: 'second', other: 'seconds' })} before asking for another code.`;
+  }
+  if ((problem === 'too-long' || problem === 'too-short') && count) {
+    return (
+      textLimitWords(problem === 'too-long' ? 'too_big' : 'too_small', count) ??
+      ACCOUNT_PROBLEM[problem]
+    );
   }
   return ACCOUNT_PROBLEM[problem];
 }
@@ -165,6 +176,9 @@ export function accountProblemOf(error: unknown, action?: string): AccountProble
   }
   if (status === 404) return action === 'close' ? 'unavailable' : 'not-found';
   if (status === 400 || status === 422) {
+    // A-195: a text too long or too short, said with the API's own limit beside its field.
+    const length = lengthIssueOf(details);
+    if (length) return length.code === 'too_big' ? 'too-long' : 'too-short';
     const field = (details as { field?: unknown } | null)?.field;
     // BC-29: a password for an account that has none; a code for somebody else's contact.
     if (action === 'close') return field === 'password' ? 'no-password' : 'invalid';

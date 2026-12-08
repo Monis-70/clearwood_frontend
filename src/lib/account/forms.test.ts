@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from '@/tests/msw';
 
 import { addressBody, handleAccountForm } from './forms';
+import { resultOf } from './page';
 
 const GUEST = 'AbCdEfGhIjKlMnOpQrStUv.1798908102486.c2lnbmF0dXJlLXZhbHVlLXNpZ25lZA';
 let jar: Array<{ name: string; value: string }> = [];
@@ -181,6 +182,41 @@ describe('sign-in (lead decisions 3, 6, 7)', () => {
       problem: 'password-weak',
       field: 'password',
     });
+  });
+
+  it('a text the API finds too long is said beside its field, with the API’s own limit (A-195)', async () => {
+    const tooLong = () =>
+      fail(422, 'VALIDATION_ERROR', [
+        {
+          location: 'body',
+          path: 'email',
+          code: 'too_big',
+          message: 'raw',
+          type: 'string',
+          maximum: 191,
+          inclusive: true,
+        },
+      ]);
+    const answers = [tooLong(), tooLong()];
+    server.use(http.post(`${API}/auth/register`, () => answers.shift()));
+    const fields = { name: 'Asha Rao', email: 'asha@example.com', password: SECRET };
+    const plain = await handleAccountForm(post(fields), 'auth', 'register');
+    expect(plain.headers.get('location')).toBe(
+      '/account/register?problem=too-long&max=191&field=email',
+    );
+    expect(resultOf({ problem: 'too-long', max: '191', field: 'email' })).toMatchObject({
+      message: 'This is too long: at most 191 characters.',
+      field: 'email',
+    });
+    const json = await handleAccountForm(post(fields, { json: true }), 'auth', 'register');
+    expect(await json.json()).toMatchObject({
+      ok: false,
+      problem: 'too-long',
+      message: 'This is too long: at most 191 characters.',
+      field: 'email',
+    });
+    // A field with a digit (the address's first line) is kept too.
+    expect(resultOf({ problem: 'invalid', field: 'line1' }).field).toBe('line1');
   });
 
   it('forgot password gives one answer, whatever the API knows; only when mail is live', async () => {

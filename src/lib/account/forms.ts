@@ -8,6 +8,7 @@ import type { CustomerDto, CustomerSignInResponse } from '@shared/types/auth';
 
 import type { EndpointDef } from '@/lib/api/endpoint';
 import { accountRoutes, authRoutes } from '@/lib/api/endpoints';
+import { lengthIssueOf } from '@/lib/api/errors';
 import {
   anonymousSession,
   currentSession,
@@ -223,11 +224,16 @@ async function authOutcome(action: string, fields: Fields): Promise<Outcome> {
         );
       } catch (error) {
         const problem = accountProblemOf(error, 'register');
-        return {
-          ...fail(PAGE.register, problem),
-          field:
-            problem === 'password-weak' || problem === 'password-required' ? 'password' : undefined,
-        };
+        return withLength(
+          {
+            ...fail(PAGE.register, problem),
+            field:
+              problem === 'password-weak' || problem === 'password-required'
+                ? 'password'
+                : undefined,
+          },
+          error,
+        );
       }
     }
     case 'logout': {
@@ -249,9 +255,11 @@ async function authOutcome(action: string, fields: Fields): Promise<Outcome> {
         });
       } catch (error) {
         const problem = accountProblemOf(error, 'forgot');
-        // The same answer whatever the email (decision 6); only a limit or an outage is said.
+        // The same answer whatever the email (decision 6); only a limit or an outage is said,
+        // and an email longer than any account can hold (A-195).
         if (problem === 'rate-limited' || problem === 'unavailable')
           return fail(PAGE.forgot, problem);
+        if (problem === 'too-long') return withLength(fail(PAGE.forgot, problem), error);
       }
       return { location: done(PAGE.forgot, 'reset-sent'), setCookies: [] };
     }
@@ -347,6 +355,22 @@ const ended = (path: string): Outcome => ({
   setCookies: [],
   problem: 'session-ended',
 });
+
+/**
+ * A-195 (backend `d4b5daa`, 2a470a8): a text the API found too long or too short is said beside
+ * its field, with the API's own limit in the address (`max`, as the address limit's number).
+ */
+function withLength(outcome: Outcome, error: unknown): Outcome {
+  if (outcome.problem !== 'too-long' && outcome.problem !== 'too-short') return outcome;
+  const length = lengthIssueOf((error as { details?: unknown } | null)?.details);
+  if (!length) return outcome;
+  const field = length.path.split('.').pop() ?? '';
+  return {
+    ...outcome,
+    location: withQuery(outcome.location, { max: String(length.limit) }),
+    field: /^[A-Za-z][A-Za-z0-9]{0,39}$/.test(field) ? field : outcome.field,
+  };
+}
 
 /** The new details a code-step form names (hidden fields), checked like the address. */
 function contactOf(fields: Fields): ContactStep | null {
@@ -524,7 +548,7 @@ async function accountOutcome(action: string, fields: Fields): Promise<Outcome> 
       const extra: Record<string, string> = {};
       const max = (error as { details?: { max?: unknown } })?.details?.max;
       if (problem === 'address-limit' && Number.isInteger(max)) extra.max = String(max);
-      return fail(path, problem, extra);
+      return withLength(fail(path, problem, extra), error);
     }
   };
   switch (action) {
@@ -553,7 +577,9 @@ async function accountOutcome(action: string, fields: Fields): Promise<Outcome> 
           return contactChange(session, body, error);
         }
         const problem = accountProblemOf(error, 'profile');
-        return problem === 'session-ended' ? ended(PAGE.profile) : fail(PAGE.profile, problem);
+        return problem === 'session-ended'
+          ? ended(PAGE.profile)
+          : withLength(fail(PAGE.profile, problem), error);
       }
     }
     case 'contact': {

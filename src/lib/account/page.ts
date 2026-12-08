@@ -61,7 +61,7 @@ export function resultOf(search: Search): PageResult {
     message: isAccountProblem(problem)
       ? problemText(problem, problem === 'otp-resend' ? wait : limit)
       : null,
-    field: field && /^[A-Za-z]{1,40}$/.test(field) ? field : null,
+    field: field && /^[A-Za-z][A-Za-z0-9]{0,39}$/.test(field) ? field : null,
     max: limit,
   };
 }

@@ -8,6 +8,7 @@ import type { PriceBreakdown, ServiceabilityResult } from '@shared/types/pricing
 
 import { addressBody } from '@/lib/account/forms';
 import { accountRoutes, checkoutRoutes, pricingRoutes } from '@/lib/api/endpoints';
+import { lengthIssueOf } from '@/lib/api/errors';
 import { currentSession, personalRequest, type PersonalSession } from '@/lib/api/personal';
 import { serverGet } from '@/lib/api/server';
 import { isSameOrigin } from '@/lib/cart/forms';
@@ -38,11 +39,29 @@ interface Outcome {
   problem?: CheckoutProblem;
   field?: string;
   maxPaise?: number | null;
+  /** A-195: the API's limit of a text it found too long or too short. */
+  limit?: number | null;
   /** The island should send the same attempt again (decision 9). */
   retry?: boolean;
 }
 
 const reviewPath = checkoutPath;
+
+/** A-195: the checkout form's field for a path the API named (`contact.email`, `billingAddress.line1`…). */
+function checkoutFieldOf(path: string): string | undefined {
+  const [head, leaf, ...rest] = path.split('.');
+  if (rest.length > 0) return undefined;
+  if (!leaf) {
+    if (head === 'customerNote') return 'note';
+    return /^[A-Za-z][A-Za-z0-9]{0,39}$/.test(head) ? head : undefined;
+  }
+  if (!/^[A-Za-z][A-Za-z0-9]{0,39}$/.test(leaf)) return undefined;
+  if (head === 'contact') {
+    return leaf === 'email' ? 'contactEmail' : leaf === 'phone' ? 'contactPhone' : undefined;
+  }
+  if (head === 'billingAddress') return `billing-${leaf}`;
+  return head === 'shippingAddress' ? leaf : undefined;
+}
 
 function withQuery(path: string, params: Record<string, string | undefined>): string {
   const url = new URL(path, 'http://storefront.invalid');
@@ -229,13 +248,20 @@ async function detailsOutcome(fields: Fields, session: PersonalSession): Promise
     if (status === 404) return fail('address-missing', 'addressId');
     if (status === 429) return fail('rate-limited');
     if (status === 400 || status === 422) {
+      // A-195 (backend `d4b5daa`): a text too long or too short, beside its field with the
+      // API's own limit.
+      const length = lengthIssueOf(details);
+      if (length) {
+        const problem = length.code === 'too_big' ? 'too-long' : 'too-short';
+        return {
+          ...fail(problem, checkoutFieldOf(length.path), { max: String(length.limit) }),
+          limit: length.limit,
+        };
+      }
       const path = (Array.isArray(details) ? details : [])
         .map((issue) => (issue as { path?: unknown })?.path)
         .find((value): value is string => typeof value === 'string');
-      return fail(
-        'invalid',
-        path && /^[A-Za-z.]{1,40}$/.test(path) ? path.split('.').pop() : undefined,
-      );
+      return fail('invalid', path ? checkoutFieldOf(path) : undefined);
     }
     return fail('failed');
   }
@@ -395,7 +421,11 @@ function answer(request: Request, outcome: Outcome): NextResponse {
           ? {
               ok: false,
               problem: outcome.problem,
-              message: checkoutProblemText(outcome.problem, outcome.maxPaise ?? null),
+              message: checkoutProblemText(
+                outcome.problem,
+                outcome.maxPaise ?? null,
+                outcome.limit ?? null,
+              ),
               field: outcome.field ?? null,
               location: outcome.location,
               retry: outcome.retry ?? false,

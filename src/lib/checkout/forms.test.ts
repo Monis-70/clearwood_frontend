@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from '@/tests/msw';
 
 import { handleCheckoutForm } from './forms';
+import { checkoutResultOf } from './page';
 
 const GUEST = 'AbCdEfGhIjKlMnOpQrStUv.1798908102486.c2lnbmF0dXJlLXZhbHVlLXNpZ25lZA';
 let jar: Array<{ name: string; value: string }> = [];
@@ -119,6 +120,50 @@ describe('details (decisions 1 and 2)', () => {
     });
     expect(response.headers.get('location')).toBe(
       '/checkout?problem=not-serviceable&field=pincode',
+    );
+  });
+
+  it('a text the API finds too long is said at its field, with the API’s own limit (A-195)', async () => {
+    const issue = (path: string) => ({
+      location: 'body',
+      path,
+      code: 'too_big',
+      message: 'raw',
+      type: 'string',
+      maximum: 191,
+      inclusive: true,
+    });
+    const answers = [
+      fail(422, 'VALIDATION_ERROR', [issue('contact.email')]),
+      fail(422, 'VALIDATION_ERROR', [issue('billingAddress.line1')]),
+    ];
+    server.use(http.post(`${API}/checkout/init`, () => answers.shift()));
+    const fields = {
+      contactEmail: 'a@example.com',
+      contactPhone: '9812345678',
+      ...ADDRESS,
+      billingSame: 'on',
+    };
+    const plain = await post('details', fields);
+    expect(plain.headers.get('location')).toBe(
+      '/checkout?problem=too-long&max=191&field=contactEmail',
+    );
+    expect(
+      checkoutResultOf({ problem: 'too-long', max: '191', field: 'contactEmail' }),
+    ).toMatchObject({
+      message: 'This is too long: at most 191 characters.',
+      field: 'contactEmail',
+      maxPaise: null,
+    });
+    const json = await post('details', fields, true);
+    expect(await json.json()).toMatchObject({
+      problem: 'too-long',
+      message: 'This is too long: at most 191 characters.',
+      field: 'billing-line1',
+    });
+    // A field with a digit is kept from the address, too.
+    expect(checkoutResultOf({ problem: 'invalid', field: 'billing-line1' }).field).toBe(
+      'billing-line1',
     );
   });
 

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { ApiError, describeError, isAbortError, safeServerText } from './errors';
+import {
+  ApiError,
+  describeError,
+  isAbortError,
+  lengthIssueOf,
+  limitWords,
+  safeServerText,
+} from './errors';
 
 const make = (
   status: number,
@@ -112,6 +119,50 @@ describe('describeError', () => {
       make(409, 'CONFLICT', { details: [{ path: ['email'], code: 'too_small' }] }),
     );
     expect(described.fields).toEqual({});
+  });
+
+  it('says a limit with the issue’s own number, by what was too long or short (A-195)', () => {
+    const issue = (extra: Record<string, unknown>) => ({ location: 'body', path: 'x', ...extra });
+    const big = { code: 'too_big', inclusive: true };
+    const small = { code: 'too_small', inclusive: true };
+    expect(limitWords(issue({ ...big, type: 'string', maximum: 191 }))).toBe(
+      'This is too long: at most 191 characters.',
+    );
+    expect(limitWords(issue({ ...small, type: 'string', minimum: 10 }))).toBe(
+      'This is too short: at least 10 characters.',
+    );
+    expect(limitWords(issue({ ...small, type: 'string', minimum: 1 }))).toBe(
+      'Please fill this in.',
+    );
+    expect(limitWords(issue({ ...big, type: 'string', maximum: 21_845 }))).toBe(
+      'This is too long: at most 21,845 characters.',
+    );
+    expect(limitWords(issue({ ...big, type: 'array', maximum: 20 }))).toBe('Choose at most 20.');
+    expect(limitWords(issue({ ...small, type: 'set', minimum: 1 }))).toBe('Choose at least 1.');
+    expect(limitWords(issue({ ...big, type: 'number', maximum: 99 }))).toBe('Enter at most 99.');
+    expect(limitWords(issue({ ...small, type: 'number', minimum: 0, inclusive: false }))).toBe(
+      'Enter more than 0.',
+    );
+    // Dates, big integers and an older answer carry no limit: the calm general words.
+    expect(limitWords(issue({ ...big, type: 'date' }))).toBeNull();
+    expect(limitWords(issue({ ...big }))).toBeNull();
+    const described = describeError(
+      make(422, 'VALIDATION_ERROR', {
+        details: [
+          issue({ path: 'email', ...big, type: 'string', maximum: 191 }),
+          issue({ path: 'message', ...big }),
+        ],
+      }),
+    );
+    expect(described.fields).toEqual({
+      email: 'This is too long: at most 191 characters.',
+      message: 'This is too long.',
+    });
+    // What a form answering with a 303 carries: the field's path and the limit.
+    expect(
+      lengthIssueOf([issue({ path: 'contact.email', ...big, type: 'string', maximum: 191 })]),
+    ).toEqual({ path: 'contact.email', code: 'too_big', limit: 191 });
+    expect(lengthIssueOf([issue({ ...big, type: 'array', maximum: 2 })])).toBeNull();
   });
 
   it('treats anything unknown as our fault, without a reference', () => {
