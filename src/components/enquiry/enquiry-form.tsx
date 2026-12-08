@@ -111,6 +111,9 @@ const FIELD_MESSAGES: Partial<Record<Field, string>> = {
   budgetRupees: 'Enter an amount in rupees, like 50000.',
 };
 
+/** Backend `87d80ed`: the form refused as a whole (`details.field` formKey), in its words. */
+const FORM_GONE = 'This enquiry form isn’t available right now. Call or WhatsApp us instead.';
+
 /**
  * What a shopper sees once the enquiry is in: a plain confirmation, then the shop's phone and
  * hours from the settings when they exist. The receipt's `reference` is a database id, so it is
@@ -199,6 +202,14 @@ export function useEnquiryForm(formKey: string, context?: EnquiryContext) {
       });
       setReceipt(data);
     } catch (error) {
+      // Backend `87d80ed`: the form itself was refused (switched off while it was open): nothing
+      // in a field to fix, so the ways to reach us instead.
+      if (
+        (error as { details?: { field?: unknown } | null } | null)?.details?.field === 'formKey'
+      ) {
+        setProblem(FORM_GONE);
+        return;
+      }
       const described = describeError(error);
       if (described.kind === 'validation') {
         for (const [field, fieldMessage] of Object.entries(described.fields)) {

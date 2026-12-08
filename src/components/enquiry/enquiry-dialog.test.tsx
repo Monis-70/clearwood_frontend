@@ -56,6 +56,39 @@ describe('EnquiryDialog confirmation', () => {
     expect(screen.queryByRole('link', { name: /\+91/ })).toBeNull();
     expect(document.body).not.toHaveTextContent(RAW_ID);
   });
+
+  it('a form the API refuses as a whole says how to reach us instead (87d80ed)', async () => {
+    server.use(
+      http.post(`${ORIGIN}/api/v1/enquiries`, () =>
+        HttpResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'This form is not available',
+              details: { formKey: 'custom-work', field: 'formKey' },
+            },
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    render(
+      <EnquiryContactProvider value={{ phone: null, phoneHref: null, hours: null }}>
+        <EnquiryDialog formKey="custom-work" title="Custom work" open onOpenChange={() => {}} />
+      </EnquiryContactProvider>,
+    );
+    await user.type(screen.getByLabelText('Name'), 'A Shopper');
+    await user.type(screen.getByLabelText(/^Mobile number/), '+91 00000 00000');
+    await user.click(screen.getByRole('button', { name: 'Send enquiry' }));
+    expect(
+      await screen.findByText(
+        'This enquiry form isn’t available right now. Call or WhatsApp us instead.',
+      ),
+    ).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('Please check the highlighted details');
+  });
 });
 
 describe('EnquiryDialog fields', () => {
