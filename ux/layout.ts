@@ -89,22 +89,26 @@ export function layoutAudit() {
       });
   }
 
-  // Sets: grids (and flex rows) of tiles whose rows must be full.
+  // Sets: grids and lists of tiles whose rows must be full. A rail that scrolls is never one; a
+  // rail too short to scroll is (its tiles stop short of the edge).
   const holes: Array<Record<string, unknown>> = [];
   const candidates = new Set<Element>([
     ...main.querySelectorAll('[data-set]'),
-    ...[...main.querySelectorAll('[data-block] *')].filter(
-      (node) => getComputedStyle(node).display === 'grid',
-    ),
+    ...[...main.querySelectorAll('[data-block] *')].filter((node) => {
+      const display = getComputedStyle(node).display;
+      return display === 'grid' || (/^(ul|ol)$/i.test(node.tagName) && display === 'flex');
+    }),
   ]);
   for (const set of candidates) {
     if (!shown(set) || set.querySelector('[data-product-card], input, select, textarea')) continue;
     const style = getComputedStyle(set);
-    if (/auto|scroll/.test(style.overflowX) || set.scrollWidth > set.clientWidth + 1) continue;
+    if (set.scrollWidth > set.clientWidth + 1) continue;
     const items = [...set.children].filter(
       (child) => shown(child) && child.getBoundingClientRect().width > 0,
     );
-    if (items.length === 0) continue;
+    // Dots, chips and other small marks are not tiles.
+    if (items.length === 0 || items.every((item) => item.getBoundingClientRect().width < 64))
+      continue;
     const tracks =
       style.display === 'grid'
         ? style.gridTemplateColumns.split(' ').filter((track) => parseFloat(track) > 0).length
@@ -121,7 +125,8 @@ export function layoutAudit() {
     for (const [index, row] of [...rows.values()].entries()) {
       const span =
         Math.max(...row.map((rect) => rect.right)) - Math.min(...row.map((rect) => rect.left));
-      const empty = tracks ? (tracks - row.length) / tracks : 1 - span / inner;
+      // Measured, not counted: a tile may span several tracks.
+      const empty = 1 - span / inner;
       if (empty > 0.04)
         holes.push({
           set: name(set),
