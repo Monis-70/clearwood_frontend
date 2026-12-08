@@ -29,6 +29,11 @@ export interface RoleDto {
   position: number;
   isActive: boolean;
   permissionCount: number;
+  /**
+   * UX-75 - how many admins hold the role (a deleted admin holds nothing). A role held by anyone
+   * cannot be deleted: 409 with `details.holders`, the same number.
+   */
+  adminCount?: number;
   permissions?: string[];
 }
 
@@ -66,6 +71,11 @@ export interface CustomerDto {
   avatarMediaId: string | null;
   referralCode: string | null;
   createdAt: string;
+  /**
+   * BC-43 - whether the account has a password. False for an account made by a one-time code:
+   * offer "Set a password", and close the account by the way that works for it.
+   */
+  hasPassword: boolean;
 }
 
 export interface CustomerMeDto {
