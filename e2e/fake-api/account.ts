@@ -966,6 +966,17 @@ function control(body: Record<string, unknown>): Reply {
     order.payNextCancel = true;
     return ok({ order: body.order });
   }
+  if (typeof body.order === 'string' && typeof body.placedHoursAgo === 'number') {
+    // `d62f98f`: the window closes while the shopper is on the cancel page.
+    const order = orders.get(body.order);
+    if (!order) return fail(404, 'NOT_FOUND', 'No such fixture order');
+    order.dto.placedAt = new Date(Date.parse(NOW) - body.placedHoursAgo * 3_600_000).toISOString();
+    Object.assign(
+      order.dto,
+      cancelFlags(order.dto.status, order.dto.fulfillmentStatus, order.dto.placedAt),
+    );
+    return ok({ order: body.order });
+  }
   if (!customer) return fail(404, 'NOT_FOUND', 'No such fixture customer');
   if (isRecord(body.addOrder)) {
     // BC-9: an order of this test's own customer, in the status the test needs; `placedHoursAgo`

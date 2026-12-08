@@ -2,6 +2,7 @@ import type { CancelBlockedReason } from '@shared/enums';
 import type { CartMergeReportDto } from '@shared/types/cart';
 import type { OrderDto } from '@shared/types/order';
 
+import { formatDateTime } from '@/lib/format';
 import { plural } from '@/lib/format/number';
 
 /**
@@ -65,6 +66,8 @@ export const ACCOUNT_PROBLEM = {
   // A-016 (backend `dcd74fa`): a cancel crossed a payment that had just come through.
   'payment-arrived':
     'Your payment has just come through, so the order is confirmed. You can still cancel it.',
+  // 13B (backend handoff §4, lead decision L4): a cancel that crossed any other change.
+  'order-changed': 'This order just changed. Reload it and try again.',
   // BC-9: the cancel page's typed confirmation (ours: the API asks for none).
   'cancel-confirm': 'Please type CANCEL to confirm.',
   // BC-29 (backend `657f09d`): closing the account; the API checks the same words.
@@ -292,6 +295,10 @@ export const CANCEL_BLOCKED_WORDS: Record<CancelBlockedReason, string> = {
   REFUNDED: 'This order has been refunded.',
   CANCELLED: 'This order is already cancelled.',
   EXPIRED: 'This order expired before it was paid.',
+  // Backend `d62f98f` (A-037), lead decision L4: past the cancellation window. Ours, with no
+  // number: the window's length is a setting the API does not publish.
+  WINDOW_CLOSED:
+    'The time to cancel this order online has passed. Please contact us and we’ll help.',
 };
 
 /**
@@ -303,7 +310,21 @@ const SAID_ON_THE_ORDER: ReadonlySet<CancelBlockedReason> = new Set([
   'DISPATCHED',
   'DELIVERED',
   'PAYMENT_FAILED',
+  'WINDOW_CLOSED',
 ]);
+
+/**
+ * Backend `d62f98f` (A-037): until when the API lets the shopper cancel (`cancellableUntil`), in
+ * IST, beside "Cancel order"; nothing while the API sets no end (an order still waiting for its
+ * payment is not bound by the window).
+ */
+export function cancelUntilWords(
+  order: Pick<OrderDto, 'cancellable' | 'cancellableUntil'>,
+): string | null {
+  const until = order.cancellable ? order.cancellableUntil : null;
+  if (!until || Number.isNaN(Date.parse(until))) return null;
+  return `You can cancel until ${formatDateTime(until)}`;
+}
 
 /** The words for a reason, on the order page (`order`) or on the cancel page. */
 export function cancelBlockedWords(
@@ -321,7 +342,8 @@ export function cancelBlockedWords(
  * (backend `orderStateMachine.ts`), a dispatch as much as a payment, so the handler's
  * `payment-arrived` is a "something changed". A payment that came through is said only when the
  * order is paid and can still be cancelled; a change that ended the cancel says why, like the
- * API's refusal (`refused`, 409 ORDER_NOT_CANCELLABLE); any other change, plainly.
+ * API's refusal (`refused`, 409 ORDER_NOT_CANCELLABLE); any other change in the handoff's words
+ * (13B, lead decision L4).
  */
 export function cancelNotice(
   order: Pick<OrderDto, 'cancellable' | 'cancelBlockedReason' | 'paymentStatus'>,
@@ -336,7 +358,7 @@ export function cancelNotice(
   if (!changed) return { text: null, refused: false, changed };
   const paid = order.paymentStatus === 'CAPTURED';
   return {
-    text: ACCOUNT_PROBLEM[paid ? 'payment-arrived' : 'failed'],
+    text: ACCOUNT_PROBLEM[paid ? 'payment-arrived' : 'order-changed'],
     refused: false,
     changed,
   };

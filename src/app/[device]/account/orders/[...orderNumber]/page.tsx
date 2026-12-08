@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import type { OrderAddressDto, OrderDto } from '@shared/types/order';
 
 import { AccountShell, quietLink } from '@/components/account/account-shell';
-import { CancelOrder } from '@/components/account/cancel-order';
+import { CancelBlocked, CancelOrder } from '@/components/account/cancel-order';
 import { formatDate } from '@/components/account/order-card';
 import { PageNotice } from '@/components/account/page-notice';
 import { AccountMissing, AccountUnavailable, SigningInPage } from '@/components/account/states';
@@ -12,6 +12,7 @@ import { accountState, resultOf } from '@/lib/account/page';
 import { accountOrderTarget } from '@/lib/account/paths';
 import {
   cancelBlockedWords,
+  cancelUntilWords,
   NOT_CANCELLABLE,
   orderStatusWords,
   shipmentStatusWords,
@@ -206,8 +207,10 @@ export default async function OrderPage({
   const steps =
     timeline.status === 'ok' ? timeline.data.filter((entry) => entry.isCustomerVisible) : [];
   const sent = shipments.status === 'ok' ? shipments.data : [];
-  // BC-9: "Cancel order" only while the API says it can be; otherwise why not, where it helps.
+  // BC-9: "Cancel order" only while the API says it can be, with until when (A-037); otherwise
+  // why not, where it helps.
   const blocked = data.cancellable ? null : cancelBlockedWords(data.cancelBlockedReason, 'order');
+  const until = cancelUntilWords(data);
   const invoiceProblem = result.problem === 'invoice';
   return (
     <AccountShell
@@ -235,23 +238,29 @@ export default async function OrderPage({
           </p>
           {placed ? <p className="text-small text-ink-soft">Placed {placed}</p> : null}
           {data.cancellable ? (
-            <p className="mt-3">
+            <p className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
               <Link
                 href={orderCancelPath(data.orderNumber)}
                 prefetch={false}
                 className={quietLink}
                 data-cancel-link=""
+                aria-describedby={until ? 'cancel-until' : undefined}
               >
                 Cancel order
               </Link>
+              {until ? (
+                <span id="cancel-until" className="text-small text-ink-soft" data-cancel-until="">
+                  {until}
+                </span>
+              ) : null}
             </p>
           ) : blocked ? (
-            <p
+            <CancelBlocked
+              reason={data.cancelBlockedReason}
               className="mt-3 max-w-xl text-body text-ink-soft"
-              data-cancel-blocked={data.cancelBlockedReason}
             >
               {blocked}
-            </p>
+            </CancelBlocked>
           ) : null}
           {steps.length > 0 ? (
             <ol

@@ -783,6 +783,64 @@ test.describe('sign-in and the account with JavaScript', () => {
     await expect(page.locator('[data-order-status]')).toHaveText('Cancelled');
   });
 
+  test('the cancellation window: until when beside the link; past it, why and how to reach us (A-037)', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await createCustomer(request);
+    // The fake's clock is 4 Dec 2026, 00:00 UTC: placed then, the window ends a day later (IST).
+    const inside = await addOrder(request, shopper.email, 'CONFIRMED');
+    const past = await addOrder(request, shopper.email, 'CONFIRMED', 30);
+    await signInByApi(page, shopper);
+    await page.goto(`/account/orders/${encodeURIComponent(inside)}`);
+    const cancel = page.getByRole('link', { name: 'Cancel order', exact: true });
+    await expect(page.locator('[data-cancel-until]')).toHaveText(
+      'You can cancel until 5 Dec 2026, 5:30 am',
+    );
+    await expect(cancel).toHaveAccessibleDescription('You can cancel until 5 Dec 2026, 5:30 am');
+    await page.goto(`/account/orders/${encodeURIComponent(past)}`);
+    await expect(page.locator('[data-order-status]')).toHaveText('Confirmed');
+    await expect(cancel).toHaveCount(0);
+    const closed = page.locator('[data-order-detail] [data-cancel-blocked="WINDOW_CLOSED"]');
+    await expect(closed.locator('[data-contact-us] p')).toHaveText(
+      'The time to cancel this order online has passed. Please contact us and we’ll help.',
+    );
+    await expect(closed.getByRole('link', { name: 'WhatsApp us' })).toBeVisible();
+    await expect(closed.getByRole('link', { name: 'Call +91 00000 00000' })).toBeVisible();
+    // Its cancel page says the same, and offers no form.
+    await page.goto(`/account/orders/${encodeURIComponent(past)}/cancel`);
+    await expect(
+      page.locator('[data-cancel-blocked="WINDOW_CLOSED"] [data-contact-us] p'),
+    ).toHaveText(
+      'The time to cancel this order online has passed. Please contact us and we’ll help.',
+    );
+    await expect(page.getByRole('button', { name: 'Cancel order', exact: true })).toHaveCount(0);
+  });
+
+  test('the window closes on the cancel page: the API’s refusal is said once, with how to reach us (A-037)', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await createCustomer(request);
+    const number = await addOrder(request, shopper.email, 'CONFIRMED');
+    await signInByApi(page, shopper);
+    await page.goto(`/account/orders/${encodeURIComponent(number)}/cancel`);
+    await page.getByLabel('Type CANCEL to confirm', { exact: true }).fill('CANCEL');
+    await steerAccount(request, { order: number, placedHoursAgo: 30 });
+    await page.getByRole('button', { name: 'Cancel order', exact: true }).click();
+    await expect(notice(page)).toHaveText(
+      'The time to cancel this order online has passed. Please contact us and we’ll help.',
+    );
+    await expect(page.getByRole('button', { name: 'Cancel order', exact: true })).toHaveCount(0);
+    // The notice said why; the ways to reach us follow it, without saying it again.
+    await expect(page.locator('[data-cancel-blocked]')).toHaveCount(0);
+    const ways = page.locator('[data-cancel-order] [data-contact-us]');
+    await expect(ways.getByRole('link', { name: 'Email hello@fixture.test' })).toBeVisible();
+    await expect(ways.locator('p')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Back to the order', exact: true }).click();
+    await expect(page.locator('[data-order-status]')).toHaveText('Confirmed');
+  });
+
   test('a sign-in that lands on the cancel or the close page says its welcome (BC-9, BC-29)', async ({
     page,
     request,
@@ -822,6 +880,8 @@ test.describe('sign-in and the account with JavaScript', () => {
   test('axe is clean on every account page; nothing overflows', async ({ page, request }) => {
     const shopper = await createCustomer(request);
     const order = encodeURIComponent(await addOrder(request, shopper.email, 'CONFIRMED'));
+    // A-037: past the cancellation window, with the ways to reach us.
+    const past = encodeURIComponent(await addOrder(request, shopper.email, 'CONFIRMED', 30));
     await signInByApi(page, shopper);
     const address = await addAddressByApi(page);
     for (const path of [
@@ -835,6 +895,8 @@ test.describe('sign-in and the account with JavaScript', () => {
       '/account/orders',
       `/account/orders/${order}`,
       `/account/orders/${order}/cancel`,
+      `/account/orders/${past}`,
+      `/account/orders/${past}/cancel`,
     ]) {
       await page.goto(path);
       expect(await axe(page), path).toEqual([]);

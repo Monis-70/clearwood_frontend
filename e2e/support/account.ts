@@ -90,8 +90,9 @@ export async function addOrder(
   request: APIRequestContext,
   email: string,
   status: 'CONFIRMED' | 'PENDING_PAYMENT' | 'SHIPPED',
+  placedHoursAgo = 0,
 ): Promise<string> {
   const number = `CW/E2E/${randomUUID().slice(0, 8).toUpperCase()}`;
-  await steerAccount(request, { email, addOrder: { number, status } });
+  await steerAccount(request, { email, addOrder: { number, status, placedHoursAgo } });
   return number;
 }

@@ -13,6 +13,7 @@ import {
   accountProblemOf,
   cancelBlockedWords,
   cancelNotice,
+  cancelUntilWords,
   isAccountProblem,
   mergeCodes,
   parseMergeCodes,
@@ -210,6 +211,24 @@ describe('account words (lead decisions 6 and 7)', () => {
     expect(problemText('cancel-confirm')).toBe('Please type CANCEL to confirm.');
   });
 
+  it('says the end of the cancellation window, and its close, in our words with no number (A-037)', () => {
+    // 13B (lead decision L4): the window's length is a setting the API does not publish.
+    expect(cancelBlockedWords('WINDOW_CLOSED')).toBe(
+      'The time to cancel this order online has passed. Please contact us and we’ll help.',
+    );
+    expect(cancelBlockedWords('WINDOW_CLOSED', 'order')).toBe(cancelBlockedWords('WINDOW_CLOSED'));
+    // In IST, whatever the server's own zone.
+    expect(
+      cancelUntilWords({ cancellable: true, cancellableUntil: '2026-12-05T00:00:00.000Z' }),
+    ).toBe('You can cancel until 5 Dec 2026, 5:30 am');
+    // Nothing while the API sets no end (waiting for payment), or the order can't be cancelled.
+    expect(cancelUntilWords({ cancellable: true, cancellableUntil: null })).toBeNull();
+    expect(
+      cancelUntilWords({ cancellable: false, cancellableUntil: '2026-12-05T00:00:00.000Z' }),
+    ).toBeNull();
+    expect(cancelUntilWords({ cancellable: true, cancellableUntil: 'soon' })).toBeNull();
+  });
+
   it('says a payment arrived only when the order, read again, is paid and still cancellable (BC-9, A-016)', () => {
     const paid = {
       cancellable: true,
@@ -239,8 +258,19 @@ describe('account words (lead decisions 6 and 7)', () => {
       changed: true,
     });
     expect(cancelNotice(unpaid, 'payment-arrived', false)).toEqual({
-      text: problemText('failed'),
+      text: 'This order just changed. Reload it and try again.',
       refused: false,
+      changed: true,
+    });
+    // A-037: a change that closed the window says so, like the API's refusal.
+    const pastWindow = {
+      cancellable: false,
+      cancelBlockedReason: 'WINDOW_CLOSED',
+      paymentStatus: 'PENDING',
+    } as const;
+    expect(cancelNotice(pastWindow, 'payment-arrived', false)).toEqual({
+      text: cancelBlockedWords('WINDOW_CLOSED'),
+      refused: true,
       changed: true,
     });
     expect(cancelNotice(dispatched, null, true)).toEqual({

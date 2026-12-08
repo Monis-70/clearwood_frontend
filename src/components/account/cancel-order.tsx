@@ -1,9 +1,11 @@
+import type { CancelBlockedReason } from '@shared/enums';
 import type { OrderDto } from '@shared/types/order';
 
 import Link from 'next/link';
 
 import { AccountShell, quietLink } from '@/components/account/account-shell';
 import { ActionForm } from '@/components/account/action-form';
+import { ContactUs } from '@/components/account/contact-us';
 import { PageNotice } from '@/components/account/page-notice';
 import { buttonClasses } from '@/components/ui/button';
 import { TextArea, TextField } from '@/components/ui/field';
@@ -20,11 +22,40 @@ import { formatPaise, plural } from '@/lib/format/number';
 import { orderPath } from '@/lib/urls';
 
 /**
+ * Why an order cannot be cancelled online (BC-9), on the order page and the cancel page. Past the
+ * cancellation window (backend `d62f98f`, lead decision L4) with the ways to reach the shop
+ * (`ContactUs`): only we can cancel it now.
+ */
+export function CancelBlocked({
+  reason,
+  className,
+  children,
+}: {
+  reason: CancelBlockedReason | null;
+  className: string;
+  children: string;
+}) {
+  if (reason === 'WINDOW_CLOSED') {
+    return (
+      <div className={className} data-cancel-blocked={reason}>
+        <ContactUs>{children}</ContactUs>
+      </div>
+    );
+  }
+  return (
+    <p className={className} data-cancel-blocked={reason ?? undefined}>
+      {children}
+    </p>
+  );
+}
+
+/**
  * BC-9 (backend `3fab82c`): an order's cancel page. The form only while the API says the order
  * can be cancelled (`cancellable`); otherwise why not, by `cancelBlockedReason`, in the handoff's
  * words. Without JavaScript a plain POST and a 303 (PRG); with it, the typed confirmation is
  * checked in place (`ActionForm`). After a refused cancel (`refused`, 409 ORDER_NOT_CANCELLABLE)
- * the order was read again, and its reason is the page's notice.
+ * the order was read again, and its reason is the page's notice; past the window, the ways to
+ * reach the shop follow it.
  */
 export function CancelOrder({
   order,
@@ -66,10 +97,14 @@ export function CancelOrder({
         </p>
         {blocked ? (
           <>
-            {said.refused ? null : (
-              <p className="text-body text-ink" data-cancel-blocked={order.cancelBlockedReason}>
+            {said.refused ? (
+              order.cancelBlockedReason === 'WINDOW_CLOSED' ? (
+                <ContactUs />
+              ) : null
+            ) : (
+              <CancelBlocked reason={order.cancelBlockedReason} className="text-body text-ink">
                 {blocked}
-              </p>
+              </CancelBlocked>
             )}
             <p>
               <Link href={back} prefetch={false} className={quietLink}>
