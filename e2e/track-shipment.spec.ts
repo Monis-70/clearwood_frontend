@@ -89,8 +89,10 @@ test.describe('tracking a shipment without JavaScript', () => {
     await expect(field(page)).not.toHaveAttribute('aria-invalid', 'true');
 
     await track(page, 'UNAVAILABLE');
+    // 774208c: the API's own 503 (its database out of reach) in the handoff's words, never waited
+    // for on the server.
     await expect(formProblem(page)).toHaveText(
-      'Something went wrong on our side. It isn’t you. Please try again in a moment.',
+      'We couldn’t reach our shop just now. Please try again in a moment.',
     );
   });
 });
