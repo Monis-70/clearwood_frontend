@@ -1,4 +1,5 @@
 import type { GalleryItemDto } from '../../src/contracts/shared/types/media';
+import { gstOnTaxable } from '../../src/contracts/shared/money';
 import type {
   PriceBreakdown,
   ServiceabilityResult,
@@ -280,6 +281,8 @@ export const PDP_SLUGS = FIXTURES.map((fixture) => fixture.card.slug);
 function breakdownFor(fixture: Fixture, variant: Variant, qty: number): PriceBreakdown {
   const list = fixture.listPricePaise;
   const savings = list !== null && list > variant.price ? list - variant.price : 0;
+  // A-076 (backend `430edee`): GST per head on the taxable value, each half rounded on its own.
+  const heads = gstOnTaxable(variant.price * qty, 1800, true);
   const line = {
     lineId: 'L1',
     productId: fixture.card.id,
@@ -292,11 +295,11 @@ function breakdownFor(fixture: Fixture, variant: Variant, qty: number): PriceBre
     subtotalPaise: variant.price * qty,
     discountPaise: 0,
     taxablePaise: variant.price * qty,
-    taxPaise: Math.round(variant.price * qty * 0.18),
+    taxPaise: heads.taxPaise,
     taxRateBp: 1800,
-    taxSplit: { cgstPaise: 0, sgstPaise: 0, igstPaise: 0 },
+    taxSplit: { cgstPaise: heads.cgstPaise, sgstPaise: heads.sgstPaise, igstPaise: 0 },
     hsnCode: '9403',
-    totalPaise: Math.round(variant.price * qty * 1.18),
+    totalPaise: variant.price * qty + heads.taxPaise,
     savingsPaise: savings * qty,
     savingsPercentBp: list ? Math.floor((savings * 10_000) / list) : 0,
     isMadeToOrder: variant.status === 'MADE_TO_ORDER',
@@ -324,7 +327,7 @@ function breakdownFor(fixture: Fixture, variant: Variant, qty: number): PriceBre
     },
     pricesIncludeTax: false,
     calculatedAt: '2026-01-01T00:00:00.000Z',
-    engineVersion: 1,
+    engineVersion: 3,
     contextHash: 'fixture',
   };
 }

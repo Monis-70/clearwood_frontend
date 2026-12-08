@@ -618,9 +618,10 @@ export function placeFakeOrder(input: {
     discountPaise: input.breakdown.discountPaise,
     shippingPaise: input.breakdown.shippingPaise,
     taxPaise: input.breakdown.taxPaise,
-    cgstPaise: 0,
-    sgstPaise: 0,
-    igstPaise: 0,
+    // A-076: the order keeps the heads its breakdown was priced with.
+    cgstPaise: input.breakdown.taxSplit.cgstPaise,
+    sgstPaise: input.breakdown.taxSplit.sgstPaise,
+    igstPaise: input.breakdown.taxSplit.igstPaise,
     roundingPaise: input.breakdown.roundingPaise,
     grandTotalPaise: input.breakdown.grandTotalPaise,
     totalSavingsPaise: input.breakdown.totalSavingsPaise,

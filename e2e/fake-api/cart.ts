@@ -11,6 +11,7 @@ import type {
   WishlistDto,
 } from '../../src/contracts/shared/types/cart';
 import type { LineBreakdown, PriceBreakdown } from '../../src/contracts/shared/types/pricing';
+import { gstFromInclusive } from '../../src/contracts/shared/money';
 
 import { cardBySlug, knownCards } from './fixtures';
 import { customerIdOf } from './identity';
@@ -170,6 +171,9 @@ export function breakdownOf(session: Session): PriceBreakdown {
     const unit = unitOf(session, line);
     const list = product(line).listPricePaise;
     const subtotal = unit * line.qty;
+    // A-076 (backend `430edee`): GST per head on the taxable value the inclusive price holds, so
+    // CGST and SGST are equal halves and taxable + tax is the price (`gstFromInclusive`).
+    const heads = gstFromInclusive(subtotal, 1800, true);
     return {
       lineId: `L${index + 1}`,
       productId: product(line).card.id,
@@ -181,10 +185,10 @@ export function breakdownOf(session: Session): PriceBreakdown {
       components: [],
       subtotalPaise: subtotal,
       discountPaise: 0,
-      taxablePaise: subtotal,
-      taxPaise: Math.round((subtotal * 18) / 118),
+      taxablePaise: heads.taxablePaise,
+      taxPaise: heads.taxPaise,
       taxRateBp: 1800,
-      taxSplit: { cgstPaise: 0, sgstPaise: 0, igstPaise: 0 },
+      taxSplit: { cgstPaise: heads.cgstPaise, sgstPaise: heads.sgstPaise, igstPaise: 0 },
       hsnCode: '9403',
       totalPaise: subtotal,
       savingsPaise: list !== null && list > unit ? (list - unit) * line.qty : 0,
@@ -238,6 +242,9 @@ export function breakdownOf(session: Session): PriceBreakdown {
       meta: {},
     });
   }
+  // The order's goods tax per head (A-076): on what the shopper pays for the goods after the
+  // coupon, as the inclusive prices hold it. The fake does not tax delivery.
+  const goods = gstFromInclusive(subtotal - discount, 1800, true);
   return {
     currency: 'INR',
     lines: priced,
@@ -245,8 +252,8 @@ export function breakdownOf(session: Session): PriceBreakdown {
     subtotalPaise: subtotal,
     discountPaise: discount,
     shippingPaise: shipping,
-    taxPaise: Math.round(((subtotal - discount) * 18) / 118),
-    taxSplit: { cgstPaise: 0, sgstPaise: 0, igstPaise: 0 },
+    taxPaise: goods.taxPaise,
+    taxSplit: { cgstPaise: goods.cgstPaise, sgstPaise: goods.sgstPaise, igstPaise: 0 },
     roundingPaise: grand - raw,
     grandTotalPaise: grand,
     totalSavingsPaise: priced.reduce((sum, line) => sum + line.savingsPaise, 0) + discount,
@@ -260,7 +267,7 @@ export function breakdownOf(session: Session): PriceBreakdown {
     },
     pricesIncludeTax: true,
     calculatedAt: NOW,
-    engineVersion: 1,
+    engineVersion: 3,
     contextHash: 'fixture',
   };
 }
