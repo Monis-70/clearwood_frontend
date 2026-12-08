@@ -4,6 +4,41 @@
 
 ---
 
+## 13B/14C checklist (live; the lead's brief of 2026-12-09, re-scoped: no cash on delivery)
+
+Lock label `store-13b14c-20261209-0131-e071`. Each item: pending, in progress, or done with its
+commits. A session pasted with the same brief resumes from the first item not done.
+
+**Step 0.1** (2026-12-09 01:31 IST): storefront `main` = `origin/main` `8283cd0`, clean; the
+backend's main checkout clean at `4ef517f` = its `origin/main` (Phase 3); `check-local-api.ps1
+-Port 7181`: OK, launch `740ca5174357` serving `4ef517f`; locks: STACK free, HEAVY held by
+`backend-p45-20261208-1538-3bb9` (its Part A gate).
+
+| Item | State | Commits |
+| --- | --- | --- |
+| 0.1 the label, the state, this checklist | done | this commit |
+| 0.2 baseline `npm run verify` (HEAVY) | pending | |
+| 0.3 re-pin (STACK and HEAVY; L1) | pending | |
+| 0.4 the register (BC-43 done, BC-44 open, BC-46 renditions) | pending | |
+| A1 the fake API at the pin | pending | |
+| A2 money (A-076, L3) | pending | |
+| A3 the order page: cancellation window (L4) and documents (L6) | pending | |
+| A4 BC-43 `hasPassword` (L5) | pending | |
+| A5 the Phases 4 – 5 rows the pin includes (L1) | pending | |
+| A6 e2e:real (Phase 3's assertions; the close tests) | pending | |
+| A7 Part A's docs | pending | |
+| Part A gates (verify, e2e ×3) and push sequence | pending | |
+| B1 reference round 2 | pending | |
+| B2 the design audit (`docs/DESIGN_AUDIT_14C.md`) | pending | |
+| B3 directions A, B and C | pending | |
+| B4 direction A built, the audit fixed | pending | |
+| B5 the owner's guides | pending | |
+| B6 the proof on the final code | pending | |
+| B7 Part B's docs | pending | |
+| Part B gates and the final push | pending | |
+
+---
+
 ## 2026-12-07 — Prompt 14A (13A's owed real-API runs, then a full UI/UX quality pass of the shop that runs today)
 
 **Complete; its Step 0 not run.** Run beside the admin's pass 4 and the backend's Phase 3 on one
