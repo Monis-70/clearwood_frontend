@@ -294,6 +294,33 @@ describe('the account forms', () => {
     expect(ended.headers.get('location')).toBe('/account/security');
   });
 
+  it('sets a first password with no current one; one set meanwhile is an address to follow (BC-43)', async () => {
+    jar = [
+      { name: 'cw_cus_at', value: 'a.b.c' },
+      { name: 'cw_cus_csrf', value: 'tok' },
+    ];
+    const bodies: unknown[] = [];
+    const answers = [ok({ changed: true }), fail(401, 'INVALID_CREDENTIALS')];
+    server.use(
+      http.post(`${API}/auth/change-password`, async ({ request }) => {
+        bodies.push(await request.json());
+        return answers.shift();
+      }),
+    );
+    // The API's schema asks for a `currentPassword`; it reads none for an account without one.
+    const fields = { mode: 'set', currentPassword: 'typed anyway', newPassword: SECRET };
+    const set = await handleAccountForm(post(fields), 'account', 'password');
+    expect(set.headers.get('location')).toBe('/account/security?done=password-set');
+    expect(bodies[0]).toEqual({ currentPassword: 'none', newPassword: SECRET });
+    // Another tab set one first: followed with JavaScript too, so the page asks for it.
+    const meanwhile = await handleAccountForm(post(fields, { json: true }), 'account', 'password');
+    expect(await meanwhile.json()).toEqual({
+      ok: true,
+      location: '/account/security?problem=password-exists',
+      expiresIn: null,
+    });
+  });
+
   it('cancels with the typed confirmation; the API’s refusal reloads the cancel page (BC-9)', async () => {
     jar = [
       { name: 'cw_cus_at', value: 'a.b.c' },

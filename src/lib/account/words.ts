@@ -15,6 +15,8 @@ export const ACCOUNT_DONE = {
   'signed-in': 'Welcome back. You’re signed in.',
   profile: 'Your details are saved.',
   password: 'Your password is changed. You’re now signed out on your other devices.',
+  // BC-43 (backend `66d7056`, 13B): an account a code made sets its first password.
+  'password-set': 'Your password is set. You’re now signed out on your other devices.',
   'address-added': 'Address added.',
   'address-saved': 'Address saved.',
   'address-removed': 'Address removed.',
@@ -52,6 +54,9 @@ export const ACCOUNT_PROBLEM = {
   'contact-change-off':
     'Changing your email or mobile number isn’t available online right now. Please contact us and we’ll help.',
   'current-password': 'Your current password isn’t right. Please try again.',
+  // BC-43 (13B): "Set a password" sent after another tab had set one.
+  'password-exists':
+    'Your account has a password now. To change it, please enter the current one too.',
   invalid: 'Please check the details below and try again.',
   'reset-token': 'This link has expired or was already used. Please ask for a new one.',
   'otp-code': 'That code isn’t right or has expired. Please try again, or ask for a new code.',
@@ -275,6 +280,18 @@ export const CLOSE_WORDS = {
 /** BC-29: the code step of the close page (`?step=code`), and its notice (`?done=close-code`). */
 export const CLOSE_CODE_STEP = 'code';
 export const CLOSE_CODE_SENT = 'close-code';
+
+/**
+ * BC-43 (backend `66d7056`, 13B, lead decision L5): an account a code made has no password
+ * (`hasPassword` false). Its close page asks for a code sent to its own number or email, and
+ * says how to reach us while codes are off; its security page sets a first password (the form's
+ * `mode`).
+ */
+export const closeByCodeWords = (destination: string) =>
+  `Your account has no password, so we’ll confirm it’s you with a code sent to ${destination}.`;
+export const CLOSE_WITHOUT_CODES =
+  'Closing an account without a password isn’t available online right now. Please contact us and we’ll help.';
+export const SET_PASSWORD = 'set';
 
 /** BC-29: the code step's notice, naming where the code went (the account's own contact). */
 export const closeCodeSent = (destination: string) =>

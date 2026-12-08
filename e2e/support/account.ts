@@ -62,6 +62,23 @@ export async function signInByApi(page: Page, who: Credentials = ASHA) {
   expect(response.ok(), `sign in ${who.email}`).toBe(true);
 }
 
+/**
+ * 13B (BC-43): a customer a one-time code made (no password, `hasPassword` false), signed in on
+ * the page's browser through the API; its email.
+ */
+export async function signInByCodeApi(page: Page, request: APIRequestContext): Promise<string> {
+  const email = `e2e-code-${randomUUID().slice(0, 12)}@example.com`;
+  const asked = await page.request.post('/api/v1/auth/otp/request', {
+    data: { email, purpose: 'LOGIN' },
+  });
+  expect(asked.ok(), `a code for ${email}`).toBe(true);
+  const verified = await page.request.post('/api/v1/auth/otp/verify', {
+    data: { destination: email, code: await outbox(request, email), purpose: 'LOGIN' },
+  });
+  expect(verified.ok(), `sign in ${email} with its code`).toBe(true);
+  return email;
+}
+
 /** 12A A4: an address in the signed-in customer's book, through the API; its id. */
 export async function addAddressByApi(page: Page): Promise<string> {
   const csrf = await cookie(page.context(), 'cw_cus_csrf');

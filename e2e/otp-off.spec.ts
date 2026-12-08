@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { createCustomer, signInByApi } from './support/account';
+import { createCustomer, signInByApi, steerAccount } from './support/account';
 import { setScenario } from './support/cms';
 import { expect, test } from './support/guard';
 
@@ -60,5 +60,24 @@ test.describe('one-time codes off, without JavaScript', () => {
     await expect(page.getByLabel('Code', { exact: true })).toHaveCount(0);
     await expect(page.locator('[data-page-notice]')).toHaveCount(0);
     await expect(page.getByLabel('Your password', { exact: true })).toBeVisible();
+  });
+
+  test('an account without a password can’t be closed online then: how to reach us (BC-43)', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await createCustomer(request);
+    await signInByApi(page, shopper);
+    await steerAccount(request, { email: shopper.email, dropPassword: true });
+    await page.goto('/account/security/close');
+    const ways = page.locator('[data-close-account] [data-contact-us]');
+    await expect(ways.locator('p')).toHaveText(
+      'Closing an account without a password isn’t available online right now. Please contact us and we’ll help.',
+    );
+    await expect(ways.getByRole('link', { name: 'WhatsApp us' })).toBeVisible();
+    await expect(page.getByLabel('Your password', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Close my account' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Send me a code' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Keep my account' })).toBeVisible();
   });
 });

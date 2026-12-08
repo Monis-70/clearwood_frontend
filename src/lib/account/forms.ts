@@ -33,6 +33,7 @@ import {
   problemText,
   resendWait,
   SESSIONS_FORM,
+  SET_PASSWORD,
   type AccountDone,
   type AccountProblem,
   type MergeCode,
@@ -132,6 +133,8 @@ const phone = (value: string | undefined) => {
 };
 const checked = (value: string | undefined) => value === 'on' || value === 'true';
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** BC-43: the `currentPassword` sent when setting a first password (the API reads none then). */
+const NO_PASSWORD_YET = 'none';
 
 /* ------------------------------------------------------------------ sign-in and the merge */
 
@@ -595,7 +598,12 @@ async function accountOutcome(action: string, fields: Fields): Promise<Outcome> 
       );
     }
     case 'password': {
-      const currentPassword = fields.currentPassword ?? '';
+      // BC-43 (backend `66d7056`, 13B): an account a code made sets its first password with no
+      // current one (`mode`). The API's schema still asks for a `currentPassword`, which its
+      // service reads only when the account has a password (`customer-auth.service.ts`
+      // `changePassword`), so a placeholder stands in until the schema says it is optional.
+      const setting = fields.mode === SET_PASSWORD;
+      const currentPassword = setting ? NO_PASSWORD_YET : (fields.currentPassword ?? '');
       const newPassword = fields.newPassword ?? '';
       if (currentPassword.length < 1 || currentPassword.length > 200) {
         return { ...fail(PAGE.security, 'current-password'), field: 'currentPassword' };
@@ -610,8 +618,16 @@ async function accountOutcome(action: string, fields: Fields): Promise<Outcome> 
           personalRequest(authRoutes.changePassword, session, {
             body: { currentPassword, newPassword },
           }),
-        'password',
+        setting ? 'password-set' : 'password',
       );
+      // Set meanwhile in another tab: an address to follow (with JavaScript too), so the page,
+      // read again, asks for that password.
+      if (setting && outcome.problem === 'current-password') {
+        return {
+          location: withQuery(PAGE.security, { problem: 'password-exists' }),
+          setCookies: [],
+        };
+      }
       if (outcome.problem === 'current-password') outcome.field = 'currentPassword';
       if (outcome.problem === 'password-weak') outcome.field = 'newPassword';
       return outcome;

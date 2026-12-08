@@ -14,6 +14,7 @@ import {
   outbox,
   signIn,
   signInByApi,
+  signInByCodeApi,
   steerAccount,
 } from './support/account';
 import { LOUNGE, SOFA, add, save } from './support/cart';
@@ -335,23 +336,27 @@ test.describe('sign-in and the account without JavaScript', () => {
     await expect(page.locator('[data-session="current"]')).toContainText('This device');
   });
 
-  test('close the account with a code, without JavaScript; signed out, told what was kept (BC-29)', async ({
+  test('close an account a code made with a code, without JavaScript; signed out, told what was kept (BC-29, BC-43)', async ({
     page,
     request,
   }) => {
-    const shopper = await createCustomer(request);
-    await signIn(page, shopper, '/account/security');
+    const email = await signInByCodeApi(page, request);
+    await page.goto('/account/security');
     const section = page.locator('[data-close-section]');
     await expect(section).toContainText(
       'Closing your account signs you out everywhere and erases your name, email, mobile number, password, addresses, wishlist and cart. Your past orders and their invoices are kept, as Indian tax law requires. This can’t be undone.',
     );
     await section.getByRole('link', { name: 'Close my account' }).click();
     await expect(page).toHaveURL(/\/account\/security\/close$/);
-    // The fake's codes are live, so an account without a password has a way too.
+    // BC-43: no password to give, so a code sent to the account's own email (the fake's are live).
+    await expect(page.getByLabel('Your password', { exact: true })).toHaveCount(0);
+    await expect(page.locator('[data-close-code]')).toHaveText(
+      `Your account has no password, so we’ll confirm it’s you with a code sent to ${email}.`,
+    );
     await page.getByRole('button', { name: 'Send me a code' }).click();
     await expect(page).toHaveURL(/\/account\/security\/close\?step=code&done=close-code$/);
     await expect(notice(page)).toHaveText(
-      `We’ve sent a code to ${shopper.email}. Enter it below to close your account.`,
+      `We’ve sent a code to ${email}. Enter it below to close your account.`,
     );
     await expect(page.getByLabel('Your password', { exact: true })).toHaveCount(0);
     await page.getByLabel('Type CLOSE MY ACCOUNT to confirm').fill('close my account');
@@ -362,7 +367,7 @@ test.describe('sign-in and the account without JavaScript', () => {
     );
     await expect(page.getByLabel('Code', { exact: true })).toHaveAttribute('aria-invalid', 'true');
     await page.getByLabel('Type CLOSE MY ACCOUNT to confirm').fill('close my account');
-    await page.getByLabel('Code', { exact: true }).fill(await outbox(request, shopper.email));
+    await page.getByLabel('Code', { exact: true }).fill(await outbox(request, email));
     await page.getByRole('button', { name: 'Close my account' }).click();
     await expect(page).toHaveURL(/\/account\/closed$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your account is closed');
@@ -371,12 +376,36 @@ test.describe('sign-in and the account without JavaScript', () => {
     await expect(closed.nth(1)).toHaveText(
       'We’ve erased your name, email, mobile number, password, addresses, wishlist and cart. Your past orders and their invoices are kept, as Indian tax law requires.',
     );
-    // Signed out here, and the old details sign nobody in.
+    // Signed out here; the account's pages ask for a sign-in.
     expect(await cookie(page.context(), 'cw_cus_at')).toBeNull();
-    const again = await request.post(`${FAKE_API}/api/v1/auth/login`, {
-      data: { identifier: shopper.email, password: shopper.password },
+    await page.goto('/account');
+    await expect(page).toHaveURL(/\/account\/login\?next=%2Faccount$/);
+  });
+
+  test('an account a code made sets its first password, without the current one (BC-43)', async ({
+    page,
+    request,
+  }) => {
+    const email = await signInByCodeApi(page, request);
+    await page.goto('/account/security');
+    const section = page.locator('[data-password-section]');
+    await expect(section.getByRole('heading', { level: 2 })).toHaveText('Set a password');
+    await expect(page.locator('[data-other-devices]')).toHaveText(
+      'Your account has no password yet. Setting one also signs you out on every other device. You stay signed in here.',
+    );
+    await expect(page.getByLabel('Current password', { exact: true })).toHaveCount(0);
+    await page.getByLabel('New password', { exact: true }).fill(NEW_PASSWORD);
+    await page.getByRole('button', { name: 'Set password' }).click();
+    await expect(notice(page)).toHaveText(
+      'Your password is set. You’re now signed out on your other devices.',
+    );
+    // Set: the page now changes it like any other, and the password signs in.
+    await expect(section.getByRole('heading', { level: 2 })).toHaveText('Change your password');
+    await expect(page.getByLabel('Current password', { exact: true })).toBeVisible();
+    const login = await request.post(`${FAKE_API}/api/v1/auth/login`, {
+      data: { identifier: email, password: NEW_PASSWORD },
     });
-    expect(again.status()).toBe(401);
+    expect(login.status()).toBe(200);
   });
 });
 
@@ -618,6 +647,63 @@ test.describe('sign-in and the account with JavaScript', () => {
     );
   });
 
+  test('a password set in another tab meanwhile: the page asks for it, and axe is clean (BC-43)', async ({
+    page,
+    request,
+  }) => {
+    await signInByCodeApi(page, request);
+    await page.goto('/account/security');
+    expect(await axe(page), 'Set a password').toEqual([]);
+    // Another tab of the same browser sets one first.
+    const csrf = await cookie(page.context(), 'cw_cus_csrf');
+    const other = await page.request.post('/api/v1/auth/change-password', {
+      headers: csrf ? { 'x-csrf-token': csrf } : {},
+      data: { currentPassword: 'none', newPassword: 'Sheesham-Shelf-2027' },
+    });
+    expect(other.ok(), 'the other tab').toBe(true);
+    await page.getByLabel('New password', { exact: true }).fill(NEW_PASSWORD);
+    await page.getByRole('button', { name: 'Set password' }).click();
+    await expect(problem(page, 'password')).toHaveText(
+      'Your account has a password now. To change it, please enter the current one too.',
+    );
+    const current = page.getByLabel('Current password', { exact: true });
+    await expect(current).toBeVisible();
+    await current.fill('Sheesham-Shelf-2027');
+    await page.getByLabel('New password', { exact: true }).fill(NEW_PASSWORD);
+    await page.getByRole('button', { name: 'Change password' }).click();
+    await expect(notice(page)).toHaveText(
+      'Your password is changed. You’re now signed out on your other devices.',
+    );
+    // Its close page asks for that password now, with no code offered.
+    await page.goto('/account/security/close');
+    await expect(page.getByLabel('Your password', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Send me a code' })).toHaveCount(0);
+  });
+
+  test('closing an account a code made: the code step, keyboard only, and axe is clean (BC-43)', async ({
+    page,
+    request,
+  }) => {
+    const email = await signInByCodeApi(page, request);
+    await page.goto('/account/security/close');
+    expect(await axe(page), 'the code offer').toEqual([]);
+    const send = page.getByRole('button', { name: 'Send me a code' });
+    await send.focus();
+    await page.keyboard.press('Enter');
+    await expect(notice(page)).toHaveText(
+      `We’ve sent a code to ${email}. Enter it below to close your account.`,
+    );
+    expect(await axe(page), 'the code step').toEqual([]);
+    await page.getByLabel('Type CLOSE MY ACCOUNT to confirm').focus();
+    await page.keyboard.type('Close my account');
+    await page.keyboard.press('Tab');
+    await expect(page.getByLabel('Code', { exact: true })).toBeFocused();
+    await page.keyboard.type(await outbox(request, email));
+    await page.keyboard.press('Enter');
+    await page.waitForURL((url) => url.pathname === '/account/closed');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your account is closed');
+  });
+
   test('keyboard: where you’re signed in, by device; one signed out, then every other (BC-27)', async ({
     page,
     request,
@@ -666,6 +752,8 @@ test.describe('sign-in and the account with JavaScript', () => {
     await signInByApi(page, shopper);
     await page.goto('/account/security/close');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Close your account');
+    // BC-43: an account with a password gives it; no code is offered.
+    await expect(page.getByRole('button', { name: 'Send me a code' })).toHaveCount(0);
     const word = page.getByLabel('Type CLOSE MY ACCOUNT to confirm');
     const password = page.getByLabel('Your password', { exact: true });
     const button = page.getByRole('button', { name: 'Close my account' });

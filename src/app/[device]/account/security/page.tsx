@@ -13,7 +13,7 @@ import { SignInFirst } from '@/components/layout/page-message';
 import { buttonClasses } from '@/components/ui/button';
 import { deviceName } from '@/lib/account/device';
 import { accountState, flagged, resultOf } from '@/lib/account/page';
-import { CLOSE_WORDS, PASSWORD_RULE, SESSIONS_FORM } from '@/lib/account/words';
+import { CLOSE_WORDS, PASSWORD_RULE, SESSIONS_FORM, SET_PASSWORD } from '@/lib/account/words';
 import { currentSession } from '@/lib/api/personal';
 import { readSessions } from '@/lib/data/account';
 import { ACCOUNT_PATHS } from '@/lib/urls';
@@ -133,6 +133,9 @@ export default async function SecurityPage({
   const result = resultOf(search);
   // A sessions form's problem, sent back without JavaScript, is the page's notice.
   const sessionsProblem = search.form === SESSIONS_FORM ? result.message : null;
+  // BC-43 (13B, lead decision L5): an account a code made sets its first password.
+  const setting = state.customer.hasPassword === false;
+  const title = setting ? 'Set a password' : 'Change your password';
   return (
     <AccountShell
       current="security"
@@ -145,12 +148,14 @@ export default async function SecurityPage({
         )
       }
     >
-      <section aria-labelledby="password-title" className="max-w-xl">
+      <section aria-labelledby="password-title" className="max-w-xl" data-password-section="">
         <h2 id="password-title" className="font-display text-h3 text-ink">
-          Change your password
+          {title}
         </h2>
         <p className="mt-2 text-body text-ink-soft" data-other-devices="">
-          Changing your password also signs you out on every other device. You stay signed in here.
+          {setting
+            ? 'Your account has no password yet. Setting one also signs you out on every other device. You stay signed in here.'
+            : 'Changing your password also signs you out on every other device. You stay signed in here.'}
         </p>
         <ActionForm
           action="/_cw/account/password"
@@ -158,25 +163,29 @@ export default async function SecurityPage({
           customer
           message={sessionsProblem ? null : result.message}
           field={sessionsProblem ? null : result.field}
-          label="Change your password"
+          label={title}
           className="mt-6"
         >
           <input
             type="text"
             name="username"
             autoComplete="username"
-            defaultValue={state.customer.email ?? ''}
+            defaultValue={state.customer.email ?? state.customer.phone ?? ''}
             hidden
             readOnly
           />
-          <PasswordField
-            label="Current password"
-            name="currentPassword"
-            autoComplete="current-password"
-            required
-            maxLength={200}
-            {...flagged(result, 'password', 'currentPassword')}
-          />
+          {setting ? (
+            <input type="hidden" name="mode" value={SET_PASSWORD} />
+          ) : (
+            <PasswordField
+              label="Current password"
+              name="currentPassword"
+              autoComplete="current-password"
+              required
+              maxLength={200}
+              {...flagged(result, 'password', 'currentPassword')}
+            />
+          )}
           <PasswordField
             label="New password"
             name="newPassword"
@@ -189,7 +198,7 @@ export default async function SecurityPage({
           />
           <div>
             <button type="submit" className={buttonClasses({ variant: 'primary' })}>
-              Change password
+              {setting ? 'Set password' : 'Change password'}
             </button>
           </div>
         </ActionForm>

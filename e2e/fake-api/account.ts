@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { buildPaginationMeta } from '../../src/contracts/shared/types/api';
-import { closeAccountSchema } from '../../src/contracts/shared/schemas/auth';
+import { changePasswordSchema, closeAccountSchema } from '../../src/contracts/shared/schemas/auth';
 import { orderCancelSchema } from '../../src/contracts/shared/schemas/order';
 import type { CustomerDto, SessionDto } from '../../src/contracts/shared/types/auth';
 import type { AddressDto, PincodeLookupDto } from '../../src/contracts/shared/types/cart';
@@ -978,6 +978,11 @@ function control(body: Record<string, unknown>): Reply {
     return ok({ order: body.order });
   }
   if (!customer) return fail(404, 'NOT_FOUND', 'No such fixture customer');
+  if (body.dropPassword === true) {
+    // BC-43: the test's own customer as an account a code made (no password), already signed in.
+    customer.password = null;
+    return ok({ email: customer.dto.email });
+  }
   if (isRecord(body.addOrder)) {
     // BC-9: an order of this test's own customer, in the status the test needs; `placedHoursAgo`
     // places it before the fixture date (`d62f98f`: 30 hours is past the cancellation window).
@@ -1363,11 +1368,16 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
     return ok({ revoked: true }, 200, id === authed.family ? clearCookies() : []);
   }
   if (pathname === `${API}/auth/change-password` && method === 'POST') {
-    if (customer.password !== string(body.currentPassword)) {
+    // Backend `customer-auth.service.ts` changePassword: its schema asks for a `currentPassword`
+    // always; the service checks it only when the account has a password (BC-43: an account a
+    // code made sets its first one here).
+    const parsed = changePasswordSchema.safeParse(body);
+    if (!parsed.success) return invalidBody(parsed.error.issues);
+    if (customer.password !== null && customer.password !== parsed.data.currentPassword) {
       return fail(401, 'INVALID_CREDENTIALS', 'Your current password is incorrect');
     }
-    if (weak(string(body.newPassword), customer.dto)) return weakReply();
-    customer.password = string(body.newPassword);
+    if (weak(parsed.data.newPassword, customer.dto)) return weakReply();
+    customer.password = parsed.data.newPassword;
     for (const refresh of refreshTokens.values()) {
       if (refresh.customerId === customer.dto.id && refresh.family !== authed.family) {
         revokeFamily(refresh.family);
