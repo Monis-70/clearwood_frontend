@@ -139,10 +139,16 @@ const challenges = new Map<string, { code: string; attempts: number }>();
 const challengeKey = (purpose: string, destination: string) =>
   `${purpose}:${destination.trim().toLowerCase()}`;
 
-function verifyCode(destination: string, code: string, purpose: string): Reply | null {
+/** Backend `c2ec7b5`: a wrong code names its field (`code`; `emailCode`/`phoneCode` on a contact change). */
+function verifyCode(
+  destination: string,
+  code: string,
+  purpose: string,
+  field = 'code',
+): Reply | null {
   const key = challengeKey(purpose, destination);
   const challenge = challenges.get(key);
-  if (!challenge) return fail(400, 'OTP_INVALID', 'That code is invalid or has expired');
+  if (!challenge) return fail(400, 'OTP_INVALID', 'That code is invalid or has expired', { field });
   challenge.attempts += 1;
   if (challenge.code === code) {
     challenges.delete(key);
@@ -153,6 +159,7 @@ function verifyCode(destination: string, code: string, purpose: string): Reply |
     return fail(429, 'OTP_ATTEMPTS_EXCEEDED', 'Too many attempts — request a new code');
   }
   return fail(400, 'OTP_INVALID', 'That code is invalid or has expired', {
+    field,
     attemptsRemaining: OTP_MAX_ATTEMPTS - challenge.attempts,
   });
 }
@@ -860,9 +867,10 @@ function weak(password: string, customer: { email?: string | null }) {
     (customer.email ? password.toLowerCase() === customer.email.toLowerCase() : false)
   );
 }
-const weakReply = () =>
+/** Backend `c2ec7b5`: the policy's field is `newPassword` on change and reset, `password` at sign-up. */
+const weakReply = (field: 'password' | 'newPassword') =>
   fail(422, 'VALIDATION_ERROR', 'Password is too common (raw)', {
-    field: 'password',
+    field,
     issues: ['is too common'],
   });
 
@@ -1057,8 +1065,10 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
       ]);
     }
     if (byEmail(email))
-      return fail(409, 'CONFLICT', 'An account with those details already exists');
-    if (weak(password, { email })) return weakReply();
+      return fail(409, 'CONFLICT', 'An account with those details already exists', {
+        field: 'email',
+      });
+    if (weak(password, { email })) return weakReply('password');
     const customer = addCustomer(email, string(body.name).trim(), 'ACTIVE', { password });
     customer.dto.marketingOptIn = body.marketingOptIn === true;
     customer.dto.acceptsWhatsapp = body.acceptsWhatsapp !== false;
@@ -1139,7 +1149,7 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
     const customerId = resetTokens.get(string(body.token));
     const customer = customerId ? customers.get(customerId) : undefined;
     if (!customer) return fail(400, 'TOKEN_INVALID', 'This link is invalid or has expired');
-    if (weak(string(body.newPassword), customer.dto)) return weakReply();
+    if (weak(string(body.newPassword), customer.dto)) return weakReply('newPassword');
     resetTokens.delete(string(body.token));
     customer.password = string(body.newPassword);
     for (const refresh of refreshTokens.values()) {
@@ -1241,10 +1251,10 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
       const emailChanged = Boolean(email) && email !== (customer.dto.email ?? '').toLowerCase();
       const phoneChanged = Boolean(phone) && phone !== customer.dto.phone;
       if (emailChanged && byEmail(email ?? '')) {
-        return fail(409, 'CONFLICT', 'That email address is already in use');
+        return fail(409, 'CONFLICT', 'That email address is already in use', { field: 'email' });
       }
       if (phoneChanged && [...customers.values()].some((other) => other.dto.phone === phone)) {
-        return fail(409, 'CONFLICT', 'That phone number is already in use');
+        return fail(409, 'CONFLICT', 'That phone number is already in use', { field: 'phone' });
       }
       // A-001: a new email or phone number is stored only with a code that was sent to it.
       const proofs = [
@@ -1261,7 +1271,12 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
             { field: proof.field, purpose: 'CONTACT_CHANGE' },
           );
         }
-        const refused = verifyCode(proof.destination, proof.code, 'CONTACT_CHANGE');
+        const refused = verifyCode(
+          proof.destination,
+          proof.code,
+          'CONTACT_CHANGE',
+          proof.field === 'email' ? 'emailCode' : 'phoneCode',
+        );
         if (refused) return refused;
       }
       if (typeof body.name === 'string') customer.dto.name = body.name.trim();
@@ -1295,7 +1310,9 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
         );
       }
       if (customer.password !== input.password) {
-        return fail(401, 'INVALID_CREDENTIALS', 'That password is not right');
+        return fail(401, 'INVALID_CREDENTIALS', 'That password is not right', {
+          field: 'password',
+        });
       }
     } else {
       const destination = (input.destination ?? '').trim().toLowerCase();
@@ -1374,9 +1391,11 @@ async function route(request: IncomingMessage, url: URL): Promise<Reply> {
     const parsed = changePasswordSchema.safeParse(body);
     if (!parsed.success) return invalidBody(parsed.error.issues);
     if (customer.password !== null && customer.password !== parsed.data.currentPassword) {
-      return fail(401, 'INVALID_CREDENTIALS', 'Your current password is incorrect');
+      return fail(401, 'INVALID_CREDENTIALS', 'Your current password is incorrect', {
+        field: 'currentPassword',
+      });
     }
-    if (weak(parsed.data.newPassword, customer.dto)) return weakReply();
+    if (weak(parsed.data.newPassword, customer.dto)) return weakReply('newPassword');
     customer.password = parsed.data.newPassword;
     for (const refresh of refreshTokens.values()) {
       if (refresh.customerId === customer.dto.id && refresh.family !== authed.family) {

@@ -764,6 +764,41 @@ describe('the backend’s Phase 1 answers (Prompt 12B-1: A-001, A-002)', () => {
     expect(forged.headers.get('location')).toBe('/account/profile?problem=invalid');
   });
 
+  it('a refusal about one field is said beside the field the API names (c2ec7b5)', async () => {
+    jar = signedInJar();
+    const answers = [
+      fail(400, 'OTP_INVALID', { field: 'phoneCode', attemptsRemaining: 4 }),
+      fail(409, 'CONFLICT', { field: 'phone' }),
+    ];
+    server.use(
+      http.patch(`${API}/auth/me`, () => answers.shift()),
+      http.post(`${API}/auth/register`, () => fail(409, 'CONFLICT', { field: 'phone' })),
+    );
+    // Both codes asked for: the API says which was wrong.
+    const both = await handleAccountForm(
+      post({
+        email: 'new@example.com',
+        phone: '9123456789',
+        emailCode: '246810',
+        phoneCode: '000000',
+      }),
+      'account',
+      'contact',
+    );
+    expect(both.headers.get('location')).toMatch(/[?&]problem=otp-code&field=phoneCode$/);
+    // A mobile number another account holds: beside the number, in our words (decision 6).
+    const taken = await handleAccountForm(post(profile), 'account', 'profile');
+    expect(taken.headers.get('location')).toBe(
+      '/account/profile?problem=contact-taken&field=phone',
+    );
+    const signUp = await handleAccountForm(
+      post({ name: 'Asha Rao', email: 'asha@example.com', phone: '9123456789', password: SECRET }),
+      'auth',
+      'register',
+    );
+    expect(signUp.headers.get('location')).toBe('/account/register?problem=exists&field=phone');
+  });
+
   it('sends a new code; one sent a moment ago still stands; too many codes are said', async () => {
     jar = signedInJar();
     const answers = [

@@ -108,10 +108,12 @@ test.describe('sign-in and the account without JavaScript', () => {
     await page.getByLabel('Email', { exact: true }).fill(ASHA.email);
     await page.getByLabel('Password', { exact: true }).fill(NEW_PASSWORD);
     await page.getByRole('button', { name: 'Create an account' }).click();
-    await expect(page).toHaveURL(/\/account\/register\?problem=exists$/);
+    // c2ec7b5: the API names the field (the email), so the words stand beside it.
+    await expect(page).toHaveURL(/\/account\/register\?problem=exists&field=email$/);
     await expect(problem(page, 'register')).toHaveText(
       'We couldn’t create an account with those details. If you already have one, please sign in instead.',
     );
+    await expect(page.getByLabel('Email', { exact: true })).toHaveAttribute('aria-invalid', 'true');
     await page.getByLabel('Full name', { exact: true }).fill('Kabir Shah');
     await page
       .getByLabel('Email', { exact: true })

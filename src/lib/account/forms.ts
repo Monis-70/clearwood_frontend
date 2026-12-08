@@ -231,7 +231,9 @@ async function authOutcome(action: string, fields: Fields): Promise<Outcome> {
             field:
               problem === 'password-weak' || problem === 'password-required'
                 ? 'password'
-                : undefined,
+                : problem === 'exists'
+                  ? namedField(error, ['email', 'phone'])
+                  : undefined,
           },
           error,
         );
@@ -356,6 +358,15 @@ const ended = (path: string): Outcome => ({
   setCookies: [],
   problem: 'session-ended',
 });
+
+/**
+ * Backend `c2ec7b5`: a refusal about one field names it (`details.field`, the request's key): a
+ * taken email or mobile number, a wrong code. Only the form's own fields are taken.
+ */
+function namedField<Name extends string>(error: unknown, names: readonly Name[]): Name | undefined {
+  const field = (error as { details?: { field?: unknown } | null } | null)?.details?.field;
+  return names.find((name) => name === field);
+}
 
 /**
  * A-195 (backend `d4b5daa`, 2a470a8): a text the API found too long or too short is said beside
@@ -578,9 +589,14 @@ async function accountOutcome(action: string, fields: Fields): Promise<Outcome> 
           return contactChange(session, body, error);
         }
         const problem = accountProblemOf(error, 'profile');
-        return problem === 'session-ended'
-          ? ended(PAGE.profile)
-          : withLength(fail(PAGE.profile, problem), error);
+        if (problem === 'session-ended') return ended(PAGE.profile);
+        return withLength(
+          {
+            ...fail(PAGE.profile, problem),
+            field: problem === 'contact-taken' ? namedField(error, ['email', 'phone']) : undefined,
+          },
+          error,
+        );
       }
     }
     case 'contact': {
@@ -605,11 +621,15 @@ async function accountOutcome(action: string, fields: Fields): Promise<Outcome> 
       } catch (error) {
         const problem = accountProblemOf(error, 'contact');
         if (problem === 'session-ended') return ended(back);
-        // Which of two codes was wrong the API does not say; with one, it is that one.
+        // `c2ec7b5`: the API names the wrong code (`emailCode`, `phoneCode`); with one asked
+        // for, it is that one.
         const only = step.email && step.phone ? undefined : step.email ? 'emailCode' : 'phoneCode';
         return {
           ...failAt(back, problem === 'unavailable' ? 'contact-change-off' : problem),
-          field: problem === 'otp-code' ? only : undefined,
+          field:
+            problem === 'otp-code'
+              ? (namedField(error, ['emailCode', 'phoneCode']) ?? only)
+              : undefined,
         };
       }
     }
