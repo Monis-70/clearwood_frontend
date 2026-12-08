@@ -10,6 +10,7 @@ import { Checkbox, TextField } from '@/components/ui/field';
 import { ACCOUNT_HOME, safeNext } from '@/lib/account/next';
 import { flagged, resultOf } from '@/lib/account/page';
 import { PASSWORD_RULE } from '@/lib/account/words';
+import { EMAIL_MAX_LENGTH } from '@/lib/forms/field-checks';
 import { ACCOUNT_PATHS } from '@/lib/urls';
 
 export const instant = false;
@@ -59,7 +60,7 @@ export default async function RegisterPage({
           autoCapitalize="none"
           spellCheck={false}
           required
-          maxLength={200}
+          maxLength={EMAIL_MAX_LENGTH}
           {...flagged(result, 'register', 'email')}
         />
         <TextField

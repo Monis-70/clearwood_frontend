@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import { FIELD_WORDS, fieldKindOf, fieldProblem } from './field-checks';
+import { emailSchema } from '@shared/schemas/auth';
+
+import { EMAIL_MAX_LENGTH, FIELD_WORDS, fieldKindOf, fieldProblem } from './field-checks';
 
 const kind = (facts: Partial<Parameters<typeof fieldKindOf>[0]>) =>
   fieldKindOf({ tagName: 'INPUT', type: 'text', name: 'x', autocomplete: null, ...facts });
+
+describe('an email’s length (backend 2a470a8)', () => {
+  it('stops where the API’s email column does: a re-pin that moves it fails here', () => {
+    const email = (length: number) => `${'a'.repeat(length - '@example.com'.length)}@example.com`;
+    expect(emailSchema.safeParse(email(EMAIL_MAX_LENGTH)).success).toBe(true);
+    expect(emailSchema.safeParse(email(EMAIL_MAX_LENGTH + 1)).success).toBe(false);
+  });
+});
 
 describe('a plain form field, checked on blur (14A, UX_AUDIT_12 row 22)', () => {
   it('knows the field from its own attributes', () => {

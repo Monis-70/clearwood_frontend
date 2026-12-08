@@ -18,6 +18,7 @@ import {
 } from '@/lib/api/personal';
 import { isSameOrigin } from '@/lib/cart/forms';
 import { isLive } from '@/lib/data/capabilities';
+import { EMAIL_MAX_LENGTH } from '@/lib/forms/field-checks';
 import { orderCancelPath, orderPath } from '@/lib/urls';
 
 import { contactEmail, contactPhone, contactStepPath, type ContactStep } from './contact';
@@ -126,7 +127,7 @@ const text = (value: string | undefined, min: number, max: number) => {
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const email = (value: string | undefined) => {
   const trimmed = (value ?? '').trim().toLowerCase();
-  return trimmed.length <= 200 && EMAIL.test(trimmed) ? trimmed : null;
+  return trimmed.length <= EMAIL_MAX_LENGTH && EMAIL.test(trimmed) ? trimmed : null;
 };
 const phone = (value: string | undefined) => {
   const digits = (value ?? '').replace(/[\s()-]/g, '').replace(/^\+/, '');

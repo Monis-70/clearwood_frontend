@@ -219,6 +219,21 @@ describe('sign-in (lead decisions 3, 6, 7)', () => {
     expect(resultOf({ problem: 'invalid', field: 'line1' }).field).toBe('line1');
   });
 
+  it('an email longer than the API’s column never reaches it (2a470a8)', async () => {
+    let calls = 0;
+    server.use(
+      http.post(`${API}/auth/register`, () => {
+        calls += 1;
+        return ok({});
+      }),
+    );
+    const long = `${'a'.repeat(180)}@example.com`;
+    const fields = { name: 'Asha Rao', email: long, password: SECRET };
+    const refused = await handleAccountForm(post(fields), 'auth', 'register');
+    expect(refused.headers.get('location')).toBe('/account/register?problem=invalid&field=email');
+    expect(calls).toBe(0);
+  });
+
   it('forgot password gives one answer, whatever the API knows; only when mail is live', async () => {
     let calls = 0;
     server.use(

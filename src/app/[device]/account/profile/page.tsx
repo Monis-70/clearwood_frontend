@@ -11,6 +11,7 @@ import { contactStepOf, contactStepTitle, type ContactStep } from '@/lib/account
 import { accountState, flagged, resultOf, type PageResult } from '@/lib/account/page';
 import { ACCOUNT_PROBLEM } from '@/lib/account/words';
 import { getCapabilities } from '@/lib/data/capabilities';
+import { EMAIL_MAX_LENGTH } from '@/lib/forms/field-checks';
 import { ACCOUNT_PATHS } from '@/lib/urls';
 
 export const instant = false;
@@ -149,7 +150,7 @@ export default async function ProfilePage({
           autoComplete="email"
           autoCapitalize="none"
           spellCheck={false}
-          maxLength={200}
+          maxLength={EMAIL_MAX_LENGTH}
           defaultValue={customer.email ?? ''}
           hint="You sign in with this email."
           {...flagged(result, 'profile', 'email')}

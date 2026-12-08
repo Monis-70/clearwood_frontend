@@ -12,6 +12,7 @@ import { lengthIssueOf } from '@/lib/api/errors';
 import { currentSession, personalRequest, type PersonalSession } from '@/lib/api/personal';
 import { serverGet } from '@/lib/api/server';
 import { isSameOrigin } from '@/lib/cart/forms';
+import { EMAIL_MAX_LENGTH } from '@/lib/forms/field-checks';
 import { CART_PATH, CHECKOUT_PATH, checkoutPath, placedPath } from '@/lib/urls';
 
 import { changedLines, PLACE_KEY, sessionIdOf, tenDigitMobile } from './model';
@@ -84,7 +85,7 @@ async function readFields(request: Request): Promise<Fields | null> {
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const emailOf = (value: string | undefined) => {
   const trimmed = (value ?? '').trim().toLowerCase();
-  return trimmed.length <= 255 && EMAIL.test(trimmed) ? trimmed : null;
+  return trimmed.length <= EMAIL_MAX_LENGTH && EMAIL.test(trimmed) ? trimmed : null;
 };
 const ADDRESS_ID = /^[A-Za-z0-9_-]{1,64}$/;
 

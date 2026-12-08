@@ -9,6 +9,7 @@ import { buttonClasses } from '@/components/ui/button';
 import { TextField } from '@/components/ui/field';
 import { flagged, resultOf } from '@/lib/account/page';
 import { getCapabilities } from '@/lib/data/capabilities';
+import { EMAIL_MAX_LENGTH } from '@/lib/forms/field-checks';
 import { ACCOUNT_PATHS } from '@/lib/urls';
 
 export const instant = false;
@@ -55,7 +56,7 @@ export default async function ForgotPasswordPage({
               autoCapitalize="none"
               spellCheck={false}
               required
-              maxLength={200}
+              maxLength={EMAIL_MAX_LENGTH}
               {...flagged(result, 'forgot', 'email')}
             />
             <button type="submit" className={buttonClasses({ variant: 'primary' })}>

@@ -27,6 +27,7 @@ import { readAddresses } from '@/lib/data/account';
 import { readCart } from '@/lib/data/cart';
 import { readCheckout } from '@/lib/data/checkout';
 import { getSettings, type SiteSettings } from '@/lib/data/settings';
+import { EMAIL_MAX_LENGTH } from '@/lib/forms/field-checks';
 import { CART_PATH, CHECKOUT_PATH } from '@/lib/urls';
 
 /** Per request with the shopper's own session (D50, D58): blocks, never streams. */
@@ -221,7 +222,7 @@ function GuestDetails({
           type="email"
           autoComplete="email"
           required
-          maxLength={255}
+          maxLength={EMAIL_MAX_LENGTH}
           hint="With your order number, it finds your order on Track an order."
           defaultValue={prefill?.contactEmail ?? undefined}
           {...flag('contactEmail')}

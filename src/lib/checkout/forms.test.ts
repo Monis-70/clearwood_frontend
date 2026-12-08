@@ -167,6 +167,24 @@ describe('details (decisions 1 and 2)', () => {
     );
   });
 
+  it('a contact email longer than the API’s column never reaches it (2a470a8)', async () => {
+    let calls = 0;
+    server.use(
+      http.post(`${API}/checkout/init`, () => {
+        calls += 1;
+        return ok({ id: 'sess_x' }, 201);
+      }),
+    );
+    const response = await post('details', {
+      contactEmail: `${'a'.repeat(180)}@example.com`,
+      contactPhone: '9812345678',
+      ...ADDRESS,
+      billingSame: 'on',
+    });
+    expect(response.headers.get('location')).toBe('/checkout?problem=contact&field=contactEmail');
+    expect(calls).toBe(0);
+  });
+
   it('a customer’s new address we cannot deliver to is never added to the book', async () => {
     jar = CUSTOMER;
     let created = false;

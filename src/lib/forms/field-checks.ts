@@ -31,6 +31,12 @@ export function fieldKindOf({ tagName, type, name, autocomplete }: FieldFacts): 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PINCODE = /^[1-9][0-9]{5}$/;
 
+/**
+ * Backend `2a470a8`: every email column holds 191 characters, so the API refuses a longer email
+ * (422 `too_big`). Every email input stops there (`maxLength`), and the servers check it too.
+ */
+export const EMAIL_MAX_LENGTH = 191;
+
 export const FIELD_WORDS = {
   email: {
     missing: 'Please enter your email.',

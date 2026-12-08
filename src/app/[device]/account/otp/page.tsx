@@ -10,6 +10,7 @@ import { NotFoundPage } from '@/components/shell/not-found-content';
 import { ACCOUNT_HOME, safeNext } from '@/lib/account/next';
 import { flagged, resultOf } from '@/lib/account/page';
 import { getCapabilities } from '@/lib/data/capabilities';
+import { EMAIL_MAX_LENGTH } from '@/lib/forms/field-checks';
 import { ACCOUNT_PATHS } from '@/lib/urls';
 
 export const instant = false;
@@ -84,7 +85,7 @@ export default async function OtpPage({ searchParams }: PageProps<'/[device]/acc
             autoCapitalize="none"
             spellCheck={false}
             required
-            maxLength={200}
+            maxLength={EMAIL_MAX_LENGTH}
             {...flagged(result, 'otp', 'destination')}
           />
           <button type="submit" className={buttonClasses({ variant: 'primary' })}>
