@@ -217,14 +217,30 @@ test.describe('what only a message can prove (real stack, the development outbox
     await expect(page.getByLabel('Email', { exact: true })).toHaveValue(moved);
   });
 
-  test('close the account with a code sent to its own email (BC-29)', async ({ page, request }) => {
-    const shopper = await register(request, fresh('close'));
-    await signIn(page, shopper, '/account/security/close');
+  test('close an account a code made with a code sent to its own email (BC-29, BC-43)', async ({
+    page,
+    request,
+  }) => {
+    // BC-43: only an account without a password closes by a code; a code sign-in makes one.
+    const email = fresh('close');
+    await page.getByLabel('Code', { exact: true }).fill(await askForCode(page, request, email));
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.waitForURL((url) => url.pathname === '/account');
+    // The API made this account without a password (customer-auth.service.ts, OTP sign-in).
+    const me = (await (await page.request.get('/api/v1/auth/me')).json()) as {
+      data: { customer: { hasPassword: boolean } };
+    };
+    expect(me.data.customer.hasPassword).toBe(false);
+    await page.goto('/account/security/close');
+    await expect(page.getByLabel('Your password', { exact: true })).toHaveCount(0);
+    await expect(page.locator('[data-close-code]')).toHaveText(
+      `Your account has no password, so we’ll confirm it’s you with a code sent to ${email}.`,
+    );
     await page.getByRole('button', { name: 'Send me a code' }).click();
     await expect(notice(page)).toHaveText(
-      `We’ve sent a code to ${shopper.email}. Enter it below to close your account.`,
+      `We’ve sent a code to ${email}. Enter it below to close your account.`,
     );
-    const code = await latest(request, shopper.email, 'code');
+    const code = await latest(request, email, 'code');
     expect(await axe(page)).toEqual([]);
     // 13A (D79, finding 1): a new code asked for at once is refused (OTP_RESEND_TOO_SOON, the
     // first still stands), and the code step stays, so the first code can be typed in.
@@ -237,5 +253,43 @@ test.describe('what only a message can prove (real stack, the development outbox
     await page.waitForURL((url) => url.pathname === '/account/closed');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your account is closed');
     expect((await page.request.get('/api/v1/auth/me')).status()).toBe(401);
+  });
+
+  test('an account a code made sets its first password, which then signs in (BC-43)', async ({
+    page,
+    request,
+  }) => {
+    const email = fresh('setpw');
+    await page.getByLabel('Code', { exact: true }).fill(await askForCode(page, request, email));
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.waitForURL((url) => url.pathname === '/account');
+    await page.goto('/account/security');
+    const section = page.locator('[data-password-section]');
+    await expect(section.getByRole('heading', { level: 2 })).toHaveText('Set a password');
+    await expect(page.getByLabel('Current password', { exact: true })).toHaveCount(0);
+    const password = `Outbox-${randomUUID().slice(0, 12)}`;
+    await page.getByLabel('New password', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Set password' }).click();
+    // The API's schema asks for a current password; for an account without one it reads none.
+    await expect(notice(page)).toHaveText(
+      'Your password is set. You’re now signed out on your other devices.',
+    );
+    await expect(section.getByRole('heading', { level: 2 })).toHaveText('Change your password');
+    const login = await request.post(`${SITE}/api/v1/auth/login`, {
+      data: { identifier: email, password },
+    });
+    expect(login.status()).toBe(200);
+  });
+
+  test('an account with a password closes with it: no code is offered (BC-43)', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await register(request, fresh('haspw'));
+    await signIn(page, shopper, '/account/security/close');
+    await expect(page.getByLabel('Your password', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Send me a code' })).toHaveCount(0);
+    await page.goto('/account/security/close?step=code');
+    await expect(page.getByLabel('Code', { exact: true })).toHaveCount(0);
   });
 });

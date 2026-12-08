@@ -66,6 +66,35 @@ test.describe('sign-in and the account (real stack)', () => {
     expect((await page.request.get('/account/otp')).status()).toBe(404);
   });
 
+  test('a taken email at sign-up is marked from the API’s own field; emails hold 191 characters (c2ec7b5, 2a470a8)', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await registerCustomer(request);
+    await page.goto('/account/register');
+    const email = page.getByLabel('Email', { exact: true });
+    await expect(email).toHaveAttribute('maxlength', '191');
+    await page.getByLabel('Full name', { exact: true }).fill('Rohan Again');
+    await email.fill(shopper.email);
+    await page
+      .getByLabel('Password', { exact: true })
+      .fill(`Real-${randomUUID().slice(0, 12)}-Sal`);
+    await page.getByRole('button', { name: 'Create an account' }).click();
+    await expect(page.locator('#register-problem')).toHaveText(
+      'We couldn’t create an account with those details. If you already have one, please sign in instead.',
+    );
+    await expect(email).toHaveAttribute('aria-invalid', 'true');
+    // The real API's 409 names the field; the page marks it (one `details.field`, A5).
+    const refused = await request.post(`${SITE}/api/v1/auth/register`, {
+      data: { name: 'Rohan Again', email: shopper.email, password: shopper.password },
+    });
+    expect(refused.status()).toBe(409);
+    expect(
+      ((await refused.json()) as { error: { details: { field?: string } | null } }).error.details
+        ?.field,
+    ).toBe('email');
+  });
+
   test('a customer of its own: sign in, profile, an address with the API’s autofill, the trap, sign out', async ({
     page,
     context,

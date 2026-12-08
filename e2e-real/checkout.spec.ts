@@ -24,6 +24,16 @@ const SITE = 'http://localhost:3101';
 const COD_CAP_PAISE = 5_000_000;
 const REVIEW = /\/checkout\/([A-Za-z0-9_-]+)$/;
 const PLACED = /\/checkout\/[A-Za-z0-9_-]+\/placed\?order=[^&]+$/;
+/** The storefront's "5 Oct 2026, 3:04 pm" in IST (`formatDateTime`, src/lib/format). */
+const inIst = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+});
 
 const axe = async (page: Page) =>
   (
@@ -212,6 +222,16 @@ test.describe('checkout and orders (real stack)', () => {
       await page.goto('/account/orders');
       await expect(page.locator(`[data-order="${number}"]`)).toBeVisible();
       await page.goto(`/account/orders/${encodeURIComponent(number)}`);
+      // A-037 (backend `d62f98f`, 13B): until when the API lets the shopper cancel, in IST.
+      const until = (
+        (await (
+          await page.request.get(`/api/v1/me/orders/${encodeURIComponent(number)}`)
+        ).json()) as { data: { cancellableUntil: string | null } }
+      ).data.cancellableUntil;
+      expect(until, 'a confirmed order inside the window has an end').not.toBeNull();
+      await expect(page.locator('[data-cancel-until]')).toHaveText(
+        `You can cancel until ${inIst.format(new Date(until as string))}`,
+      );
       // BC-9: the API says a confirmed order can be cancelled, so the page offers it.
       await page.getByRole('link', { name: 'Cancel order', exact: true }).click();
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Cancel order ${number}`);
