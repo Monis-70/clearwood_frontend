@@ -265,6 +265,8 @@ function methodsOf(checkout: Checkout, amountPaise: number): CheckoutPaymentMeth
         : amountPaise > COD_MAX_PAISE
           ? ['LIMIT', 'This order is too large for cash on delivery']
           : null;
+  // Phase 3 (`d62f98f`): each method's fee and the total when paid that way. The fake charges no
+  // cash-on-delivery fee (lead decision L2: nothing is built for cash on delivery).
   return [
     {
       provider: 'RAZORPAY',
@@ -272,6 +274,8 @@ function methodsOf(checkout: Checkout, amountPaise: number): CheckoutPaymentMeth
       isAvailable: true,
       unavailableReason: null,
       unavailableCode: null,
+      feePaise: 0,
+      grandTotalPaise: amountPaise,
     },
     {
       provider: 'COD',
@@ -279,6 +283,8 @@ function methodsOf(checkout: Checkout, amountPaise: number): CheckoutPaymentMeth
       isAvailable: refusal === null,
       unavailableReason: refusal?.[1] ?? null,
       unavailableCode: refusal?.[0] ?? null,
+      feePaise: 0,
+      grandTotalPaise: amountPaise,
     },
   ];
 }
@@ -306,6 +312,8 @@ function toDto(checkout: Checkout): CheckoutSessionDto {
     orderNumber: checkout.orderNumber,
     contactEmail: checkout.contactEmail,
     contactPhone: checkout.contactPhone,
+    // Phase 3 (`ec1bd75`): carried for its shape only; the fake asks no number to be confirmed.
+    contactPhoneVerified: false,
     // BC-36 (`795eb82`): the shopper's note, from init, PATCH or place.
     customerNote: checkout.note,
     shippingAddress: checkout.shipping,

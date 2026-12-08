@@ -100,6 +100,10 @@ function addCustomer(
       avatarMediaId: null,
       referralCode: null,
       createdAt: NOW,
+      // BC-43 (backend `66d7056`): false for an account a one-time code made, until it sets one.
+      get hasPassword() {
+        return customer.password !== null;
+      },
     },
     password: FIXTURE_PASSWORD,
     locked: false,
@@ -283,16 +287,38 @@ const CANCEL_BLOCKED: Record<OrderDto['status'], OrderDto['cancelBlockedReason']
   EXPIRED: 'EXPIRED',
 };
 
+/**
+ * Backend `d62f98f` (A-037): a shopper may cancel a CONFIRMED or PROCESSING order until `placedAt`
+ * plus the payment settings' window (24 hours by default); PENDING_PAYMENT is not bound by it. The
+ * fake's clock is its fixture date (`NOW`), so an order placed at `NOW` stays inside the window on
+ * any day the suite runs, and one placed 30 hours before it is always past it.
+ */
+const CANCELLATION_WINDOW_MS = 24 * 60 * 60 * 1000;
+const WINDOW_CLOSED_MESSAGE =
+  'Orders can be cancelled online within 24 hours of being placed, and this one is past that. Contact us and we will help.';
+
 export function cancelFlags(
   status: OrderDto['status'],
   fulfillmentStatus: OrderDto['fulfillmentStatus'],
-): Pick<OrderDto, 'cancellable' | 'cancelBlockedReason'> {
+  placedAt: string | null = null,
+): Pick<OrderDto, 'cancellable' | 'cancelBlockedReason' | 'cancellableUntil'> {
   const blocked = CANCEL_BLOCKED[status] ?? null;
-  if (blocked) return { cancellable: false, cancelBlockedReason: blocked };
+  if (blocked) return { cancellable: false, cancelBlockedReason: blocked, cancellableUntil: null };
   if (fulfillmentStatus === 'PARTIALLY_FULFILLED' || fulfillmentStatus === 'FULFILLED') {
-    return { cancellable: false, cancelBlockedReason: 'DISPATCHED' };
+    return { cancellable: false, cancelBlockedReason: 'DISPATCHED', cancellableUntil: null };
   }
-  return { cancellable: true, cancelBlockedReason: null };
+  if ((status === 'CONFIRMED' || status === 'PROCESSING') && placedAt) {
+    const until = Date.parse(placedAt) + CANCELLATION_WINDOW_MS;
+    if (Date.parse(NOW) > until) {
+      return { cancellable: false, cancelBlockedReason: 'WINDOW_CLOSED', cancellableUntil: null };
+    }
+    return {
+      cancellable: true,
+      cancelBlockedReason: null,
+      cancellableUntil: new Date(until).toISOString(),
+    };
+  }
+  return { cancellable: true, cancelBlockedReason: null, cancellableUntil: null };
 }
 
 /** An order's move to a new status, with its timeline row and the cancel rule asked again. */
@@ -314,7 +340,7 @@ function moveOrder(
   });
   order.dto.status = status;
   order.dto.version += 1;
-  Object.assign(order.dto, cancelFlags(status, order.dto.fulfillmentStatus));
+  Object.assign(order.dto, cancelFlags(status, order.dto.fulfillmentStatus, order.dto.placedAt));
 }
 
 /**
@@ -346,9 +372,15 @@ function cancelOrder(customer: Customer, raw: string, body: Record<string, unkno
   const { cancellable, cancelBlockedReason } = cancelFlags(
     order.dto.status,
     order.dto.fulfillmentStatus,
+    order.dto.placedAt,
   );
   if (!cancellable) {
-    return fail(409, 'ORDER_NOT_CANCELLABLE', 'This order can no longer be cancelled online', {
+    // `d62f98f`: past the window, the API's own message names it (window 0 has its own words).
+    const message =
+      cancelBlockedReason === 'WINDOW_CLOSED'
+        ? WINDOW_CLOSED_MESSAGE
+        : 'This order can no longer be cancelled online';
+    return fail(409, 'ORDER_NOT_CANCELLABLE', message, {
       status: order.dto.status,
       reason: cancelBlockedReason,
       cancellable: Object.keys(CANCEL_BLOCKED).filter(
@@ -378,7 +410,7 @@ function addOrder(
     status,
     paymentStatus: status === 'CANCELLED' ? 'REFUNDED' : 'CAPTURED',
     fulfillmentStatus,
-    ...cancelFlags(status, fulfillmentStatus),
+    ...cancelFlags(status, fulfillmentStatus, placedAt),
     channel: 'WEB',
     currency: 'INR',
     isGuest: false,
@@ -427,6 +459,8 @@ function addOrder(
     confirmedAt: placedAt,
     cancelledAt: status === 'CANCELLED' ? placedAt : null,
     cancelReason: null,
+    // Phase 3 (`db9723e`): where a refund is; the fake never refunds (Prompt 15's words).
+    refund: null,
     expiresAt: null,
     createdAt: placedAt,
     version: 0,
@@ -565,7 +599,7 @@ export function placeFakeOrder(input: {
     status: 'CONFIRMED',
     paymentStatus: 'PENDING',
     fulfillmentStatus: 'UNFULFILLED',
-    ...cancelFlags('CONFIRMED', 'UNFULFILLED'),
+    ...cancelFlags('CONFIRMED', 'UNFULFILLED', placedAt),
     channel: 'WEB',
     currency: 'INR',
     isGuest: input.customerId === null,
@@ -606,6 +640,7 @@ export function placeFakeOrder(input: {
     confirmedAt: placedAt,
     cancelledAt: null,
     cancelReason: null,
+    refund: null,
     expiresAt: null,
     createdAt: placedAt,
     version: 0,
@@ -932,15 +967,17 @@ function control(body: Record<string, unknown>): Reply {
   }
   if (!customer) return fail(404, 'NOT_FOUND', 'No such fixture customer');
   if (isRecord(body.addOrder)) {
-    // BC-9: an order of this test's own customer, in the status the test needs.
-    const { number, status } = body.addOrder;
+    // BC-9: an order of this test's own customer, in the status the test needs; `placedHoursAgo`
+    // places it before the fixture date (`d62f98f`: 30 hours is past the cancellation window).
+    const { number, status, placedHoursAgo } = body.addOrder;
     if (typeof number !== 'string' || typeof status !== 'string' || orders.has(number)) {
       return fail(409, 'CONFLICT', 'That fixture order exists already, or is not one');
     }
+    const hours = typeof placedHoursAgo === 'number' ? placedHoursAgo : 0;
     addOrder(
       number,
       status as OrderDto['status'],
-      NOW,
+      new Date(Date.parse(NOW) - hours * 60 * 60 * 1000).toISOString(),
       [item(1, 'Fixture lounge chair', 18_999_00, 1)],
       customer,
     );
