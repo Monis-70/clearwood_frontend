@@ -24,10 +24,10 @@ backend's main checkout clean at `4ef517f` = its `origin/main` (Phase 3); `check
 | A2 money (A-076, L3) | done (D94) | `8419f35` |
 | A3 the order page: cancellation window (L4) and documents (L6) | done (D95; L6 to 13C, D97) | `2e91a79` |
 | A4 BC-43 `hasPassword` (L5) | done (D96) | `0529bf7` |
-| A5 the Phases 4 – 5 rows the pin includes (L1) | done (D98) | `3c70b2d` `9a82a43` `3563423` `885524e` `3ee0158` `9a46e34` |
+| A5 the Phases 4 – 5 rows the pin includes (L1) | done (D98) | `3c70b2d` `9a82a43` `3563423` `885524e` `3ee0158` `9a46e34`; `41332c3` (the shipment e2e's words, found by the gate) |
 | A6 e2e:real (Phase 3's assertions; the close tests) | done (run in the gate) | `754ca95` |
-| A7 Part A's docs | done | this commit |
-| Part A gates (verify, e2e ×3) and push sequence | in progress | |
+| A7 Part A's docs | done | `1493bce` |
+| Part A gates (verify, e2e ×3) and push sequence | done: gated HEAD `41332c3`; pushed `8283cd0..41332c3` (04:44) | see the 13B entry below |
 | B1 reference round 2 | pending | |
 | B2 the design audit (`docs/DESIGN_AUDIT_14C.md`) | pending | |
 | B3 directions A, B and C | pending | |
@@ -36,6 +36,42 @@ backend's main checkout clean at `4ef517f` = its `origin/main` (Phase 3); `check
 | B6 the proof on the final code | pending | |
 | B7 Part B's docs | pending | |
 | Part B gates and the final push | pending | |
+
+---
+
+## 2026-12-09 — Prompt 13B (Part A of the 13B/14C brief: catch up with the backend, no cash on delivery)
+
+**Complete and pushed** (`8283cd0..41332c3`). Re-scoped by the owner's decision of 2026-12-09
+(online payment only, D93). Run beside the backend's Phases 4 – 5 and the admin's pass 5 under
+the lead's STACK and HEAVY locks; the backend and the admin read-only.
+
+* **The pin**: backend `07d3c2e` (`0a938d2`, D92): Phase 3 and the Part A of Phases 4 – 5.
+* **Built**: A1 the fake at the pin; A2 money per GST head (D94); A3 the cancellation window
+  (D95); A4 `hasPassword`: "Set a password" and closing by it (D96); A5 the rows `d4b5daa`,
+  `2a470a8`, `c2ec7b5`, `b5bd676`'s address part, `774208c`, `87d80ed` (D98); A6 their real-stack
+  proofs; A7 the glossary, D92 – D99 and the drafts. L6's credit notes and `ed85169`'s words go to
+  13C (D97, D98).
+* **Gates on the gated HEAD `41332c3`** (under HEAVY): `npm run verify` green (606 unit tests, all
+  gates, the build, the bundle report); `npm run e2e` (fake API, 2 workers) 333 passed three
+  times in a row (5.9, 5.8 and 6.0 min). The first attempt's pass found the shipment e2e still
+  expecting the general words for the API's own 503 (my defect, fixed in `41332c3`).
+* **The real-stack hold** (STACK and HEAVY, 04:27 – 04:45): `check-local-api.ps1 -Port 7181` OK,
+  serving `07d3c2e` = the backend's `origin/main` = the pin; `contracts:check` and
+  `--against-backend` OK (no row after the pin); `fake:fidelity` against :7181 **51 steps, 0
+  differences**; `npm run e2e:real` **54 passed** (the window line equals the API's
+  `cancellableUntil`; a code-made account sets a first password and closes by a code; a password
+  account is offered no code; a taken email marked from `details.field`); `npm run e2e:dev` **6
+  passed**, nothing logged; **D81's per-shopper proof passed** on a second API on :7187 (with the
+  address A was limited after 3 and B still answered; without it B was refused too), its scratch
+  database dropped and its uploads deleted. One server-side Node warning in e2e:real's log
+  (`MaxListenersExceededWarning` on the standalone server's gzip under parallel requests), not a
+  page console message.
+* **JS per route** (gzip, against 14A): unchanged everywhere: `/` 146.7, the product page 149.8,
+  `/cart` 150.7, the review 145.2, the confirmation 144.8, `/account` 144.7, the cancel page
+  147.0, Security and the close page 147.8.
+* **Asks for the lead** (named in words, D78): the cancellation-window ask (D95), the
+  first-password ask (D96), the credit-note ask (D97); the lock helper's machine-wide activity
+  scan (D99).
 
 ---
 
