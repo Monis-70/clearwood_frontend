@@ -63,9 +63,11 @@
 ### 2 · Shop by category  *(`Category circles`)*
 
 * Title: "Shop by room" or "Shop by category".
-* Categories: pick **6–10** root categories in the order you want them read. Do not add all 14 —
-  the rail becomes a scroll of shapes.
-* Show labels: **on** (labels are how the rail is usable without images).
+* Categories: pick **4 or 8** root categories (four fill a desktop row, two a phone's) in the
+  order you want them read; any count still fills its rows (14C: one, two and three widen to fill,
+  five ends three and two), but do not add all 14.
+* Show labels: **on**. The names hide only when **every** category has a picture; a category
+  without one gets a quiet panel with its initial and its name below, like the others (14C).
 * Note: the circles use each category's **icon image**, which **cannot be set in the admin today**
   and needs **BC-3** to render at all. Until then the storefront renders typographic tiles with the
   category name — which is why the labels matter.
@@ -74,7 +76,8 @@
 
 * **4 items** (the block allows 8; four fits one row at every width).
 * Title ≤ 5 words, subtitle ≤ 12 words each.
-* Icon: a simple 1 : 1 line mark, 1.5 px stroke, ≥ 160 px.
+* Icon: a simple 1 : 1 line mark, 1.5 px stroke, ≥ 160 px — **for every item or for none**: the
+  strip shows icons only when all of them have one (14C), otherwise a walnut line above each.
 * Say only what is true and checkable: in-house manufacturing, made to order, solid wood, warranty
   period. **Do not restate the seeded "25,000+ homes furnished since 2009" line unless it is
   verified** — it came from the seed, not from the business.
@@ -95,6 +98,10 @@
 * Headline: the promise in ≤ 8 words. Body: ≤ 120 words — the storefront caps the measure at 68
   characters, so long paragraphs simply become tall.
 * CTA: "How we build" → `/about-us` (**the slug is `about-us`, not `/about`**).
+* **The espresso band (14C)**: in the block's settings, set **CSS class** to `band-dark`. The block
+  is then drawn on the deep espresso band, light words on dark, the one dark band the page may have
+  (if two blocks ask for it, the first wins). Use it for this story block only. It also works on
+  `Rich text`, `Testimonials`, `USP strip` and `Split banner`.
 
 ### 6 · Services and rooms  *(`Split banner`, then `Lead form`)*
 
@@ -133,7 +140,8 @@
 
 ### 10 · Testimonials  *(`Testimonials`)*
 
-* Title "What our customers say"; Featured only **on**; Limit **6**.
+* Title "What our customers say"; Featured only **on**; Limit **3 or 6** (three to a desktop row;
+  any count fills its rows since 14C, a single quote spans the row).
 * **Only publish testimonials the owner can stand behind.** The 8 seeded ones were written for the
   demo; confirm or replace them in Content › Testimonials first.
 
@@ -157,6 +165,11 @@
 Only during a real, dated campaign. It needs a collection, a headline and an end date. The
 storefront shows the countdown visually but announces the **end time** to assistive technology —
 so write a headline that still makes sense without the ticking numbers.
+
+### Rich text and content pages: headings (F11)
+
+The page already has its title as its one main heading. Start the words you write with
+**Heading 2**, then Heading 3 under it, never skipping a level (UX_AUDIT_14 F11).
 
 ### Do not use
 
@@ -213,3 +226,23 @@ Exactly this, and nothing more (see `PAGE_BLUEPRINTS.md` §3b):
 Testimonials and stores are **not** in the fallback until the owner confirms they are real.
 In production today, with no products, steps 4 and 5 render nothing — so the page is short and
 honest rather than padded.
+
+---
+
+## 5. Colours for the announcement bar and banners (14C)
+
+The announcement bar and the banners take a background and a text colour typed in the admin. Pick
+**only these pairs**: they are the shop's own palette (direction A, `docs/design/DIRECTIONS.md`)
+and each passes WCAG AA for its words. A colour outside them (14A's capture showed a navy bar)
+makes the shop look like two shops; the storefront will still refuse a text colour that cannot be
+read, but it cannot make a foreign colour belong.
+
+| Use | Background | Text | Contrast |
+| --- | --- | --- | --- |
+| The quiet default (most announcements) | `#F2ECE3` cream | `#1E1A16` ink | 14.7 : 1 |
+| A firm notice (holidays, delivery changes) | `#1E1A16` ink | `#FAF7F2` ivory | 16.2 : 1 |
+| The workshop's voice (stories, launches) | `#2A211B` espresso | `#F5EFE6` | 13.8 : 1 |
+| An offer or a call to act (sparingly) | `#8F4A2B` clay | `#FFFFFF` white | 6.6 : 1 |
+| A warm aside | `#8A5A3B` walnut | `#FFFFFF` white | 5.8 : 1 |
+
+Ask (for the admin, 14C L17): the colour pickers should offer exactly these as presets.

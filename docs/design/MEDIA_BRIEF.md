@@ -13,6 +13,10 @@
 > The storefront's card frame is **1 : 1** (DECISIONS D1). Supplying **square PRIMARY images** is
 > therefore not a preference — it is what makes the 640 px rendition fill the frame instead of
 > letter-boxing to ~426 px of usable height.
+>
+> **14C (2026-12-09)**: the shapes below were updated for the design pass (the gallery's own
+> proportions, the drawing's size, wide tiles, the hero's control corner, the listing banner, the
+> espresso band). The same list in plain words, in the order to shoot it, is `SHOT_LIST.md`.
 
 ---
 
@@ -37,15 +41,15 @@ no visible screens, no third-party logos). Styling: one or two natural objects a
 
 ## 2. Product imagery
 
-The card frame is 1 : 1 and the PDP gallery frame is 4 : 3.
+The card frame is 1 : 1. Since 14C the product page's gallery takes **each piece's own proportions** (its first photo's, held between 4 : 5 and 3 : 2): shoot every photo of one piece at one ratio, upright pieces (shelves, wardrobes, lamps) upright, wide ones (sofas, beds) wide.
 
 | Role | Ratio | Minimum | Recommended | Framing | Required? |
 | --- | --- | --- | --- | --- | --- |
 | **PRIMARY** | **1 : 1 (square)** | 1024 × 1024 | **2400 × 2400** | The whole piece, straight-on or a shallow 3/4, centred, **≥ 10 % clear margin** on all four sides. Cut-out on a flat ivory/cream sweep, or a clean studio set with an even backdrop | **Yes, every product** |
 | **HOVER** | 1 : 1 | 1024 × 1024 | 2400 × 2400 | The *same piece* from a second angle, or in a room. Same scale and horizon as PRIMARY so the crossfade does not jump | Strongly recommended (renders after **BC-2**) |
-| **GALLERY** | 4 : 3 landscape | 1365 × 1024 | 3200 × 2400 | 3–6 per product: front, 3/4, back, a detail of the joint or stitching, the underside/legs, and one at human scale | 3 minimum |
+| **GALLERY** | the piece's own: 3 : 2 or 4 : 3 for wide pieces, 4 : 5 or 3 : 4 for upright ones (one ratio per piece) | 1365 px on the long edge | 3200 px on the long edge | 3–6 per product: front, 3/4, back, a detail of the joint or stitching, the underside/legs, and one at human scale | 3 minimum |
 | **LIFESTYLE** | 4 : 3 landscape (plus one 4 : 5 portrait for mobile) | 1365 × 1024 | 3200 × 2400 | The piece in a real Indian room, natural daylight. Shows scale and proportion | 1 per hero product |
-| **DIMENSION_SHEET** | 4 : 3 | 1365 × 1024 | 2400 × 1800 | A clean line drawing on white: width, depth, height, seat height, arm height, in **mm**. Text ≥ 24 px at 2400 px wide. It must be readable at 300 px tall | 1 per product |
+| **DIMENSION_SHEET** | 4 : 3 | 1365 × 1024 | 2400 × 1800 | A clean line drawing on white: width, depth, height, seat height, arm height, in **mm**. Text ≥ 24 px at 2400 px wide. Since 14C it is shown **at most 384 px wide** beside the measurements and opens full size on a tap, so it must be readable at 384 px wide | 1 per product |
 | **THREE_SIXTY** | 1 : 1 | 1024 × 1024 | — | Rendered as a still image (there is no 360 viewer) — treat it as an extra GALLERY frame | Optional |
 | **VIDEO** | 16 : 9 | — | 1920 × 1080 | A short clip. It plays with native controls and **has no poster frame**, so its first frame must be presentable | Optional |
 
@@ -71,19 +75,19 @@ product image.
 
 | Slot | Ratio | Minimum | Recommended | Framing / safe area | Where it is uploaded |
 | --- | --- | --- | --- | --- | --- |
-| **Hero slide — desktop** | **16 : 9** | 1920 × 1080 | **3200 × 1800** | Keep the **left 46 %** free of detail: the headline and CTAs sit there behind a scrim. Horizon low, one hero piece | Content › Pages → the HOME page → `Hero slider` block → *Image* |
+| **Hero slide — desktop** | **16 : 9** | 1920 × 1080 | **3200 × 1800** | Keep the **left 46 %** free of detail: the headline and CTAs sit there behind a scrim. Since 14C the slider's controls sit in a small pill at the **bottom-right corner** from 768: keep that corner calm too. Horizon low, one hero piece | Content › Pages → the HOME page → `Hero slider` block → *Image* |
 | **Hero slide — mobile** | **4 : 5** | 1080 × 1350 | 1600 × 2000 | The same scene recomposed vertically; keep the **bottom 40 %** clear for text | same block → *Mobile image* |
-| **Category / collection banner** | **24 : 7** (very wide) | 2000 × 583 | 2880 × 840 | A room or material texture. Nothing important in the outer 12 % (it is cropped at narrow widths). The category name is overlaid | Content › Banners (`CATEGORY_TOP`) — **after BC-3**. The category's *own* banner has **no admin field yet** |
-| **Category / room tile** | **4 : 5** portrait | 800 × 1000 | 1600 × 2000 | One representative piece, centred, generous margin, plain ivory or a corner of a room | Content › Pages → `Category circles` block *(the category's own icon has no admin field yet)* |
+| **Category / collection banner** | **24 : 7** (very wide) | 2000 × 583 | 2880 × 840 | A room or material texture. Nothing important in the outer 12 % (it is cropped at narrow widths). Since 14C it is shown **above** the header panel (at most 288 px tall on desktop, 200 px on phones) and the category name is no longer laid over it, so the whole picture can be busy | Content › Banners (`CATEGORY_TOP`) — **after BC-3**. The category's *own* banner has **no admin field yet** |
+| **Category / room tile** | **4 : 5** portrait | 800 × 1000 | 1600 × 2000 | One representative piece, centred, generous margin, plain ivory or a corner of a room. Since 14C a tile that spans a row is cropped from the centre to 4 : 3 (from 480 px wide) or 21 : 9 (from 768 px), so keep the piece in the middle third | Content › Pages → `Category circles` block *(the category's own icon has no admin field yet)* |
 | **Collection banner** | 24 : 7 | 2000 × 583 | 2880 × 840 | As the category banner | Catalog › Collections — **no media field exists today** |
-| **`Image with text` story image** | **3 : 2** | 1200 × 800 | 2400 × 1600 | Workshop, hands, material, a maker at work. This is where "made in our own workshop" is proved | Content › Pages → `Image with text` block → *Image* |
+| **`Image with text` story image** | **3 : 2** | 1200 × 800 | 2400 × 1600 | Workshop, hands, material, a maker at work. This is where "made in our own workshop" is proved. Give the block the CSS class `band-dark` and it sits on the espresso band (HOME_CMS_RECIPE §1.5): a warm, well-lit photograph reads best there | Content › Pages → `Image with text` block → *Image* |
 | **`Split banner` panel** | 3 : 2 | 1200 × 800 | 2400 × 1600 | Two panels that read as a pair: same light, same distance | Content › Pages → `Split banner` block |
 | **`Full-width banner`** | 24 : 7 desktop, 4 : 5 mobile | 2000 × 583 / 1080 × 1350 | 2880 × 840 / 1600 × 2000 | Headline overlaid; keep the left third calm | Content › Pages → `Full-width banner` (it has both *Image* and *Mobile image*) |
 | **USP / trust icon** | **1 : 1** | 160 × 160 | 400 × 400 | A simple line mark on a transparent or ivory background, 1.5 px stroke to match lucide. Not a photograph | Content › Pages → `USP strip` / `Trust badges` block → per item |
 | **Testimonial avatar** | **1 : 1** | 200 × 200 | 600 × 600 | Head and shoulders, eyes on the upper third, natural light | Content › Testimonials → the testimonial dialog → *Avatar* |
 | **Store photo** | **3 : 2** | 1200 × 800 | 2400 × 1600 | The shopfront or the workshop floor, daylight, no people's faces without consent | Content › Stores → the store dialog → *Photo IDs* (a raw media-ID field today) — renders **after BC-3** |
 | **Footer image panel** | 3 : 2 | 1200 × 800 | 2400 × 1600 | A quiet workshop or material shot; it sits above the footer columns | Content › Banners (`FOOTER`) — renders **after BC-3** |
-| **`Instagram grid` item** | 1 : 1 | 800 × 800 | 1200 × 1200 | Curated, uploaded — it is **not** fetched live from Instagram | Content › Pages → `Instagram grid` block |
+| **`Instagram grid` item** | 1 : 1 | 800 × 800 | 1200 × 1200 | Curated, uploaded — it is **not** fetched live from Instagram. A tile that spans a row (one, two or three items) is cropped from the centre to 4 : 3 or 21 : 9 | Content › Pages → `Instagram grid` block |
 | **Video poster** | 16 : 9 | 1280 × 720 | 1920 × 1080 | The frame the click-to-play facade shows | Content › Pages → `Video` block → *Poster image* |
 | **Default sharing (OG) image** | 1.91 : 1 | 1200 × 630 | 1200 × 630 | Wordmark + one hero piece; readable at 300 px wide | Content › Site settings → **Default sharing image** (settable today; renders **after BC-3**) |
 | **Per-page OG image** | 1.91 : 1 | 1200 × 630 | 1200 × 630 | as above | Content › Pages → page settings → *Social image* |
