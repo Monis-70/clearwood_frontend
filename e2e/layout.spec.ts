@@ -41,3 +41,15 @@ test.describe('one grid (14C B4, outcome 2)', () => {
     });
   }
 });
+
+test.describe('card rows without dead space (14C B4, outcome 6)', () => {
+  for (const path of ['/fixture-seating', '/products', '/search?q=fixture']) {
+    for (const tag of ['', ' @mobile']) {
+      test(`${path}: no more than the row gap between card rows${tag}`, async ({ page }) => {
+        await page.goto(path);
+        const layout = await page.evaluate(layoutAudit);
+        expect(layout?.dead).toEqual([]);
+      });
+    }
+  }
+});

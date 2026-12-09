@@ -175,7 +175,13 @@ export function layoutAudit() {
       rows.set(key, [...(rows.get(key) ?? []), card]);
     }
     const tops = [...rows.keys()].sort((a, b) => a - b);
-    const gap = parseFloat(getComputedStyle(grid).rowGap) || 0;
+    // The designed row gap: the grid's own, or the rhythm token when the gap is the cards'
+    // bottom padding (14C: a grid `row-gap` also opens between each card's subgrid rows).
+    const gridStyle = getComputedStyle(grid);
+    const gap = Math.max(
+      parseFloat(gridStyle.rowGap) || 0,
+      parseFloat(gridStyle.getPropertyValue('--cw-grid-row-gap')) || 0,
+    );
     let worst = 0;
     for (let index = 0; index + 1 < tops.length; index += 1) {
       const row = rows.get(tops[index] as number) ?? [];

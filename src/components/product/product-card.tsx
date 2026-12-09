@@ -118,8 +118,9 @@ function Swatch({ swatch }: { swatch: ProductSwatchDto }) {
 
 /**
  * Card v2 (03B T3, §5.7, D1): six rows in a fixed order — image (1:1, 14 px radius), eyebrow,
- * name (two lines reserved), price (one line), status (one line), swatches (one 20 px row) —
- * shared across a grid or rail row through subgrid. Density follows the card's own width:
+ * name (up to two lines), price (one line), status (one line), swatches (one 20 px row) —
+ * shared across a grid or rail row through subgrid, so each row is as tall as its tallest card
+ * needs and no more (14C: no reserved line left empty). Density follows the card's own width:
  * under 168 px no eyebrow or swatches, under 240 px no compare-at. One link, named by the
  * product name. No ratings (the count is 0). The wishlist heart (Prompt 09) sits over the photo,
  * outside the link, and only shows with JavaScript.
@@ -225,9 +226,9 @@ export function ProductCard({
         </div>
       </Link>
       <HeartButton productId={card.id} name={card.name} />
-      <div className="@container min-w-0 pt-2">
+      <div className="@container min-w-0">
         {swatches.length > 0 ? (
-          <ul aria-label="Colours" className="cw-swatches">
+          <ul aria-label="Colours" className="mt-2 cw-swatches">
             {swatches.map((swatch) => (
               <Swatch key={swatch.attributeValueId} swatch={swatch} />
             ))}

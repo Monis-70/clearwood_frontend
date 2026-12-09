@@ -663,7 +663,7 @@ html[data-header-condensed] [data-listing-toolbar] {
 }
 
 @utility cw-card-name {
-  @apply line-clamp-2 min-h-[2lh] text-body font-medium text-ink decoration-transparent underline-offset-4 transition-[text-decoration-color] duration-(--d-2) group-hover:underline group-hover:decoration-current;
+  @apply line-clamp-2 text-body font-medium text-ink decoration-transparent underline-offset-4 transition-[text-decoration-color] duration-(--d-2) group-hover:underline group-hover:decoration-current;
 }
 
 @utility cw-swatches {
