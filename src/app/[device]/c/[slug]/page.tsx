@@ -5,12 +5,10 @@ import type { CategoryNode } from '@shared/types/catalog';
 import type { CategoryLandingDto } from '@shared/types/storefront';
 
 import { CatalogHeader, PlainDescription } from '@/components/catalog/catalog-header';
-import { CategoryTile } from '@/components/catalog/category-tile';
 import { ListingView } from '@/components/catalog/listing';
 import { EnquiryButton } from '@/components/enquiry/enquiry-button';
 import { Container } from '@/components/layout/container';
 import { LoadProblem, PageUnavailable } from '@/components/layout/page-message';
-import { Rail } from '@/components/layout/rail';
 import { ResponsiveImage } from '@/components/media/responsive-image';
 import { JsonLd } from '@/components/seo/structured-data';
 import { telHref, whatsappHref } from '@/components/shell/utility-bar';
@@ -68,13 +66,16 @@ export async function generateMetadata({
   };
 }
 
-/** A compact chip rail (a 40 px round thumbnail when there is an image, name, count). */
+/**
+ * The header band's sub-categories (14C B4, outcome 4): a compact chip rail at every width (a
+ * 40 px round thumbnail when there is an image, the name, the count).
+ */
 function SubcategoryChips({ items, className }: { items: Child[]; className?: string }) {
   return (
     <ul
       aria-label="Sub-categories"
       className={cn(
-        'flex snap-x [scrollbar-width:none] gap-2 overflow-x-auto pb-1 [&::-webkit-scrollbar]:hidden',
+        'flex snap-x [scrollbar-width:none] gap-2 overflow-x-auto pt-1 pb-1 [&::-webkit-scrollbar]:hidden',
         className,
       )}
     >
@@ -86,7 +87,7 @@ function SubcategoryChips({ items, className }: { items: Child[]; className?: st
               href={categoryPath(child.slug)}
               prefetch={false}
               data-prefetch=""
-              className="flex min-h-11 items-center gap-2 rounded-pill bg-cream py-1 pr-4 pl-1 text-small text-ink hover:bg-oat"
+              className="flex min-h-11 items-center gap-2 rounded-pill bg-porcelain py-1 pr-4 pl-1 text-small text-ink hover:bg-oat"
             >
               {thumb ? (
                 <span className="relative size-10 overflow-hidden rounded-pill bg-bg-media">
@@ -109,32 +110,6 @@ function SubcategoryChips({ items, className }: { items: Child[]; className?: st
         );
       })}
     </ul>
-  );
-}
-
-/** ≥ 768: 4:5 tiles in a rail (the image when there is one, otherwise the typographic tile). */
-function SubcategoryTiles({ items }: { items: Child[] }) {
-  return (
-    <div className="hidden md:block">
-      <Rail label="Sub-categories">
-        {items.map((child) => (
-          <li
-            key={child.id}
-            className="w-[30%] shrink-0 snap-start lg:w-[calc((100%-4*var(--cw-grid-gap))/5.5)]"
-          >
-            <CategoryTile
-              slot="subTile"
-              category={{
-                slug: child.slug,
-                name: child.name,
-                iconMedia: child.iconMedia,
-                count: child.listingCount,
-              }}
-            />
-          </li>
-        ))}
-      </Rail>
-    </div>
   );
 }
 
@@ -262,19 +237,7 @@ export default async function CategoryPage({
         banner={category.bannerMedia}
         mobileBanner={category.mobileBannerMedia}
       >
-        {children.length > 0 ? (
-          <div className="pt-2">
-            {/* §12: 4:5 tiles only when a child has an image; never empty 4:5 frames. */}
-            {children.some((child) => child.iconMedia) ? (
-              <>
-                <SubcategoryChips items={children} className="md:hidden" />
-                <SubcategoryTiles items={children} />
-              </>
-            ) : (
-              <SubcategoryChips items={children} />
-            )}
-          </div>
-        ) : null}
+        {children.length > 0 ? <SubcategoryChips items={children} /> : null}
       </CatalogHeader>
 
       {service ? null : (
