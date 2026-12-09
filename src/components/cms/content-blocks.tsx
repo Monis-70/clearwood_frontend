@@ -519,12 +519,12 @@ export function InstagramGrid({
       width="wide"
       block={block.type}
     >
-      <ul className="grid grid-cols-3 gap-2 md:grid-cols-6">
+      <ul data-set="social" className="cw-set">
         {block.items.map((item) => {
           const image = resolveImage(item.media, { frame: 1, slot: 'instagram', crop: true });
           if (!image) return null;
           const picture = (
-            <span className="relative block aspect-square overflow-hidden rounded-sm bg-oat">
+            <span className="relative block aspect-square overflow-hidden rounded-sm bg-oat @min-[24rem]:aspect-[4/3] @min-[40rem]:aspect-[21/9]">
               <ResponsiveImage image={image} slot="insta" className="absolute inset-0 size-full" />
             </span>
           );
@@ -545,7 +545,10 @@ export function InstagramGrid({
   );
 }
 
-/** BRAND_STRIP: logos where they exist, names otherwise (there is no brand page to link to). */
+/**
+ * BRAND_STRIP: logos where they exist, names otherwise (there is no brand page to link to), each
+ * in an equal cell of one designed set (14C B4).
+ */
 export function BrandStrip({ block, ctx }: { block: BlockOf<'BRAND_STRIP'>; ctx: BlockContext }) {
   return (
     <Section
@@ -555,7 +558,7 @@ export function BrandStrip({ block, ctx }: { block: BlockOf<'BRAND_STRIP'>; ctx:
       width="wide"
       block={block.type}
     >
-      <ul className="flex flex-wrap items-center gap-x-10 gap-y-6">
+      <ul data-set="brands" className="cw-set">
         {block.brands.map((brand) => {
           const logo = resolveImage(brand.logo, {
             frame: 'natural',
@@ -563,7 +566,10 @@ export function BrandStrip({ block, ctx }: { block: BlockOf<'BRAND_STRIP'>; ctx:
             alt: brand.name,
           });
           return (
-            <li key={brand.id} className="flex h-12 items-center">
+            <li
+              key={brand.id}
+              className="flex min-h-20 items-center justify-center rounded-md border border-line px-4"
+            >
               {logo ? (
                 <span className="relative block h-12 w-32">
                   <ResponsiveImage

@@ -5,7 +5,7 @@ import type { BlockOf } from '@/lib/cms/blocks';
 import { cmsMedia } from '@/tests/fixtures/media';
 
 import type { BlockContext } from './context';
-import { TrustBadges, UspStrip } from './content-blocks';
+import { BrandStrip, InstagramGrid, TrustBadges, UspStrip } from './content-blocks';
 
 const ctx: BlockContext = {
   sectionId: 'block-test',
@@ -56,5 +56,37 @@ describe('the promise strip and the trust badges (14C B4)', () => {
     const { container } = render(<TrustBadges block={block} ctx={ctx} />);
     expect(container.querySelector('[data-set="badges"]')).toHaveClass('cw-set');
     expect(container.querySelectorAll('img')).toHaveLength(0);
+  });
+
+  it('draws the social tiles and the brands as designed sets, so two never leave a hole', () => {
+    const social = {
+      type: 'INSTAGRAM_GRID',
+      id: 'insta',
+      anchorId: null,
+      title: null,
+      handle: null,
+      items: [
+        { key: 'item-0', media: cmsMedia(), href: null },
+        { key: 'item-1', media: cmsMedia(), href: null },
+      ],
+    } as unknown as BlockOf<'INSTAGRAM_GRID'>;
+    const brands = {
+      type: 'BRAND_STRIP',
+      id: 'brands',
+      anchorId: null,
+      title: null,
+      brands: [
+        { id: 'b1', slug: 'one', name: 'One', logo: null },
+        { id: 'b2', slug: 'two', name: 'Two', logo: null },
+      ],
+    } as unknown as BlockOf<'BRAND_STRIP'>;
+    const { container } = render(
+      <>
+        <InstagramGrid block={social} ctx={ctx} />
+        <BrandStrip block={brands} ctx={ctx} />
+      </>,
+    );
+    expect(container.querySelector('[data-set="social"]')).toHaveClass('cw-set');
+    expect(container.querySelector('[data-set="brands"]')).toHaveClass('cw-set');
   });
 });
