@@ -5,6 +5,7 @@ import type { CategoryNode } from '@shared/types/catalog';
 import type { CategoryLandingDto } from '@shared/types/storefront';
 
 import { CatalogHeader, PlainDescription } from '@/components/catalog/catalog-header';
+import { CategoryCard } from '@/components/catalog/category-tile';
 import { ListingView } from '@/components/catalog/listing';
 import { EnquiryButton } from '@/components/enquiry/enquiry-button';
 import { Container } from '@/components/layout/container';
@@ -289,25 +290,18 @@ export default async function CategoryPage({
       <PlainDescription title={category.name} text={category.description} />
 
       {siblings.length > 0 ? (
-        <Container width="wide" className="pb-(--cw-section-y)">
+        <Container className="pb-(--cw-section-y)">
           <nav aria-labelledby="related-categories" className="border-t border-line pt-8">
             <h2
               id="related-categories"
-              className="text-small font-semibold tracking-[0.06em] text-ink uppercase"
+              className="mb-(--cw-heading-gap) font-display text-h3 text-ink"
             >
               Related categories
             </h2>
-            <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1">
+            <ul data-set="related-categories" className="cw-set">
               {siblings.map((sibling) => (
                 <li key={sibling.id}>
-                  <Link
-                    href={categoryPath(sibling.slug)}
-                    prefetch={false}
-                    data-prefetch=""
-                    className="inline-flex min-h-11 items-center text-small text-ink-soft hover:text-ink"
-                  >
-                    {sibling.name}
-                  </Link>
+                  <CategoryCard category={sibling} />
                 </li>
               ))}
             </ul>

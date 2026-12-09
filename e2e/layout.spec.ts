@@ -53,3 +53,20 @@ test.describe('card rows without dead space (14C B4, outcome 6)', () => {
     }
   }
 });
+
+test.describe('related categories as a designed set (14C B4, outcome 1)', () => {
+  for (const tag of ['', ' @mobile']) {
+    test(`a listing’s related categories are cards that fill their rows${tag}`, async ({
+      page,
+    }) => {
+      await page.goto('/fixture-seating');
+      const related = page.getByRole('navigation', { name: 'Related categories' });
+      await expect(related.getByRole('heading', { level: 2 })).toBeVisible();
+      await expect(related.locator('[data-set="related-categories"] > li').first()).toBeVisible();
+      const holes = ((await page.evaluate(layoutAudit))?.holes ?? []).filter(
+        (hole) => hole.set === 'related-categories',
+      );
+      expect(holes).toEqual([]);
+    });
+  }
+});
