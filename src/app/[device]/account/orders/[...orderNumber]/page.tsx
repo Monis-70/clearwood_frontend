@@ -263,14 +263,25 @@ export default async function OrderPage({
             </CancelBlocked>
           ) : null}
           {steps.length > 0 ? (
-            <ol
-              className="mt-4 flex flex-col gap-2 border-l border-line pl-4"
-              data-order-timeline=""
-            >
-              {steps.map((entry) => (
-                <li key={entry.id} className="text-small text-ink-soft">
-                  <span className="font-medium text-ink">{orderStatusWords(entry.toStatus)}</span>
-                  {formatDate(entry.createdAt) ? ` · ${formatDate(entry.createdAt)}` : ''}
+            <ol className="cw-timeline mt-5" data-order-timeline="">
+              {steps.map((entry, index) => (
+                <li
+                  key={entry.id}
+                  data-current={index === steps.length - 1 ? '' : undefined}
+                  className="flex flex-col text-small"
+                >
+                  <span
+                    className={
+                      index === steps.length - 1
+                        ? 'text-body font-medium text-ink'
+                        : 'font-medium text-ink'
+                    }
+                  >
+                    {orderStatusWords(entry.toStatus)}
+                  </span>
+                  {formatDate(entry.createdAt) ? (
+                    <span className="text-ink-soft tabular">{formatDate(entry.createdAt)}</span>
+                  ) : null}
                 </li>
               ))}
             </ol>

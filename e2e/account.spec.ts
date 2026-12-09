@@ -1089,3 +1089,22 @@ test.describe('sign-in and the account with JavaScript', () => {
     expect(old.status()).toBe(401);
   });
 });
+
+test.describe('the order’s progress (14C B4, outcome 7)', () => {
+  test('is a calm timeline: a dot on a hairline for each step, the latest in walnut', async ({
+    page,
+    request,
+  }) => {
+    const shopper = await createCustomer(request);
+    const number = await addOrder(request, shopper.email, 'CONFIRMED');
+    await signInByApi(page, shopper);
+    await page.goto(`/account/orders/${encodeURIComponent(number)}`);
+    const steps = page.locator('[data-order-timeline] > li');
+    await expect(steps.last()).toHaveAttribute('data-current', '');
+    const dots = await steps.evaluateAll((items) =>
+      items.map((item) => getComputedStyle(item, '::before').backgroundColor),
+    );
+    expect(dots.at(-1)).toBe('rgb(138, 90, 59)');
+    expect(dots.slice(0, -1).every((dot) => dot === 'rgb(227, 218, 206)')).toBe(true);
+  });
+});

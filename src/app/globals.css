@@ -798,6 +798,37 @@ html[data-header-condensed] [data-listing-toolbar] {
   }
 }
 
+/*
+ * 14C B4 (outcome 7): an order's progress as a calm timeline. A hairline, a dot on it for each
+ * step, the latest step (`data-current`) in walnut; the words and dates beside them.
+ */
+@utility cw-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  border-left: 1px solid var(--cw-line);
+  padding-left: 1.5rem;
+
+  & > li {
+    position: relative;
+  }
+
+  & > li::before {
+    content: '';
+    position: absolute;
+    top: 0.55em;
+    left: -28.5px;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--r-pill);
+    background: var(--cw-sand);
+    box-shadow: 0 0 0 3px var(--cw-bg);
+  }
+
+  & > li[data-current]::before {
+    background: var(--cw-walnut);
+  }
+}
 @utility cw-set-cards {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
