@@ -341,6 +341,30 @@
   }
 }
 
+/*
+ * 14C (lead decision L11): the espresso band, at most one per page (DESIGN_LANGUAGE §1.1), on the
+ * CMS block whose CSS class the admin set to `band-dark`. It re-points the text, line, action and
+ * focus colours for everything drawn on it (raw slots and the aliases resolved on :root alike), so
+ * a block on it needs no variant of its own. Its pairs are in tokens.test.ts.
+ */
+.cw-band-dark {
+  --cw-ink: var(--cw-on-espresso);
+  --cw-ink-soft: var(--cw-on-espresso-muted);
+  --cw-text: var(--cw-on-espresso);
+  --cw-text-muted: var(--cw-on-espresso-muted);
+  --cw-walnut: var(--cw-on-espresso-muted);
+  --cw-line: color-mix(in srgb, var(--cw-on-espresso) 22%, transparent);
+  --cw-clay: var(--cw-focus-on-espresso);
+  --cw-focus: var(--cw-focus-on-espresso);
+  --cw-action: var(--cw-on-espresso);
+  --cw-action-hover: color-mix(in srgb, var(--cw-on-espresso) 40%, white);
+  --cw-on-action: var(--cw-espresso);
+  --cw-ivory: var(--cw-espresso);
+  --cw-porcelain: color-mix(in srgb, var(--cw-on-espresso) 7%, var(--cw-espresso));
+  background-color: var(--cw-espresso);
+  color: var(--cw-on-espresso);
+}
+
 /* §6.2: rail prev/next buttons exist only for fine pointers; touch users swipe. */
 .cw-rail-button {
   display: none;

@@ -2,7 +2,7 @@ import { clsx } from 'clsx';
 import type { CSSProperties } from 'react';
 
 import { Container } from '@/components/layout/container';
-import { Section } from '@/components/layout/section';
+import { bandClass, Section } from '@/components/layout/section';
 import { ResponsiveImage } from '@/components/media/responsive-image';
 import { AdminLink } from '@/components/ui/admin-link';
 import { buttonClasses } from '@/components/ui/button';
@@ -109,7 +109,11 @@ export function RichText({ block, ctx }: { block: BlockOf<'RICH_TEXT'>; ctx: Blo
     ? { maxWidth: `${block.maxWidthPx}px` }
     : undefined;
   return (
-    <div id={ctx.sectionId} data-block={block.type} className="py-(--cw-section-y)">
+    <div
+      id={ctx.sectionId}
+      data-block={block.type}
+      className={clsx('py-(--cw-section-y)', ctx.band === 'dark' && bandClass(ctx.band))}
+    >
       <Container>
         <div
           className={clsx('max-w-(--cw-prose)', block.align === 'CENTER' && 'mx-auto text-center')}
@@ -148,7 +152,7 @@ export function ImageWithText({
       id={ctx.sectionId}
       data-block={block.type}
       aria-labelledby={block.headline ? headingId : undefined}
-      className={clsx('py-(--cw-section-y)', ctx.band === 'alt' ? 'bg-bg-alt' : 'bg-bg')}
+      className={clsx('py-(--cw-section-y)', bandClass(ctx.band))}
     >
       <Container width="wide" className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
         {image ? (
@@ -482,7 +486,7 @@ export function LeadFormCta({
       id={ctx.sectionId}
       data-block={block.type}
       aria-labelledby={headingId}
-      className={clsx('py-(--cw-section-y)', ctx.band === 'alt' ? 'bg-bg-alt' : 'bg-bg')}
+      className={clsx('py-(--cw-section-y)', bandClass(ctx.band))}
     >
       <Container
         width="wide"

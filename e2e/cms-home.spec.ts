@@ -330,3 +330,20 @@ test.describe('the slider’s controls (14C B4)', () => {
     );
   });
 });
+
+test.describe('the espresso band (14C B4, outcome 3)', () => {
+  test('the block the admin marks `band-dark` is the page’s one dark band, light on dark, axe clean', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const band = page.locator('.cw-band-dark');
+    await expect(band).toHaveCount(1);
+    await expect(band).toHaveAttribute('data-block', 'IMAGE_WITH_TEXT');
+    const colours = await band.evaluate((node) => [
+      getComputedStyle(node).backgroundColor,
+      getComputedStyle(node.querySelector('h2') ?? node).color,
+    ]);
+    expect(colours).toEqual(['rgb(42, 33, 27)', 'rgb(245, 239, 230)']);
+    expect(await axe(page, '.cw-band-dark')).toEqual([]);
+  });
+});

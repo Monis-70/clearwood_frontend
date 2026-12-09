@@ -194,7 +194,8 @@ const toApi = (entry: FixtureBlock, position: number) => ({
   type: entry.type,
   position,
   anchorId: entry.id === 'faq' ? 'questions' : null,
-  cssClass: null,
+  // 14C: the story block on the espresso band, as HOME_CMS_RECIPE tells the owner to do it.
+  cssClass: entry.id === 'iwt' ? 'story band-dark' : null,
   config: entry.config,
   data: entry.data,
 });

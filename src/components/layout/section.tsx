@@ -4,7 +4,11 @@ import { cn } from '@/lib/cn';
 
 import { Container } from './container';
 
-type Band = 'bg' | 'alt';
+export type Band = 'bg' | 'alt' | 'dark';
+
+/** A band's surface: paper, the cream band, or the espresso band (14C: at most one per page). */
+export const bandClass = (band: Band) =>
+  band === 'dark' ? 'cw-band-dark' : band === 'alt' ? 'bg-bg-alt' : 'bg-bg';
 type Rhythm = 'section' | 'hero';
 
 /**
@@ -47,7 +51,7 @@ export function Section({
       data-block={block}
       aria-labelledby={title ? headingId : labelledBy}
       className={cn(
-        band === 'alt' ? 'bg-bg-alt' : 'bg-bg',
+        bandClass(band),
         rhythm === 'hero' ? 'py-(--cw-section-hero-y)' : 'py-(--cw-section-y)',
         className,
       )}

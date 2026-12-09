@@ -53,6 +53,11 @@ interface Base<T extends BlockType> {
   type: T;
   /** The admin's in-page anchor (`[a-zA-Z0-9_-]`, validated again here), or null. */
   anchorId: string | null;
+  /**
+   * 14C: 'dark' when the admin's CSS class names `band-dark` (HOME_CMS_RECIPE): the composition
+   * may draw the block on the espresso band. Any other class is ignored, as before.
+   */
+  tone: 'dark' | null;
 }
 
 export type CmsBlock =
@@ -290,7 +295,7 @@ export function embeddableVideo(url: unknown): string | null {
 
 function read(
   type: BlockType,
-  base: { id: string; anchorId: string | null },
+  base: { id: string; anchorId: string | null; tone: 'dark' | null },
   config: Rec,
   data: Rec,
 ): CmsBlock {
@@ -539,6 +544,13 @@ function read(
 
 const KNOWN: ReadonlySet<string> = new Set(BLOCK_TYPES);
 
+/** The one CSS class the storefront reads from a block (14C): `band-dark`, among any others. */
+function toneOf(cssClass: unknown): 'dark' | null {
+  return typeof cssClass === 'string' && cssClass.split(/\s+/).includes('band-dark')
+    ? 'dark'
+    : null;
+}
+
 /** One API block, or null for an unknown type (logged once on the server) or a malformed row. */
 export function parseBlock(raw: unknown): CmsBlock | null {
   if (!isRecord(raw) || typeof raw.type !== 'string' || typeof raw.id !== 'string') return null;
@@ -550,7 +562,7 @@ export function parseBlock(raw: unknown): CmsBlock | null {
     typeof raw.anchorId === 'string' && ANCHOR.test(raw.anchorId) ? raw.anchorId : null;
   return read(
     raw.type as BlockType,
-    { id: raw.id, anchorId: anchor },
+    { id: raw.id, anchorId: anchor, tone: toneOf(raw.cssClass) },
     rec(raw.config),
     rec(raw.data),
   );

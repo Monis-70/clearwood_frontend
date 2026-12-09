@@ -79,6 +79,18 @@ const PREFERS_CREAM: ReadonlySet<BlockType> = new Set([
   'LEAD_FORM_CTA',
 ]);
 
+/**
+ * 14C (L11): the blocks the admin may put on the espresso band (CSS class `band-dark`), each drawn
+ * through a band-aware section. The first such block of a page gets it; at most one per page.
+ */
+const MAY_GO_DARK: ReadonlySet<BlockType> = new Set([
+  'IMAGE_WITH_TEXT',
+  'RICH_TEXT',
+  'TESTIMONIALS',
+  'USP_STRIP',
+  'BANNER_SPLIT',
+]);
+
 /** id → slug from collections and the category tree, read only when a carousel needs them. */
 async function viewAllSources(blocks: readonly CmsBlock[]) {
   const carousels = blocks.filter(
@@ -122,13 +134,20 @@ export async function CmsBlocks({
   const [settings, sources] = await Promise.all([getSettings(), viewAllSources(visible)]);
   const monogram = settings.name?.charAt(0) ?? null;
   let heroSeen = false;
+  let darkSeen = false;
   const recent: ('bg' | 'alt')[] = [];
   return visible.map((block, index) => {
     const isFirstHero = block.type === 'HERO_SLIDER' && !heroSeen;
     if (block.type === 'HERO_SLIDER') heroSeen = true;
-    let band: 'bg' | 'alt' = 'bg';
-    if (!FULL_BLEED.has(block.type)) {
-      band = PREFERS_CREAM.has(block.type) && !recent.slice(-2).includes('alt') ? 'alt' : 'bg';
+    let band: BlockContext['band'] = 'bg';
+    if (block.tone === 'dark' && !darkSeen && MAY_GO_DARK.has(block.type)) {
+      // A tint in the rhythm: the blocks either side stay on paper.
+      band = 'dark';
+      darkSeen = true;
+      recent.push('alt');
+    } else if (!FULL_BLEED.has(block.type)) {
+      const cream = PREFERS_CREAM.has(block.type) && !recent.slice(-2).includes('alt');
+      band = cream ? 'alt' : 'bg';
       recent.push(band);
     }
     const ctx: BlockContext = {

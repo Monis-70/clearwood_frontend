@@ -197,3 +197,15 @@ describe('embeddableVideo', () => {
     }
   });
 });
+
+describe('the espresso band (14C)', () => {
+  it('reads `band-dark` among the admin’s CSS classes, and nothing else from them', () => {
+    const tone = (cssClass: unknown) =>
+      parseBlock(block('RICH_TEXT', {}, { html: '<p>Words</p>' }, { cssClass }))?.tone;
+    expect(tone('story band-dark')).toBe('dark');
+    expect(tone('band-dark')).toBe('dark');
+    expect(tone('band-darker')).toBeNull();
+    expect(tone('story')).toBeNull();
+    expect(tone(null)).toBeNull();
+  });
+});
