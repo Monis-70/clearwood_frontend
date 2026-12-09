@@ -583,3 +583,22 @@ test.describe('product page budgets (production build)', () => {
     expect(product.html, summary).toBeLessThanOrEqual(60);
   });
 });
+
+test.describe('the assurance block (14C B4, outcome 3)', () => {
+  test('the workshop and the warranty sit beside the buy button, before the delivery check', async ({
+    page,
+  }) => {
+    await page.goto('/products/fixture-card-1');
+    const facts = page.locator('[data-assurance]');
+    await expect(facts).toContainText('Made in our own workshop');
+    await expect(facts).toContainText('2-year warranty');
+    const [button, block, delivery] = await Promise.all([
+      page.locator('[data-main-action]').boundingBox(),
+      facts.boundingBox(),
+      page.locator('#pdp-delivery-fixture-card-1').boundingBox(),
+    ]);
+    expect(block && button && block.y).toBeGreaterThan((button?.y ?? 0) + (button?.height ?? 0));
+    expect(block && delivery && block.y + block.height).toBeLessThanOrEqual(delivery?.y ?? 0);
+    expect(await facts.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBe(16);
+  });
+});

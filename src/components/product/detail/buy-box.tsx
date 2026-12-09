@@ -276,8 +276,9 @@ function AvailabilityLine({ madeNote }: { madeNote: ReactNode }) {
 
 /**
  * The purchase panel's interactive part (§5.9): price, options, availability, quantity, "Add to
- * cart" (one Idempotency-Key per click; a second click while one is in flight does nothing),
- * delivery, customise, and the phone's sticky bar.
+ * cart" (one Idempotency-Key per click; a second click while one is in flight does nothing), the
+ * assurance block (`footer`, drawn on the server: 14C puts it beside the button), delivery,
+ * customise, and the phone's sticky bar.
  */
 export function BuyBox({
   header,
@@ -438,6 +439,7 @@ export function BuyBox({
           </p>
         ) : null}
       </div>
+      {footer}
       <DeliveryCheck
         formId={delivery.formId}
         madeToOrder={availability?.tone === 'made-to-order'}
@@ -445,7 +447,6 @@ export function BuyBox({
         typical={delivery.typical}
       />
       {customise ? <CustomisePanel whatsapp={whatsapp} phone={phone} enquiry={enquiry} /> : null}
-      {footer}
       {barUsed ? (
         <StickyBar
           shown={barShown}

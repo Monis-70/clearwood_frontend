@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Hammer, ShieldCheck, Wrench } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import type { ProductDetailDto } from '@shared/types/storefront';
@@ -70,18 +70,29 @@ const warranty = (months: number) =>
     ? `${formatNumber(months / 12)}-year warranty`
     : `${formatNumber(months)}-month warranty`;
 
-/** §5.9.10 the quiet assurance row, only from real data (no returns promise). */
+/**
+ * §5.9.10, 14C B4 (outcome 3): ClearWood's promise where the shopper decides, beside the buy
+ * button — each fact only from its own field (the workshop from `manufacturedInHouse`, the
+ * warranty from `warrantyMonths`, assembly from `assemblyRequired`; the lead time is the
+ * availability line's, per variant), and no returns promise. Drawn on the server: no JavaScript.
+ */
 export function AssuranceRow({ detail }: { detail: ProductDetailDto }) {
   const facts = [
-    detail.warrantyMonths ? warranty(detail.warrantyMonths) : null,
-    detail.manufacturedInHouse ? 'Made in our own workshop' : null,
-    detail.assemblyRequired ? 'Assembly required' : null,
-  ].filter((fact): fact is string => fact !== null);
+    detail.manufacturedInHouse ? { icon: Hammer, text: 'Made in our own workshop' } : null,
+    detail.warrantyMonths ? { icon: ShieldCheck, text: warranty(detail.warrantyMonths) } : null,
+    detail.assemblyRequired ? { icon: Wrench, text: 'Assembly required' } : null,
+  ].filter((fact) => fact !== null);
   if (facts.length === 0) return null;
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-4 text-small text-ink-soft">
+    <ul
+      data-assurance=""
+      className="flex flex-col divide-y divide-walnut/15 rounded-md bg-cream px-4"
+    >
       {facts.map((fact) => (
-        <li key={fact}>{fact}</li>
+        <li key={fact.text} className="flex min-h-12 items-center gap-3 py-2">
+          <Icon icon={fact.icon} size={20} className="shrink-0 text-walnut" />
+          <span className="text-body font-medium text-ink">{fact.text}</span>
+        </li>
       ))}
     </ul>
   );
