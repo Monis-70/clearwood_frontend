@@ -8,9 +8,46 @@
 
 ---
 
+## 0. The look in one page (14C, 2026-12-09)
+
+For the owner and for later sessions: what ClearWood looks like and why, before the detail below.
+
+- **A maker's own shop, not a marketplace.** Warm paper (`ivory`), cream bands, oat panels behind
+  every photograph, near-black ink, one accent (clay) for everything a shopper can act on, walnut
+  for small labels and marks. One deep **espresso band** per page at most, for the workshop's story
+  (the admin's `band-dark`). This is direction A; B and C are previews (`DIRECTIONS.md`), and
+  switching is one token file (`src/styles/directions/`).
+- **Two faces.** Fraunces for display and headings, Inter for everything else; prices and counts
+  in tabular figures; body text at most 68 characters a line; nothing under 12 px.
+- **One grid.** Every section starts on the header's edge (the 1440 container, its gutter); bands
+  run full-bleed, content never does. Section rhythm: rails tighter, editorial sections looser;
+  cream and espresso bands never touch.
+- **Sets are designed at any count.** Category tiles, promises, badges, quotes, showrooms, social
+  tiles, brands and related categories fill their rows at one, two, three, four or many (CSS
+  only); a tile is always a frame with its name below, a quiet panel when it has no picture.
+- **The promise where the shopper decides.** On the product page the workshop, the warranty and
+  assembly sit under "Add to cart", each only from its own field; the gallery shows each piece in
+  its own proportions; the drawing sits beside the measurements.
+- **Calm, honest states.** One listing header band; an order's progress as a timeline; empty,
+  zero and error states in plain words with a way on. No invented reviews, urgency, EMI,
+  newsletter or "free delivery" (RULES §3, L14).
+- **Small, physical motion** (underlines, a button's press, a sheet's ease), and none under
+  reduced motion.
+- **Photography carries it once it arrives** (`SHOT_LIST.md`); until then every slot has a
+  designed state without a photograph.
+
+---
+
 ## 1. Tokens
 
-### 1.1 Colour (RULES §7; **unchanged** — no retune was needed, see §14)
+### 1.1 Colour (RULES §7; 14C: one token file per direction, A shipped, plus the espresso band)
+
+> 14C (DECISIONS D100, L11): the hues below live in `src/styles/directions/a.css`; B and C define
+> the same properties (`DIRECTIONS.md`). Every value is unchanged; new is the **espresso band**:
+> `--cw-espresso #2A211B` with `--cw-on-espresso #F5EFE6` (13.8 : 1), `--cw-on-espresso-muted
+> #CDBFAF` (8.8 : 1) and `--cw-focus-on-espresso #E0A27E` (7.2 : 1), at most one band per page,
+> on the CMS block the admin marks `band-dark` (D104). `.cw-band-dark` re-points the text, line,
+> action and focus slots for everything on it.
 
 ```css
 :root {
@@ -151,8 +188,8 @@ of meaning (stock status, badges and swatches always have text).
 
 | Token | Width | Use |
 | --- | --- | --- |
-| `--cw-container-wide` | 1440px | product grids, rails, footer, mega panel, category banners |
-| `--cw-container` | 1280px | default page content, CMS blocks, PDP |
+| `--cw-container-wide` | 1440px | **every section's edge** (14C, D101): the default of `Container` and `Section`, the header's and the footer's |
+| `--cw-container` | 1280px | kept as a token; no section uses it since 14C (one grid) |
 | `--cw-prose` | 42rem (≈ 68ch) | rich text, policy pages, help articles |
 | full-bleed | 100vw | hero, `BANNER_FULL`, section band backgrounds |
 
@@ -210,8 +247,8 @@ Any `position: absolute` helper (`.sr-only`) inside an `overflow-x: auto` strip 
 | --- | --- | --- | --- | --- |
 | Product card (PRIMARY) | **1 : 1** | `cover` | `--cw-bg-media` | SMALL, MEDIUM (+ SQUARE after BC-2b) |
 | Product card hover (HOVER) | 1 : 1 | `cover` | same | same (after BC-2) |
-| PDP gallery — hero image | **4 : 3** | `contain` | `--cw-bg-media` | LARGE, XLARGE, DESKTOP |
-| PDP gallery — secondary | 4 : 3 | `contain` | `--cw-bg-media` | MEDIUM, LARGE |
+| PDP gallery — hero image | **the piece's own** (its first photo's, held 4 : 5 … 3 : 2; 14C) | `contain` | `--cw-bg-media` | LARGE, XLARGE, DESKTOP |
+| PDP gallery — secondary | the same as the hero | `contain` | `--cw-bg-media` | MEDIUM, LARGE |
 | PDP lightbox | native | `contain` | `--cw-ink` @ 92 % | XLARGE |
 | PDP `DIMENSION_SHEET` | native | `contain` | `--cw-surface` | LARGE |
 | Hero slide — desktop | **16 : 9**, capped at 640 px tall | `cover` | — | DESKTOP, XLARGE |
@@ -543,7 +580,7 @@ appending, `history.replaceState` records the page. A direct `?page=N` renders p
 **Desktop ≥ 1024** — two columns inside `--cw-container`: gallery **58 %**, purchase panel **38 %**,
 4 % gap. Both columns are `position: sticky` with independent scroll, as Castlery does.
 
-**Gallery — hybrid**: a stacked grid (one full-width 4:3 image, then 4:3 pairs) with a **12-thumbnail
+**Gallery — hybrid**: a stacked grid (one full-width image, then pairs, every frame in the piece's own proportions since 14C; the first frame held to the screen's height from 1024) with a **12-thumbnail
 rail pinned to the left of the first image at ≥ 1280** for direct access. Clicking any image opens
 the lightbox at `XLARGE`. On mobile the gallery is a full-bleed scroll-snap swipe rail with dots
 and a "3 / 8" counter. Source: `GET /catalog/products/{slug}/gallery` (it carries `role`,
@@ -567,7 +604,7 @@ and a "3 / 8" counter. Source: `GET /catalog/products/{slug}/gallery` (it carrie
    `message`; the pincode is remembered on the device;
 9. **Customise** panel when `allowCustomization`: "Want a different size, wood or fabric? Talk to
    our workshop" + WhatsApp and phone links carrying the product name and URL;
-10. a quiet assurance row built only from real data: warranty (`warrantyMonths`),
+10. the assurance block (14C: right under "Add to cart", body-size words on a cream panel, the workshop first), built only from real data: warranty (`warrantyMonths`),
     `manufacturedInHouse`, and "Assembly included/required" (`assemblyRequired`). **No returns
     promise** — returns are frozen; the row links the published cancellation policy instead.
 
@@ -932,6 +969,8 @@ report; Prompt 04 re-implements it as a unit test that fails below the stated va
 | `--cw-oat` | `--cw-ivory` | 1.19 : 1 | — | decorative panel only |
 | `--cw-cream` | `--cw-ivory` | 1.10 : 1 | — | decorative band only |
 
+**14C additions** (`tokens.test.ts`): `--cw-walnut` on `--cw-oat` 4.58 : 1 (the store card's eyebrow) and the espresso band: `--cw-on-espresso` 13.79, `--cw-on-espresso-muted` 8.76 and `--cw-focus-on-espresso` 7.24 on `--cw-espresso` (4.5, 4.5 and 3 required): all pass. Directions B and C pass every pair the UI draws (`DIRECTIONS.md`).
+
 **36 documented pairs, 0 failing.** The two derived neutrals (`oat`, `porcelain`) were **not**
 retuned: every pair already clears its threshold at the RULES §7 values, so changing them would
 only create drift.
@@ -954,6 +993,25 @@ headlines. Prompt 04 asserts this by sampling the gradient's alpha at the text b
 
 ## 15. Changelog
 
+* **Prompt 14C, the design pass, 2026-12-09 (DECISIONS D100 – D106; `docs/DESIGN_AUDIT_14C.md`):**
+  * §0 — new: the look in one page.
+  * §1.1 — the colours are one token file per direction (`src/styles/directions/a.css` shipped; B
+    and C previews with the same properties); new: the espresso band, at most one per page, on the
+    block the admin marks `band-dark`.
+  * §1.2 — the wordmark's second line is 12 px (it was 9 px, F9).
+  * §2.1 — one grid: the 1440 container is the default; every section starts on the header's edge.
+  * §3.1 — the listing banner sits above the header panel (≤ 288 px desktop, 200 px phones); the
+    h1 left the scrim; the panel holds the eyebrow, the h1 and count, the description (clamped,
+    "Read more") and the sub-categories as chips at every width.
+  * §5.7 — card v2's name takes the lines it needs (no reserved second line; subgrid keeps rows
+    aligned); the swatch row's margin comes with swatches.
+  * §5.9 — the assurance block (workshop, warranty, assembly, each from its field) sits under "Add
+    to cart"; the made-to-order notice says "Made to your order"; the gallery takes each piece's
+    own proportions (4:5 … 3:2); the drawing sits beside the measurements at 24 rem.
+  * §6 — every set is a designed set (`cw-set`, `cw-set-cards`): it fills its rows at any count;
+    a category tile is always a frame with its name below; promise and badge marks show only when
+    every item has one; the FAQ block is two columns from 1024; the hero's controls sit on the
+    picture from 768; an order's progress is a timeline.
 * **Prompt 03 (D18):** §12 product card — the 2nd rung ("the original `url`") is removed. The
   original upload can be several MB (Prompt 03 fact 10); a card shows SQUARE (or another rendition
   at the frame's exact ratio) or the oat panel + monogram.
