@@ -53,3 +53,15 @@ export function dimensionSheets(items: readonly GalleryItemDto[], productName: s
     )
     .filter((image): image is ResolvedImage => image !== null);
 }
+
+/**
+ * 14C B4 (outcome 5): the gallery's frames take the piece's own proportions, its first photo's,
+ * held between 4:5 (upright) and 3:2 (wide), so an upright piece is never a strip in a landscape
+ * frame. A CSS `aspect-ratio` value; 4 / 3 when there is no photo.
+ */
+export function galleryRatio(slides: readonly Slide[]): string {
+  const first = slides.find((slide) => slide.kind === 'image');
+  if (first?.kind !== 'image' || !first.image.width || !first.image.height) return '4 / 3';
+  const ratio = Math.min(1.5, Math.max(0.8, first.image.width / first.image.height));
+  return `${Math.round(ratio * 1000)} / 1000`;
+}

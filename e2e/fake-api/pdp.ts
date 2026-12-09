@@ -20,19 +20,25 @@ import { cardBySlug, cards, knownCards } from './fixtures';
  *   oak + velvet makes `/price` fail (the calm failure state);
  * - fixture-card-4: out of stock, no options;
  * - fixture-card-6: made to order (21 days), customisable;
- * - fixture-card-5: pre-order (10 days);
+ * - fixture-card-5: pre-order (10 days), one upright photo (3:4);
  * - fixture-card-3: no photos at all.
  */
 const MEDIA = 'http://127.0.0.1:7998/media';
 
-const galleryItem = (slug: string, n: number, role: GalleryItemDto['role']): GalleryItemDto => ({
+const galleryItem = (
+  slug: string,
+  n: number,
+  role: GalleryItemDto['role'],
+  /** 14C: a photo's declared proportions (the served file is a 16 px square either way). */
+  [w, h]: [number, number] = [1200, 900],
+): GalleryItemDto => ({
   mediaId: `${slug}-m${n}`,
   productMediaId: `${slug}-pm${n}`,
   role,
   position: n,
   alt: role === 'VIDEO' ? 'Fixture film' : null,
-  width: 1200,
-  height: 900,
+  width: w,
+  height: h,
   focalPoint: null,
   blurhash: null,
   lqip: null,
@@ -50,11 +56,11 @@ const galleryItem = (slug: string, n: number, role: GalleryItemDto['role']): Gal
             ['LARGE', 1200, 900],
             ['XLARGE', 1600, 1200],
           ] as const
-        ).map(([label, width, height]) => ({
+        ).map(([label, width]) => ({
           label,
           format: 'JPEG',
           width,
-          height,
+          height: Math.round((width * h) / w),
           url: `${MEDIA}/${slug}-${n}-${label.toLowerCase()}.png`,
         })),
 });
@@ -244,7 +250,8 @@ const FIXTURES: Fixture[] = [
       { id: 'fx5-default', valueIds: [], status: 'PREORDER', price: 699_900, leadTimeDays: 10 },
     ],
     listPricePaise: null,
-    gallery: [galleryItem('fixture-card-5', 1, 'PRIMARY')],
+    // 14C: an upright piece, so the gallery's own proportions can be proven.
+    gallery: [galleryItem('fixture-card-5', 1, 'PRIMARY', [900, 1200])],
   },
   {
     card: card('fixture-card-3'),

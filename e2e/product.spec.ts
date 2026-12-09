@@ -610,3 +610,22 @@ test.describe('the assurance block (14C B4, outcome 3)', () => {
     await expect(page.locator('main')).not.toContainText(/Made in our/);
   });
 });
+
+test.describe('the gallery in the piece’s own proportions (14C B4, outcome 5)', () => {
+  const ratioOf = async (page: Page) => {
+    const box = await page.locator('[data-gallery] [data-index="0"] > button').boundingBox();
+    return box ? Math.round((box.width / box.height) * 100) / 100 : null;
+  };
+
+  test('an upright piece gets an upright frame on a phone, not a 4:3 strip @mobile', async ({
+    page,
+  }) => {
+    await page.goto('/products/fixture-card-5');
+    expect(await ratioOf(page)).toBe(0.8);
+  });
+
+  test('a 4:3 piece keeps its 4:3 frame', async ({ page }) => {
+    await page.goto('/products/fixture-card-1');
+    expect(await ratioOf(page)).toBe(1.33);
+  });
+});

@@ -325,6 +325,22 @@
   }
 }
 
+/*
+ * 14C B4 (outcome 5): the product gallery's frames take the piece's own proportions, which the
+ * server sets on [data-gallery] (galleryRatio). The client component keeps its 4:3 class, so the
+ * product page's JavaScript does not grow; this rule re-points it. From 1024 the first, full-width
+ * frame is held to the screen's height.
+ */
+[data-gallery] [class~='aspect-[4/3]'] {
+  aspect-ratio: var(--cw-gallery-ratio, 4 / 3);
+}
+
+@media (min-width: 64rem) {
+  [data-gallery] li:first-child > [class~='aspect-[4/3]'] {
+    max-height: calc(100dvh - var(--cw-header-h) - 3rem);
+  }
+}
+
 /* §6.2: rail prev/next buttons exist only for fine pointers; touch users swipe. */
 .cw-rail-button {
   display: none;

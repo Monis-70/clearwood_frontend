@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import type { CSSProperties } from 'react';
 import Link from 'next/link';
 
 import type { CategoryNode } from '@shared/types/catalog';
@@ -30,7 +31,7 @@ import { getGallery, getProduct, getProductFaqs, getProductPrice } from '@/lib/d
 import { getSettings } from '@/lib/data/settings';
 import { orUnavailable, UNAVAILABLE } from '@/lib/data/unavailable';
 import { typicalEtaWords } from '@/lib/checkout/words';
-import { dimensionSheets, gallerySlides } from '@/lib/media/gallery';
+import { dimensionSheets, galleryRatio, gallerySlides } from '@/lib/media/gallery';
 import { resolveImage } from '@/lib/media/resolve';
 import { availabilityOf, priceView } from '@/lib/product/display';
 import { customisationFormKey, productJsonLd, productTrail } from '@/lib/product/seo';
@@ -224,7 +225,13 @@ export default async function ProductPage({
           initialSlides={initialSlides}
         >
           <div className="mt-4 flex flex-col gap-8 lg:grid lg:grid-cols-[58fr_38fr] lg:gap-[4%]">
-            <PdpGallery monogram={monogram} pictures={pictures} />
+            <div
+              data-gallery=""
+              className="min-w-0"
+              style={{ '--cw-gallery-ratio': galleryRatio(initialSlides) } as CSSProperties}
+            >
+              <PdpGallery monogram={monogram} pictures={pictures} />
+            </div>
             <div className="cw-pdp-panel">
               <BuyBox
                 header={<ProductHeader detail={detail} />}
