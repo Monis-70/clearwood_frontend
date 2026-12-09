@@ -32,8 +32,13 @@ function CtaLink({ cta, tone = 'default' }: { cta: Cta; tone?: 'default' | 'pane
   );
 }
 
+/** An item's 40 px icon, when the media resolves. */
+function iconOf(media: BlockImage | null) {
+  return resolveImage(media, { frame: 'natural', slot: 'cms-icon', alt: '' });
+}
+
 function Icon40({ media }: { media: BlockImage | null }) {
-  const icon = resolveImage(media, { frame: 'natural', slot: 'cms-icon', alt: '' });
+  const icon = iconOf(media);
   return icon ? (
     <span className="relative block size-10 shrink-0">
       <ResponsiveImage
@@ -47,14 +52,22 @@ function Icon40({ media }: { media: BlockImage | null }) {
   ) : null;
 }
 
-/** USP_STRIP: short selling points on a cream band, 2 × 2 on phones, 4 across from 1024. */
+/**
+ * USP_STRIP: short selling points on a cream band, one designed set (14C B4): 2 a row on phones,
+ * 3 from 768, 4 from 1024. Icons only when every item has one; otherwise each item opens with the
+ * same walnut hairline, so the strip never mixes an icon tile with bare text.
+ */
 export function UspStrip({ block, ctx }: { block: BlockOf<'USP_STRIP'>; ctx: BlockContext }) {
+  const icons = block.items.every((item) => iconOf(item.media) !== null);
   return (
     <Section id={ctx.sectionId} band={ctx.band} block={block.type} className="py-8 md:py-10">
-      <ul className="grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-4">
+      <ul data-set="promises" className="cw-set">
         {block.items.map((item) => (
-          <li key={item.key} className="flex items-start gap-3">
-            <Icon40 media={item.media} />
+          <li
+            key={item.key}
+            className={clsx('flex items-start gap-3', !icons && 'border-t border-walnut/25 pt-4')}
+          >
+            {icons ? <Icon40 media={item.media} /> : null}
             <span className="flex flex-col gap-1">
               <span className="text-body font-medium text-ink">{item.title}</span>
               {item.subtitle ? (
@@ -68,14 +81,15 @@ export function UspStrip({ block, ctx }: { block: BlockOf<'USP_STRIP'>; ctx: Blo
   );
 }
 
-/** TRUST_BADGES: guarantees with optional marks, as a quiet strip. */
+/** TRUST_BADGES: guarantees as a quiet set (14C B4); marks only when every badge has one. */
 export function TrustBadges({ block, ctx }: { block: BlockOf<'TRUST_BADGES'>; ctx: BlockContext }) {
+  const icons = block.items.every((item) => iconOf(item.media) !== null);
   return (
     <Section id={ctx.sectionId} band={ctx.band} block={block.type}>
-      <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      <ul data-set="badges" className="cw-set">
         {block.items.map((item) => (
           <li key={item.key} className="flex items-start gap-3 border-t border-walnut/25 pt-4">
-            <Icon40 media={item.media} />
+            {icons ? <Icon40 media={item.media} /> : null}
             <span className="flex flex-col gap-1">
               <span className="text-body font-medium text-ink">{item.label}</span>
               {item.caption ? (
