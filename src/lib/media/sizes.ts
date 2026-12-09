@@ -32,7 +32,7 @@ export const SIZES = {
   pdpThumb: '64px',
   /** Prompt 09: a cart line's square (96 px on phones, 120 px from 768). */
   cartLine: '(min-width: 768px) 120px, 96px',
-  pdpSheet: '(min-width: 1024px) 640px, 92vw',
+  pdpSheet: '(min-width: 420px) 384px, 92vw',
   /** The lightbox: the whole viewport, so the largest rendition wins on large screens. */
   lightbox: '100vw',
   /** Footer image panel, alone: the wide container minus its gutters. */

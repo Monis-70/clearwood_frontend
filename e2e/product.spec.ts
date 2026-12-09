@@ -629,3 +629,19 @@ test.describe('the gallery in the piece’s own proportions (14C B4, outcome 5)'
     expect(await ratioOf(page)).toBe(1.33);
   });
 });
+
+test.describe('the dimension drawing (14C B4, outcome 5)', () => {
+  test('sits beside the measurements at a readable size, smaller than the gallery’s photo', async ({
+    page,
+  }) => {
+    await page.goto('/products/fixture-card-1');
+    const [sheet, table, photo] = await Promise.all([
+      page.locator('[data-dimension-sheets] a').first().boundingBox(),
+      page.locator('details:has(h2:text-is("Dimensions")) table').boundingBox(),
+      page.locator('[data-gallery] [data-index="0"] > button').boundingBox(),
+    ]);
+    expect(sheet?.width).toBeLessThanOrEqual(384);
+    expect(sheet?.width).toBeLessThan(photo?.width ?? 0);
+    expect(Math.abs((sheet?.y ?? 0) - (table?.y ?? 0))).toBeLessThan(2);
+  });
+});

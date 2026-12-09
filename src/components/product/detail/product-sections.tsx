@@ -138,25 +138,42 @@ function Dimensions({ detail, sheets }: { detail: ProductDetailDto; sheets: Reso
   if (rows.length === 0 && sheets.length === 0) return null;
   return (
     <Accordion title="Dimensions" open>
-      {rows.length > 0 ? (
-        <table className="w-full max-w-[40rem] text-body">
-          <tbody>
-            {rows.map(([label, value]) => (
-              <tr key={label} className="border-b border-line last:border-0">
-                <th scope="row" className="w-40 py-2 pr-4 text-left font-normal text-ink-soft">
-                  {label}
-                </th>
-                <td className="py-2 text-ink tabular">{value}</td>
-              </tr>
+      {/* 14C B4 (outcome 5): the drawing beside the measurements, readable, never the page's largest. */}
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-10">
+        {rows.length > 0 ? (
+          <table className="w-full max-w-[40rem] text-body">
+            <tbody>
+              {rows.map(([label, value]) => (
+                <tr key={label} className="border-b border-line last:border-0">
+                  <th scope="row" className="w-40 py-2 pr-4 text-left font-normal text-ink-soft">
+                    {label}
+                  </th>
+                  <td className="py-2 text-ink tabular">{value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : null}
+        {sheets.length > 0 ? (
+          <div
+            data-dimension-sheets=""
+            className="flex w-full max-w-[24rem] shrink-0 flex-col gap-3"
+          >
+            {sheets.map((sheet, index) => (
+              <a
+                key={index}
+                href={sheet.src}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block overflow-hidden rounded-md bg-oat"
+              >
+                <ResponsiveImage image={sheet} slot="pdpSheet" fit="contain" />
+                <span className="sr-only">Open the dimension drawing full size</span>
+              </a>
             ))}
-          </tbody>
-        </table>
-      ) : null}
-      {sheets.map((sheet, index) => (
-        <div key={index} className="mt-4 max-w-[640px] overflow-hidden rounded-md bg-oat">
-          <ResponsiveImage image={sheet} slot="pdpSheet" fit="contain" />
-        </div>
-      ))}
+          </div>
+        ) : null}
+      </div>
     </Accordion>
   );
 }
