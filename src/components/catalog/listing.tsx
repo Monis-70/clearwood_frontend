@@ -96,10 +96,14 @@ function OptionList({ group, showAllHref }: { group: FacetGroup; showAllHref: st
   );
 }
 
-function PriceGroup({ price }: { price: NonNullable<FacetGroup['price']> }) {
+/** Fewer buckets than this are not a distribution: one or two slivers on a line read as broken. */
+const MIN_BARS = 4;
+
+/** The price group: a histogram of the API's buckets when it says something, then min and max. */
+export function PriceGroup({ price }: { price: NonNullable<FacetGroup['price']> }) {
   return (
     <div className="flex flex-col gap-3 px-1">
-      {price.bars.length > 0 ? (
+      {price.bars.length >= MIN_BARS ? (
         <div aria-hidden="true" className="relative h-12 border-b border-line">
           {price.bars.map((bar) => (
             <span
