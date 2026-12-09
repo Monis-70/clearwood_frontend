@@ -28,11 +28,11 @@ backend's main checkout clean at `4ef517f` = its `origin/main` (Phase 3); `check
 | A6 e2e:real (Phase 3's assertions; the close tests) | done (run in the gate) | `754ca95` |
 | A7 Part A's docs | done | `1493bce` |
 | Part A gates (verify, e2e ×3) and push sequence | done: gated HEAD `41332c3`; pushed `8283cd0..41332c3` (04:44) | see the 13B entry below |
-| B1 reference round 2 | pending | |
-| B2 the design audit (`docs/DESIGN_AUDIT_14C.md`) | pending | |
-| B3 directions A, B and C | pending | |
-| B4 direction A built, the audit fixed | pending | |
-| B5 the owner's guides | pending | |
+| B1 reference round 2 | in progress: the reading notes and the jobs are in `.research/round2/`; the captures wait for HEAVY (held by the admin from 04:40) | |
+| B2 the design audit (`docs/DESIGN_AUDIT_14C.md`) | in progress: the capture tools (UX_OUT, UX_SET=design, `ux/layout.ts`, `ux:check`, baseline-diff, contact sheets) on main; the baselines copied to `.artifacts/design-14c/baselines-before/`; the "before" capture waits for HEAVY; the findings are drafted from the code | `52a9594`, `be08907`, `821a951` |
+| B3 directions A, B and C | in progress: the token files and their test on main; DIRECTIONS.md drafted; the captures wait for HEAVY | `4cb9962` |
+| B4 direction A built, the audit fixed | in progress: 16 fixes with their tests on branch `wip-14c` (worktree `C:\Users\mansuri.268\cw-store-14c-wip`), to land on main after the "before" capture, each with its baselines | `wip-14c` |
+| B5 the owner's guides | done on `wip-14c` (HOME_CMS_RECIPE, MEDIA_BRIEF, SHOT_LIST) | `wip-14c` |
 | B6 the proof on the final code | pending | |
 | B7 Part B's docs | pending | |
 | Part B gates and the final push | pending | |
