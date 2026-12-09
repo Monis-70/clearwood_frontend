@@ -211,7 +211,7 @@ test.describe('product page: options, price and availability', () => {
       await expect(page.locator('.cw-pdp-panel').getByText(text, { exact: true })).toHaveCount(1);
       await expect(page.locator('main')).not.toContainText(/\b7 (?:left|in stock|available)/);
     }
-    await expect(page.getByText('Made in our workshop, to your order')).toBeVisible();
+    await expect(page.getByText('Made to your order', { exact: true })).toBeVisible();
   });
 });
 
@@ -600,5 +600,13 @@ test.describe('the assurance block (14C B4, outcome 3)', () => {
     expect(block && button && block.y).toBeGreaterThan((button?.y ?? 0) + (button?.height ?? 0));
     expect(block && delivery && block.y + block.height).toBeLessThanOrEqual(delivery?.y ?? 0);
     expect(await facts.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBe(16);
+  });
+
+  test('a piece not marked as made in house claims no workshop, even made to order', async ({
+    page,
+  }) => {
+    await page.goto('/products/fixture-card-6');
+    await expect(page.locator('.cw-pdp-panel')).toContainText('Made to your order');
+    await expect(page.locator('main')).not.toContainText(/Made in our/);
   });
 });

@@ -258,7 +258,7 @@ function AvailabilityLine({ madeNote }: { madeNote: ReactNode }) {
   if (availability.tone === 'made-to-order') {
     return (
       <div className="rounded-sm border-l-3 border-walnut bg-cream px-5 py-4">
-        <p className="text-body font-medium text-ink">Made in our workshop, to your order</p>
+        <p className="text-body font-medium text-ink">Made to your order</p>
         <p className="mt-1 text-small text-ink-soft">{availability.text}.</p>
         {madeNote}
       </div>

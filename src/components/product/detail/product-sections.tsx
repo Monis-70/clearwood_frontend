@@ -217,7 +217,8 @@ export function ProductInformation({
         </Accordion>
       ) : null}
       {made ? (
-        <Accordion title="Made in our workshop">
+        // 14C (L14): the workshop is claimed only from its own field, not from the note's presence.
+        <Accordion title={detail.manufacturedInHouse ? 'Made in our workshop' : 'How it’s made'}>
           <PlainText text={detail.manufacturingNote} />
         </Accordion>
       ) : null}
