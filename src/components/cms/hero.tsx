@@ -114,8 +114,9 @@ function Slide({
  * HERO_SLIDER (DESIGN_LANGUAGE §6.3; lead decisions 1 and 3): every slide is rendered on the
  * server inside one fixed frame (16:9 up to 640 px from 768, 4:5 up to 560 px below), so changing
  * slides never moves the page. Only the first slide is visible without JavaScript, and its image
- * is the page's one priority image. The island adds autoplay, pause/play, dots and previous/next
- * in a bar whose space is reserved before paint (`html.js`).
+ * is the page's one priority image. The island adds autoplay, pause/play, dots and previous/next:
+ * on a phone in a bar whose space is reserved before paint (`html.js`), from 768 in a pill on the
+ * picture (14C), which takes no space.
  */
 export function HeroSlider({
   block,
@@ -132,7 +133,7 @@ export function HeroSlider({
       data-block={block.type}
       aria-roledescription={count > 1 ? 'carousel' : undefined}
       aria-label={count > 1 ? 'Featured' : (block.slides[0]?.headline ?? undefined)}
-      className="bg-bg"
+      className="relative bg-bg"
     >
       <div
         data-hero-frame=""
@@ -150,7 +151,13 @@ export function HeroSlider({
         ))}
       </div>
       {count > 1 ? (
-        <div className="mx-auto hidden h-14 w-full max-w-(--cw-container-wide) items-center px-(--cw-gutter) [.js_&]:flex">
+        // 14C B4: from 768 the controls sit on the picture's bottom edge, a porcelain pill on the
+        // right (the slide's words hold the left 60 %), not a band of their own; a phone keeps
+        // the reserved bar, where the words fill the picture's foot.
+        <div
+          data-hero-controls=""
+          className="mx-auto hidden h-14 w-full max-w-(--cw-container-wide) items-center px-(--cw-gutter) md:pointer-events-none md:absolute md:inset-x-0 md:bottom-5 md:h-auto md:justify-end md:[&>*]:pointer-events-auto md:[&>*]:w-auto md:[&>*]:rounded-pill md:[&>*]:bg-porcelain/90 md:[&>*]:px-3 md:[&>*]:py-1 [.js_&]:flex"
+        >
           <HeroControls count={count} autoplayMs={block.autoplayMs} showDots={block.showDots} />
         </div>
       ) : null}

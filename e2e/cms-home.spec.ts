@@ -313,3 +313,20 @@ test.describe('one grid on the CMS home (14C B4, outcome 2)', () => {
     expect(layout?.actions).toEqual([]);
   });
 });
+
+test.describe('the slider’s controls (14C B4)', () => {
+  test('sit on the picture at 1440, not in a band of their own', async ({ page }) => {
+    await page.goto('/');
+    await heroHydrated(page);
+    const [section, frame, controls] = await Promise.all([
+      page.locator('[data-hero]').boundingBox(),
+      page.locator('[data-hero-frame]').boundingBox(),
+      page.locator('[data-hero-controls] > *').boundingBox(),
+    ]);
+    expect(Math.round((section?.height ?? 0) - (frame?.height ?? 0))).toBe(0);
+    expect(controls?.y).toBeGreaterThanOrEqual(frame?.y ?? 0);
+    expect((controls?.y ?? 0) + (controls?.height ?? 0)).toBeLessThanOrEqual(
+      (frame?.y ?? 0) + (frame?.height ?? 0),
+    );
+  });
+});
