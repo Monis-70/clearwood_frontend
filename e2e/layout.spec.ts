@@ -1,0 +1,43 @@
+import { layoutAudit } from '../ux/layout';
+
+import { expect, test } from './support/guard';
+
+/**
+ * 14C B4: the grid, measured in the page (ux/layout.ts, the same checks `npm run ux:check` runs
+ * on the width matrix), so it stays true. Outcome 2: on every page type the sections share one
+ * edge, the header's.
+ */
+const PAGES: Array<[string, string]> = [
+  ['the fallback home', '/'],
+  ['a listing', '/fixture-seating'],
+  ['a product', '/products/fixture-card-6'],
+  ['search results', '/search?q=fixture'],
+  ['a help article', '/help/articles/fixture-how-to-order'],
+  ['a content page', '/fixture-story'],
+  ['the questions', '/faq'],
+  ['the showrooms', '/stores'],
+];
+
+/** The header's content edge: where its first container's padding ends. */
+const headerEdge = () => {
+  const bar = document.querySelector('header [class*="px-(--cw-gutter)"]');
+  if (!bar) return null;
+  return Math.round(
+    bar.getBoundingClientRect().left + parseFloat(getComputedStyle(bar).paddingLeft),
+  );
+};
+
+test.describe('one grid (14C B4, outcome 2)', () => {
+  for (const [name, path] of PAGES) {
+    test(`${name}: every section starts on the header’s edge`, async ({ page }) => {
+      await page.goto(path);
+      const [layout, edge] = await Promise.all([
+        page.evaluate(layoutAudit),
+        page.evaluate(headerEdge),
+      ]);
+      expect(edge).not.toBeNull();
+      expect(layout?.lefts, JSON.stringify(layout?.edges)).toEqual([edge]);
+      expect(layout?.actions).toEqual([]);
+    });
+  }
+});

@@ -10,10 +10,14 @@ const WIDTH: Record<Width, string> = {
   prose: 'max-w-(--cw-prose)',
 };
 
-/** §2.1: centred, gutter-padded. Backgrounds go full-bleed; content never does. */
+/**
+ * §2.1: centred, gutter-padded. Backgrounds go full-bleed; content never does. 14C (one grid):
+ * every page's sections share the header's edge, so `wide` is the default; a reading measure
+ * narrows the text inside it, never the container.
+ */
 export function Container<T extends ElementType = 'div'>({
   as,
-  width = 'page',
+  width = 'wide',
   className,
   children,
   ...rest

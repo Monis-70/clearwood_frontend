@@ -383,7 +383,11 @@ export function Testimonials({
   );
 }
 
-/** FAQ_ACCORDION: native `<details>` (no JavaScript), answers through the sanitiser. */
+/**
+ * FAQ_ACCORDION: native `<details>` (no JavaScript), answers through the sanitiser. 14C (one
+ * grid): from 1024 the heading and "All questions" hold the left third and the answers the rest,
+ * so both edges are the container's; on a phone the link follows the answers.
+ */
 export function FaqAccordion({
   block,
   ctx,
@@ -391,33 +395,45 @@ export function FaqAccordion({
   block: BlockOf<'FAQ_ACCORDION'>;
   ctx: BlockContext;
 }) {
+  const headingId = `${ctx.sectionId}-title`;
   return (
     <Section
       id={ctx.sectionId}
       band={ctx.band}
-      title={block.title ?? undefined}
+      labelledBy={block.title ? headingId : undefined}
       block={block.type}
-      action={
-        <AdminLink href={FAQ_PATH} className={buttonClasses({ variant: 'tertiary' })}>
-          All questions
-        </AdminLink>
-      }
     >
-      <div className="max-w-(--cw-prose) divide-y divide-line border-y border-line">
-        {block.faqs.map((faq) => (
-          <details key={faq.id} className="group py-1">
-            <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between gap-4 py-3 text-body font-medium text-ink [&::-webkit-details-marker]:hidden">
-              {faq.question}
-              <span
-                aria-hidden="true"
-                className="text-h4 text-ink-soft transition-transform duration-(--d-2) group-open:rotate-45 motion-reduce:transition-none"
-              >
-                +
-              </span>
-            </summary>
-            <CmsHtml html={faq.answer} allowIframes={false} className="pb-4 text-ink-soft" />
-          </details>
-        ))}
+      <div className="grid gap-(--cw-heading-gap) [grid-template-areas:'head'_'list'_'more'] lg:grid-cols-[4fr_8fr] lg:grid-rows-[auto_1fr] lg:gap-x-(--cw-grid-gap) lg:[grid-template-areas:'head_list'_'more_list']">
+        {block.title ? (
+          <h2 id={headingId} className="font-display text-h2 text-text [grid-area:head]">
+            {block.title}
+          </h2>
+        ) : null}
+        <div className="divide-y divide-line border-y border-line [grid-area:list]">
+          {block.faqs.map((faq) => (
+            <details key={faq.id} className="group py-1">
+              <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between gap-4 py-3 text-body font-medium text-ink [&::-webkit-details-marker]:hidden">
+                {faq.question}
+                <span
+                  aria-hidden="true"
+                  className="text-h4 text-ink-soft transition-transform duration-(--d-2) group-open:rotate-45 motion-reduce:transition-none"
+                >
+                  +
+                </span>
+              </summary>
+              <CmsHtml
+                html={faq.answer}
+                allowIframes={false}
+                className="max-w-(--cw-prose) pb-4 text-ink-soft"
+              />
+            </details>
+          ))}
+        </div>
+        <div className="[grid-area:more]">
+          <AdminLink href={FAQ_PATH} className={buttonClasses({ variant: 'tertiary' })}>
+            All questions
+          </AdminLink>
+        </div>
       </div>
     </Section>
   );

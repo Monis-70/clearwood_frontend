@@ -294,3 +294,22 @@ test.describe('every designed set fills its rows, at any count (14C B4)', () => 
     });
   }
 });
+
+test.describe('one grid on the CMS home (14C B4, outcome 2)', () => {
+  test('every section starts on the header’s edge, and no header action ends off its content', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const layout = await page.evaluate(layoutAudit);
+    const edge = await page.evaluate(() => {
+      const bar = document.querySelector('header [class*="px-(--cw-gutter)"]');
+      return bar
+        ? Math.round(
+            bar.getBoundingClientRect().left + parseFloat(getComputedStyle(bar).paddingLeft),
+          )
+        : null;
+    });
+    expect(layout?.lefts, JSON.stringify(layout?.edges)).toEqual([edge]);
+    expect(layout?.actions).toEqual([]);
+  });
+});

@@ -15,7 +15,7 @@ export function Section({
   id,
   band = 'bg',
   rhythm = 'section',
-  width = 'page',
+  width = 'wide',
   eyebrow,
   title,
   lead,
