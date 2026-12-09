@@ -3288,3 +3288,88 @@ Where a row's sentence says what the shop already says correctly, the shop's sta
   `node_modules` was a link (Turbopack refuses one pointing out of the project), so the build is
   proven on `main` by Part A's verify (14A's final verify at `8283cd0` built green, and `ced05ae`
   adds only docs).
+
+## D100 — The colours are one token file per direction (14C B3, lead decision L11)
+
+* `src/styles/directions/{a,b,c}.css` define the same 22 colour properties (17 hues, the on-action
+  white, the dark band); the app imports A from `globals.css`, which keeps only the semantic
+  aliases. B ("Forest and brass") and C ("Indigo and teak") are previews: the UX capture injects
+  them over A (`UX_DIRECTION`), so choosing a direction stays a change to one file
+  (`docs/design/DIRECTIONS.md`).
+* Slots keep their names and roles (ivory paper, cream band, oat panel, clay focus, clay-dark
+  action, walnut eyebrow…), because components read raw-hue utilities (`text-ink` 312 times):
+  in B the `clay-dark` slot holds the forest action colour.
+* Values changed from the lead's to reach AA where the UI draws the pair: B focus `#9c7a44` →
+  `#9a7843` and C focus `#b5703a` → `#b4703a` (3:1 on the panel: the gallery's inset ring); C
+  eyebrow `#8a5a2e` → `#89592e` (4.5:1 on the panel: the store card's eyebrow). Derived (the lead
+  gave none): line, surface, input, action hover (the same rule as A's own hover, which it
+  reproduces within one step) and the dark band's focus (7:1, as A's). Pairs the UI never draws
+  (danger or an input on the panel) were left. `tokens.test.ts` checks A's documented ratios and
+  B's and C's minimums on every drawn pair.
+
+## D101 — One grid: every section on the header's edge (14C B4, outcome 2)
+
+* At 1440 sections started on two edges, 80 px apart: the 1440 container (header, footer, rails)
+  and the 1280 one (the default). `Container` and `Section` now default to `wide`; a reading
+  measure narrows text inside the container, never the container. FAQ_ACCORDION is two columns
+  from 1024 so "All questions" ends on its content's edge.
+* `ux/layout.ts` measures it in the page (`lefts`, `actions`); `e2e/layout.spec.ts` and
+  `cms-home.spec.ts` keep it.
+
+## D102 — The designed set (14C B4, outcome 1)
+
+* `cw-set` (tiles: 2 / 3 / 4 a row) and `cw-set-cards` (1 / 2 / 3) are twelve-track grids whose
+  tiles span 12 ÷ the tiles in their row, chosen by quantity queries (`:has()`, `:nth-child`) in
+  CSS only. A count that does not divide ends in fuller rows (4 of three → 2 + 2, 5 of four →
+  3 + 2, 6 of four → 3 + 3); one tile spans the row. Each tile is an inline-size container, so a
+  wide tile's picture lowers (4:5 → 4:3 → 21:9) instead of growing tall.
+* Every set uses it: category tiles (CMS, fallback home, collections), promises, badges, quotes,
+  showrooms, social tiles, brands, related categories. Rails stay for products only.
+* The fake API's `sets` steer repeats every CMS set to n items; `cms-home.spec.ts` proves 1 – 7 at
+  390, 768 and 1440 with `ux/layout.ts`'s geometric hole check.
+
+## D103 — One category tile; the facts from their fields (14C B4)
+
+* A category tile is always a frame with the name below it; without an image the frame is a quiet
+  panel (the walnut hairline and the name's initial), so a set never mixes two kinds of tile. Names
+  hide (`showLabels: false`) only when every tile has its picture.
+* The product page's assurance block (workshop, warranty, assembly, each from its own field) sits
+  under "Add to cart", drawn on the server and moved, not added, in the buy box: no JavaScript
+  added (the page is at 149.8 of 150 KB). The lead time stays the availability line's (per
+  variant), so it is not repeated in the block.
+* L14: the made-to-order notice said "Made in our workshop, to your order" from the stock status;
+  it now says "Made to your order", and the workshop claim appears only from
+  `manufacturedInHouse`.
+
+## D104 — The espresso band is the admin's choice (14C B4, outcome 3, L11)
+
+* A CMS block whose CSS class (a field the admin's block dialog already has) includes `band-dark`
+  is drawn on the espresso band: the first such block of IMAGE_WITH_TEXT, RICH_TEXT,
+  TESTIMONIALS, USP_STRIP or BANNER_SPLIT, at most one per page, counted as a tint in the band
+  rhythm. `.cw-band-dark` re-points the colour slots and aliases for everything on it.
+* Chosen over an automatic rule (say, the first image-with-text) because the composition is the
+  admin's (R9): the recipe tells the owner where to use it (HOME_CMS_RECIPE §1.5).
+
+## D105 — The listing header, the gallery and the drawing (14C B4, outcomes 4 and 5)
+
+* The listing header is one band: the banner (when there is one) over a cream panel holding the
+  eyebrow, the h1 with its count, the description (clamped behind a native "Read more" past 180
+  characters) and the sub-categories as chips at every width. The h1 left the scrim.
+* The gallery takes each piece's own proportions (its first photo's, held between 4:5 and 3:2):
+  the server sets `--cw-gallery-ratio` on a `[data-gallery]` wrapper and one CSS rule re-points the
+  client gallery's 4:3 class, so the product page's JavaScript does not grow. The coupling to the
+  class name is written beside the rule.
+* The dimension drawing sits beside the measurements from 1024, at most 24 rem, and opens full
+  size.
+
+## D106 — Asks raised by 14C (L14, L17)
+
+* **Backend — the workshop line in the cart and the checkout** (outcome 3): cart lines carry
+  `isMadeToOrder` and `leadTimeDays` but not `manufacturedInHouse`, and no setting holds a promise
+  line, so "one quiet line" there cannot be drawn from data. Ask: `manufacturedInHouse` on the
+  cart line (and the checkout session's lines), or a public setting for the shop's promise line.
+  Nothing is drawn until then.
+* **Admin — colour presets** (L17): the announcement bar and banners take any hex; their pickers
+  should offer the palette pairs in HOME_CMS_RECIPE §5 (14A's capture showed a navy bar).
+* **Admin — content guidance** (L17): the recipe's counts, the icon rule and `band-dark`
+  (HOME_CMS_RECIPE §1).
