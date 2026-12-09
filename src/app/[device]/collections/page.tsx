@@ -48,7 +48,7 @@ export default async function CollectionsPage() {
         {collections === UNAVAILABLE ? (
           <LoadProblem what="the collections" retry="/collections" />
         ) : collections.length > 0 ? (
-          <ul className="grid grid-cols-2 gap-(--cw-grid-gap) md:grid-cols-3 lg:grid-cols-4">
+          <ul data-set="collections" className="cw-set">
             {collections.map((collection) => (
               <li key={collection.id}>
                 <CategoryTile

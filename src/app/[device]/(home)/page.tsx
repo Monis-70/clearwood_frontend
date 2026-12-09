@@ -6,7 +6,6 @@ import { CategoryCard, CategoryTile } from '@/components/catalog/category-tile';
 import { EnquiryButton } from '@/components/enquiry/enquiry-button';
 import { Container } from '@/components/layout/container';
 import { PageUnavailable } from '@/components/layout/page-message';
-import { Rail } from '@/components/layout/rail';
 import { Section } from '@/components/layout/section';
 import { ProductRail } from '@/components/product/product-rail';
 import { buttonClasses } from '@/components/ui/button';
@@ -89,8 +88,8 @@ export default async function HomePage({ params }: PageProps<'/[device]'>) {
 /**
  * B13 as amended by 03B T4: the PAGE_BLUEPRINTS §3b fallback, shorter. A two-column hero carries
  * the selling points (no separate "Why" section), categories are text cards until one has an image
- * (D22), and both product sections are one-row rails. Every section hides itself when its
- * data is empty; nothing is invented.
+ * (D22), one designed set either way (14C), and both product sections are one-row rails. Every
+ * section hides itself when its data is empty; nothing is invented.
  */
 async function FallbackHome({
   description,
@@ -192,26 +191,17 @@ async function FallbackHome({
 
       {shelves.length > 0 ? (
         <Section id="home-categories" title="Shop by category" width="wide">
-          {someCategoryHasImage ? (
-            <Rail label="Categories">
-              {shelves.map((category) => (
-                <li
-                  key={category.id}
-                  className="w-[46%] shrink-0 snap-start sm:w-[30%] lg:w-[calc((100%-3*var(--cw-grid-gap))/4.5)]"
-                >
+          <ul data-set="categories" className="cw-set">
+            {shelves.map((category) => (
+              <li key={category.id}>
+                {someCategoryHasImage ? (
                   <CategoryTile category={category} />
-                </li>
-              ))}
-            </Rail>
-          ) : (
-            <ul className="grid grid-cols-2 gap-(--cw-grid-gap) md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-              {shelves.map((category) => (
-                <li key={category.id}>
+                ) : (
                   <CategoryCard category={category} />
-                </li>
-              ))}
-            </ul>
-          )}
+                )}
+              </li>
+            ))}
+          </ul>
         </Section>
       ) : null}
 

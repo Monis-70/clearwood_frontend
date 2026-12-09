@@ -2,7 +2,6 @@ import Link from 'next/link';
 
 import { CategoryTile } from '@/components/catalog/category-tile';
 import { ProductGridLayout } from '@/components/layout/grid';
-import { Rail } from '@/components/layout/rail';
 import { Section } from '@/components/layout/section';
 import { ResponsiveImage } from '@/components/media/responsive-image';
 import { CARD_ROWS, ProductCard } from '@/components/product/product-card';
@@ -31,9 +30,10 @@ function ViewAll({ href, label }: { href: string; label: string }) {
 }
 
 /**
- * CATEGORY_CIRCLES, drawn as the home's "Shop by category" (DESIGN_LANGUAGE §6.4, D22): 4:5 tiles
- * in a rail as soon as one category has an image (the others keep their typographic tile), else
- * compact text cards. `showLabels: false` hides the names under images, never the accessible name.
+ * CATEGORY_CIRCLES, drawn as the home's "Shop by category" (DESIGN_LANGUAGE §6.4, D22; 14C B4):
+ * one designed set (`cw-set`). Image tiles as soon as one category has an image (the others get
+ * the tile's quiet panel, never a different tile), else compact text cards. `showLabels: false`
+ * hides the names only when every tile has its picture, never the accessible name.
  */
 export function CategoryCircles({
   block,
@@ -43,6 +43,7 @@ export function CategoryCircles({
   ctx: BlockContext;
 }) {
   const someImage = block.categories.some((category) => category.icon !== null);
+  const everyImage = block.categories.every((category) => category.icon !== null);
   return (
     <Section
       id={ctx.sectionId}
@@ -51,24 +52,15 @@ export function CategoryCircles({
       width="wide"
       block={block.type}
     >
-      {someImage ? (
-        <Rail label={block.title ?? 'Categories'}>
-          {block.categories.map((category) => (
-            <li
-              key={category.id}
-              className="w-[46%] shrink-0 snap-start sm:w-[30%] lg:w-[calc((100%-3*var(--cw-grid-gap))/4.5)]"
-            >
+      <ul data-set="categories" className="cw-set">
+        {block.categories.map((category) => (
+          <li key={category.id}>
+            {someImage ? (
               <CategoryTile
                 category={{ slug: category.slug, name: category.name, iconMedia: category.icon }}
-                hideName={!block.showLabels && category.icon !== null}
+                hideName={!block.showLabels && everyImage}
               />
-            </li>
-          ))}
-        </Rail>
-      ) : (
-        <ul className="grid grid-cols-2 gap-(--cw-grid-gap) md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-          {block.categories.map((category) => (
-            <li key={category.id}>
+            ) : (
               <Link
                 href={categoryPath(category.slug)}
                 prefetch={false}
@@ -77,10 +69,10 @@ export function CategoryCircles({
               >
                 {category.name}
               </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+            )}
+          </li>
+        ))}
+      </ul>
     </Section>
   );
 }

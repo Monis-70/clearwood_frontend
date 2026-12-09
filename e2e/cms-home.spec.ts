@@ -251,7 +251,7 @@ test.describe('visual baselines (CMS scenario), phone', () => {
  * and a desktop's width (the fake API's `sets` steer repeats each set's items). The sets drawn
  * with the set system so far are listed; each later fix adds its own.
  */
-const DESIGNED_SETS = new Set(['testimonials', 'showrooms']);
+const DESIGNED_SETS = new Set(['testimonials', 'showrooms', 'categories']);
 
 test.describe('every designed set fills its rows, at any count (14C B4)', () => {
   test.afterAll(async ({ request }) => {

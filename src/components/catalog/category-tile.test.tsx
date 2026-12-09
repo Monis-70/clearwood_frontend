@@ -93,6 +93,20 @@ describe('CategoryTile image sharpness', () => {
   });
 });
 
+describe('CategoryTile, one tile system (14C B4)', () => {
+  it('draws a tile without an image as a frame with the name below it, like one with an image', () => {
+    const media = tileImage([['MEDIUM', 640]]);
+    for (const icon of [media, null]) {
+      const { getByRole, unmount } = render(<CategoryTile category={category(icon)} />);
+      const [frame, label] = [...getByRole('link').children];
+      expect(frame?.className).toContain('aspect-[4/5]');
+      expect(frame).not.toHaveTextContent('Fixture shelf');
+      expect(label).toHaveTextContent('Fixture shelf');
+      unmount();
+    }
+  });
+});
+
 describe('CategoryCard (BC-12)', () => {
   it('counts what the listing shows (listingCount), not the direct links', () => {
     const node = { ...category(null), productCountCache: 2, listingCount: 7 };
