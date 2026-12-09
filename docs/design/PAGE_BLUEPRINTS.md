@@ -141,6 +141,8 @@
 
 ## 3. Home — CMS composition (when `/content/home` returns blocks)
 
+> **14C (2026-12-09), where this drawing is out of date:** every section starts on the header's edge (the 1440 container, D101); every set (categories, promises, badges, quotes, showrooms, social tiles, brands) fills its rows at any count (`cw-set`, D102); a category tile is always a frame with its name below; promise icons show only when every item has one; the slider's controls sit in a pill on the picture from 768 (a phone keeps the bar); the FAQ is two columns from 1024; the block the admin marks `band-dark` sits on the espresso band (D104).
+
 ```
  1440                                                          390
 ┌───────── HERO_SLIDER 16:9 max 640 ──────────┐   ┌─── HERO 4:5 ───┐
@@ -196,6 +198,8 @@
 
 ## 3b. Home — fallback (production today: HOME is published with zero blocks)
 
+> **14C:** the categories are one designed set (image tiles with a quiet panel where a picture is missing, or compact text cards), filling their rows at any count.
+
 > **Amended by the design-QA pass, 2026-10-07 (DESIGN_LANGUAGE §15, DECISIONS D21):** the hero is
 > two columns (headline + CTAs | the `site.usp_lines` as a numbered list; a 2 × 2 grid on phones),
 > which replaces the "Why ClearWood" strip; "Shop by category" lists the shelf roots (not
@@ -225,6 +229,8 @@ Every rail hides itself when its endpoint returns zero items. Nothing is invente
 ---
 
 ## 4. Category / listing — `/{categorySlug}`
+
+> **14C, where this drawing is out of date:** the header is one band (D105): the banner, when there is one, above a cream panel holding the eyebrow, the h1 with its count, the description (clamped behind "Read more" past 180 characters) and the sub-categories as chips at every width (no tile rail; the h1 is no longer on a scrim). Card rows carry no reserved blank line. The price histogram draws only from four buckets. "Related categories" is a section heading over compact category cards in a designed set.
 
 > **Amended by Prompt 05 (owner and lead decision, 2026-09-30; built 2026-11-30, DECISIONS
 > D27–D28):** below 768 px (and at every width when no sub-category has an image) the
@@ -317,6 +323,8 @@ Home › Sofas
 ---
 
 ## 5. PDP — `/products/{slug}`
+
+> **14C, where this drawing is out of date:** the gallery's frames take the piece's own proportions (its first photo's, held 4:5 … 3:2), not 4:3; the assurance block (workshop, warranty, assembly, each from its field) sits right under "Add to cart", before the delivery check; the made-to-order notice says "Made to your order"; the dimension drawing sits beside the measurements at 24 rem.
 
 ### 5.1 Desktop 1440
 
@@ -482,6 +490,8 @@ a total. Admin: `/pricing/coupons`, `/pricing/delivery`, `/carts`.
 ---
 
 ## 9. Account — `/account/*` (high level)
+
+> **14C:** an order's progress is a timeline: a hairline, a dot for each step, the latest step's dot in walnut and its words at body size.
 
 ```
 ┌ sidebar (≥1024) ──┬──────────────────────────────────────┐
