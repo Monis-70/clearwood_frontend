@@ -3,7 +3,7 @@
 // shipment page; at 390 with mobile throttling and at 1440 on desktop. Against a running
 // production build (by default the fake stack on :3201: `node scripts/e2e/stack.mjs fake`).
 //   node scripts/perf/lighthouse.mjs [runs=3]
-// Writes .artifacts/perf-14a/summary.json (and every report) and prints the medians: LCP, CLS,
+// Writes <PERF_OUT>/summary.json (and every report) and prints the medians: LCP, CLS,
 // TBT and FCP from Lighthouse (simulated throttling), INP from real taps (Event Timing) with the
 // CPU slowed 4x on the phone. The fake API's images are flat 16 px squares, so LCP here is the
 // page's own cost (HTML, CSS, fonts, JavaScript), not a photograph's.
@@ -17,7 +17,10 @@ import lighthouse from 'lighthouse';
 
 const SITE = process.env.PERF_SITE ?? 'http://localhost:3201';
 const RUNS = Number(process.argv[2] ?? 3);
-const OUT = path.resolve('.artifacts', 'perf-14a');
+// 14C (B6): PERF_OUT names the output folder (14A's record stays .artifacts/perf-14a); PERF_PAGES
+// (comma-separated ids) measures some pages only.
+const OUT = path.resolve(process.env.PERF_OUT ?? path.join('.artifacts', 'perf-14a'));
+const ONLY = process.env.PERF_PAGES ? new Set(process.env.PERF_PAGES.split(',')) : null;
 const EDGE =
   process.env.CHROME_PATH ?? 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(SITE)) {
@@ -256,7 +259,7 @@ const chrome = await chromeLauncher.launch({
 const browser = await chromium.launch({ channel: 'msedge' });
 const summary = [];
 try {
-  for (const item of PAGES) {
+  for (const item of PAGES.filter((page) => !ONLY || ONLY.has(page.id))) {
     for (const [form, settings] of [
       ['phone', PHONE],
       ['desktop', DESKTOP],
