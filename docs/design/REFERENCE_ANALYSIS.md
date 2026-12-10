@@ -140,3 +140,82 @@ Castlery showed a dismissible teaser and, at 390, a subscriber modal that surviv
 10. **Quiet, physical motion, and nothing that cannot be turned off.** Transform and opacity only,
     120–420 ms, removed entirely under `prefers-reduced-motion`. No custom cursor, no parallax.
     (RULES §7; none of the references needed motion to read as premium.)
+
+---
+
+## 5. Round 2 (14C, 2026-12-09)
+
+Prompt 01 looked at Globus, West Elm, Castlery and Goodee. Round 2 looked at makers whose story is
+their own workshop and at the Indian shops a ClearWood shopper also visits: what they teach about
+telling a craft story, speaking to Indian shoppers (price, delivery, assembly, warranty, lead
+times, paying online), type, rhythm, colour and imagery, and a page with only a few items.
+Principles only: no assets, copy, colours or code were taken (RULES §3.6). Captures and DOM
+geometry are in the git-ignored `.research/round2/`; no form was submitted, no account made, no
+cart used.
+
+### 5.1 Pages visited and access status
+
+| Site | Page | URL | Widths | Status |
+| --- | --- | --- | --- | --- |
+| Phantom Hands (Bengaluru; own workshop) | Home | `https://phantomhands.in/` | 1440, 390 | 200 |
+| Phantom Hands | Our story | `/about/our-story` | 1440, 390 | 200 |
+| Phantom Hands | Listing | `/products/type/tables` | 1440, 390 | 200 |
+| Phantom Hands | Product | `/products/administrative-desk-x-leg` | 1440, 390 | 200 |
+| Wooden Street (made to order) | Home | `https://www.woodenstreet.com/` | 1440, 390 | 200; a sign-up popup over the first screen at load |
+| Wooden Street | Listing | `/sofa-sets` | 1440, 390 | 200; the popup again, a sign-in sheet at 390 |
+| Wooden Street | Product | `/product/osbert-3-seater-curved-sofa-…` | 1440, 390 | 200; the popup again |
+| Good Earth | Home | `https://www.goodearth.in/` | 1440, 390 | 200; a cookie dialog |
+| Good Earth | Listing | `/collection/living_mughal-garden_591/` | 1440, 390 | 200; a cookie dialog, a menu overlay at 390 |
+| Urban Ladder | Home | `https://www.urbanladder.com/` | 1440, 390 | 200 |
+| Urban Ladder | Listing | `/sofa` | 1440, 390 | 200 |
+| IKEA India | Home | `https://www.ikea.com/in/en/` | 1440, 390 | 200; a cookie dialog |
+| **Pepperfry** | Home | `https://www.pepperfry.com/` | 1440, 390 | **BLOCKED**: 403 "Access Denied" at both widths (`summary-jobs-home.json`) |
+| Benchmark (UK; workshop, apprenticeships) | Home | `https://www.benchmarkfurniture.com/` | 1440, 390 | **BLOCKED**: 523 "Origin is unreachable" (its host's error page) at both widths |
+| Benchmark | Listing | `https://benchmarkfurniture.com/furniture/` | 1440 (390 timed out) | 200 |
+| Benchmark | Product | `/product/ile-modular-system/` | 1440, 390 | 200 |
+| Carl Hansen & Søn (Denmark; own workshop) | Home | `https://www.carlhansen.com/en/en` | 1440, 390 | 200 |
+| Sundays (few categories) | Home | `https://sundays-company.com/` | 1440, 390 | 200; a cookie banner accepted, a teaser closed |
+| Sundays | Listing | `/collections/dining-chairs` | 1440, 390 | 200 |
+| Article | Home | `https://www.article.com/` | 1440, 390 | 202 (rendered) |
+
+Nine sites loaded, five of them Indian (Phantom Hands, Wooden Street, Good Earth, Urban Ladder,
+IKEA India) and three whose story is their own workshop (Phantom Hands, Benchmark, Carl Hansen).
+Cookie banners and teasers were dismissed by the capture script, as in Prompt 01; no form was
+submitted, no account opened, no cart used. Each page has its exact-viewport capture, its full
+page and a DOM geometry dump (`.research/round2/<site>/<page>-<width>.{png,json}`).
+
+### 5.2 Reference · what we learned · what we will adapt · what we will not copy
+
+| Reference | What we learned | What we will adapt | What we will NOT copy |
+| --- | --- | --- | --- |
+| **Phantom Hands** (Bengaluru; own workshop) — home, story, listing, product | The workshop is told as people, trades and a city (carpenters, polishers, cane weavers, upholsterers), each image captioned with who and where; a home opens with place and craft in one plain sentence. Product renders share one treatment, so a grid of four reads as a set. | The story band (the admin's `band-dark` block) built from a real workshop photograph and its caption; one tile system per set, a designed panel where a picture is missing. | Their renders, words and collection names; their journal (ClearWood has no editorial calendar). |
+| **Wooden Street** (made to order, "customise") — home, listing, product | Indian shoppers are told installation, warranty and in-house manufacturing near the top of a listing, and sub-categories as image tiles under the header. | The facts, each only from its field, beside the buy button (the assurance block); sub-categories as chips inside the listing header band. | The 39 % OFF strike-throughs, the promo banners, the long SEO text above the products: a marketplace's voice. |
+| **Benchmark** (UK; workshop, apprenticeships) — home, listing, product | Each band is one large photograph, one short headline and one link; the workshop story is a destination the home points to. | One image, one headline, one link per editorial band (IMAGE_WITH_TEXT on the espresso band), pointing to the admin's story page. | Their projects and reports (ClearWood has none to show). |
+| **Sundays** (few categories) — home, listing | Three service facts in one quiet strip under the hero, equal weight, one line each, the same everywhere; few categories still fill a row as large tiles. | The promise strip as equal items (icons for all or none); the designed set so two or three categories fill their row. | "Free delivery" (no BC-44 yet, L14) and their fixed service promises. |
+| **Carl Hansen & Søn** (Denmark; own workshop since 1908) — home | The calmest page of the round: warm light, one sculptural photograph per band, a short serif headline and one link, three equal tiles, wide margins. Craft is shown, not claimed. | The espresso band's discipline (one photograph, one headline, one link) and generous section rhythm for editorial bands. | Their photography, type and heritage claims. |
+| **IKEA India** — home | Prices, delivery thresholds and offers in Indian rupees with Indian grouping are said plainly and early; a cookie dialog covers the first screen. | ₹ with Indian grouping and tabular figures everywhere a price appears (already the glossary's rule). | The yellow offer panels, "Hej Days" percentages and the delivery-threshold promise (no BC-44). |
+| **Urban Ladder** — home | Stores are a trust signal; the header names the nearest one. | The showrooms (the stores API) said calmly in the footer and on `/stores`. | The discount ticker, "Deal zone", floating chat and video-call buttons: urgency ClearWood refuses (L14). |
+| **Good Earth** — home, listing | Contact by WhatsApp and phone with hours in IST, a locator by city, and a plain warning that payment is only ever taken on the site. | When online payment arrives (Prompt 15), say where and when a shopper pays in the admin's help content (an ask). | Their palette, type and luxury register. |
+
+### 5.3 Ten new principles
+
+1. **Tell the workshop as people, place and process**, in a photograph with a caption, never a
+   slogan. (Phantom Hands, Benchmark.)
+2. **One image, one headline, one link per editorial band**; the story is a page the home points
+   to. (Benchmark.)
+3. **The promise sits where the shopper decides**: workshop, warranty, assembly and lead time
+   beside the buy button, each from its own field. (Wooden Street, Sundays; L14.)
+4. **Service facts are equal and quiet**: one line each, the same treatment for every item, icons
+   for all or none. (Sundays.)
+5. **A set is designed at any count**: two or three tiles fill their row; one tile system per set,
+   with a designed panel where a picture is missing. (Phantom Hands, Sundays.)
+6. **Each piece in its own proportions, on a plain ground**: an upright cabinet is never a strip
+   in a landscape frame. (Phantom Hands.)
+7. **Physical presence is trust**: showrooms and contact hours, said calmly. (Urban Ladder, Good
+   Earth.)
+8. **No marketplace urgency**: no tickers, strike-through percentages, deal zones or floating
+   video calls. (Urban Ladder, Wooden Street — what not to do.)
+9. **Sub-categories orient, products sell**: chips inside the listing's header band, then the
+   grid at once. (Wooden Street, adapted.)
+10. **Say plainly how paying works** once online payment exists, in the admin's words. (Good
+    Earth; Prompt 15.)
