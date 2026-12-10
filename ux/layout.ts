@@ -117,13 +117,19 @@ export function layoutAudit() {
     if (style.display === 'grid' && tracks < 2) continue;
     const box = set.getBoundingClientRect();
     const inner = box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const rows = new Map<number, DOMRect[]>();
-    for (const item of items) {
-      const rect = item.getBoundingClientRect();
-      const key = [...rows.keys()].find((top) => Math.abs(top - rect.top) <= 2) ?? rect.top;
-      rows.set(key, [...(rows.get(key) ?? []), rect]);
+    // A row is the items whose boxes overlap vertically: items centred in their row (an image
+    // beside its text) start at different heights but share it.
+    const rows: Array<{ bottom: number; rects: DOMRect[] }> = [];
+    for (const rect of items
+      .map((item) => item.getBoundingClientRect())
+      .sort((a, b) => a.top - b.top)) {
+      const row = rows.find((candidate) => rect.top < candidate.bottom - 1);
+      if (row) {
+        row.rects.push(rect);
+        row.bottom = Math.max(row.bottom, rect.bottom);
+      } else rows.push({ bottom: rect.bottom, rects: [rect] });
     }
-    for (const [index, row] of [...rows.values()].entries()) {
+    for (const [index, { rects: row }] of rows.entries()) {
       const span =
         Math.max(...row.map((rect) => rect.right)) - Math.min(...row.map((rect) => rect.left));
       // Measured, not counted: a tile may span several tracks.
