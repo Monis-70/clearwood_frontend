@@ -243,8 +243,12 @@ test.describe('what only a message can prove (real stack, the development outbox
     const code = await latest(request, email, 'code');
     expect(await axe(page)).toEqual([]);
     // 13A (D79, finding 1): a new code asked for at once is refused (OTP_RESEND_TOO_SOON, the
-    // first still stands), and the code step stays, so the first code can be typed in.
+    // first still stands), and the code step stays, so the first code can be typed in. The
+    // answer loads the same address again (`?step=code&done=close-code`), so the URL cannot say
+    // it has come: wait for the page's load, or what is typed goes with the page it replaces.
+    const reloaded = page.waitForEvent('load');
     await page.getByRole('button', { name: 'Send me a new code' }).click();
+    await reloaded;
     await expect(page).toHaveURL(/\/account\/security\/close\?step=code/);
     await expect(page.getByLabel('Code', { exact: true })).toBeVisible();
     await page.getByLabel('Type CLOSE MY ACCOUNT to confirm').fill('Close my account');
