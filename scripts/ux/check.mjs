@@ -100,7 +100,9 @@ const SOFT = {
     cell.badPrices?.length || cell.currency?.length
       ? [...(cell.badPrices ?? []), ...(cell.currency ?? [])].join(', ')
       : null,
-  H1: (cell) => ((cell.h1?.length ?? 1) !== 1 ? `${cell.h1?.length ?? 0} h1` : null),
+  // A page under an open dialog has its h1 behind inert content: the dialog's cells are not counted.
+  H1: (cell) =>
+    !cell.opened && (cell.h1?.length ?? 1) !== 1 ? `${cell.h1?.length ?? 0} h1` : null,
   BLANK: (cell) => ((cell.textLength ?? 1) === 0 ? 'main has no text' : null),
 };
 

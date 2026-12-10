@@ -397,9 +397,21 @@ export function coveredNow(at: 'top' | 'bottom') {
   const controls = document.querySelectorAll(
     'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"]',
   );
+  // 14C (D109): a control clipped out of sight (an ancestor with a clip-path, or a ≤ 1 px box that
+  // hides its overflow: the listing rail's "Show N products" until it has focus) is not covered.
+  const clippedAway = (node: Element) => {
+    for (let up: Element | null = node; up && up !== document.body; up = up.parentElement) {
+      const style = getComputedStyle(up);
+      if (style.clipPath && style.clipPath !== 'none') return true;
+      const rect = up.getBoundingClientRect();
+      if ((rect.width <= 1 || rect.height <= 1) && /hidden|clip/.test(style.overflow)) return true;
+    }
+    return false;
+  };
   for (const node of controls) {
     if (node.closest('[inert], [aria-hidden="true"]')) continue;
     if (!node.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+    if (clippedAway(node)) continue;
     const box = node.getBoundingClientRect();
     if (box.width < 4 || box.height < 4) continue;
     const x = box.left + box.width / 2;
@@ -575,6 +587,8 @@ export async function captureState(browser: Browser, state: State, variant: Vari
           path: target,
           url: final.pathname + final.search,
           status: response?.status() ?? null,
+          // 14C: a dialog was opened over the page (its h1 is behind inert content by design).
+          opened: Boolean(state.open) && variant !== 'nojs',
           errors: [...errors],
           ...measured,
           layout,
