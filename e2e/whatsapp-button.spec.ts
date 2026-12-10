@@ -97,7 +97,7 @@ for (const [width, height] of SIZES) {
   });
 }
 
-test('on the cart, the summary’s own WhatsApp below 1024, the floating button above it and on an empty cart (UX_AUDIT_12 row 23)', async ({
+test('on the cart, the summary’s own WhatsApp at every width and no floating button over it, which returns on an empty cart (UX_AUDIT_12 row 23, 14C V15)', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -106,8 +106,12 @@ test('on the cart, the summary’s own WhatsApp below 1024, the floating button 
   const summary = page.locator('[data-cart-summary]');
   await expect(summary.getByRole('link', { name: 'WhatsApp us' })).toBeVisible();
   await expect(button(page)).toBeHidden();
-  await page.setViewportSize({ width: 1024, height: 900 });
-  await expect(button(page)).toBeVisible();
+  // 14C: at 1440 the button sat on the end of the summary's Checkout button (V15).
+  for (const width of [1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(summary.getByRole('link', { name: 'WhatsApp us' })).toBeVisible();
+    await expect(button(page)).toBeHidden();
+  }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.context().clearCookies();
   await page.goto('/cart');
@@ -138,7 +142,7 @@ test('on a phone it sits 16 px above the safe area and rides above the product p
 
 test('it steps aside while a text field has focus, and comes back after', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  // The product page's delivery check (the cart's summary hides the button below 1024, row 23).
+  // The product page's delivery check (the cart's summary hides the button: row 23, 14C V15).
   await page.goto('/products/fixture-card-1');
   const field = page.getByLabel('Check delivery to your pincode');
   await field.focus();

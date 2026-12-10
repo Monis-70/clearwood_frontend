@@ -399,14 +399,13 @@
 }
 
 /*
- * 13A (D82, UX_AUDIT_12 row 23): below 1024 the cart's summary runs the page's full width, and
- * the button would ride over its right-aligned amounts while the page scrolls. The summary has
- * its own "WhatsApp us" (the second way to order), so the button steps aside while there is one.
+ * 13A (D82, UX_AUDIT_12 row 23) and 14C (D107): the cart's summary has its own "WhatsApp us" (the
+ * second way to order), so the floating button steps aside while there is one. 13A did it below
+ * 1024, where the summary runs the page's full width; 14C at every width: from 1024 the button sat
+ * on the end of the summary's Checkout button on the first screen (DESIGN_AUDIT_14C V15).
  */
-@media (max-width: 1023.98px) {
-  [data-fab]:has([data-cart-summary]) .cw-fab {
-    display: none;
-  }
+[data-fab]:has([data-cart-summary]) .cw-fab {
+  display: none;
 }
 
 @media (max-width: 1023.98px) {
