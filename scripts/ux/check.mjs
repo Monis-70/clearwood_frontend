@@ -162,4 +162,14 @@ for (const [code, found] of [...Object.entries(hard), ...Object.entries(soft)]) 
   for (const line of found.slice(0, 12)) console.log(`  ${line}`);
   if (found.length > 12) console.log(`  … and ${found.length - 12} more`);
 }
+// Information only (no verdict): what the floating WhatsApp button covers on the first screen.
+const fab = [...cells].filter(([, cell]) => cell.layout?.fab?.length);
+const fabControls = fab.filter(([, cell]) =>
+  cell.layout.fab.some((item) => /^(a|button|input|select|textarea)$/.test(item.tag)),
+);
+console.log(
+  `\nFAB (information): the WhatsApp button covers words in ${fab.length} cells, a control in ${fabControls.length}.`,
+);
+for (const [key, cell] of fabControls.slice(0, 12))
+  console.log(`  ${key}: ${list(cell.layout.fab, (item) => `${item.tag} "${item.text}"`)}`);
 process.exit(failed ? 1 : 0);

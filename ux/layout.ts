@@ -8,8 +8,9 @@
  *   width empty. Product grids, forms and scrolling rails are not sets.
  * - dead: in a grid of product cards, the space between one row's last words and the next row's
  *   images beyond the grid's own row gap (reserved lines left empty).
- * - measure: paragraphs in main (16 px text and up) wider than 68 characters a line, with 2
- *   characters for the estimate (the widest line over the font's average character).
+ * - measure: paragraphs in main (16 px text and up) whose widest line runs past 70 ch: 68
+ *   characters in the CSS `ch` unit DESIGN_LANGUAGE §2.1 and the code measure text in (`--cw-prose`,
+ *   `max-w-[68ch]`), with 2 for rounding. (The first 14C capture counted average characters.)
  * - fill: a product photo shown whole (`contain`) that fills under 70 % of its frame.
  * - fab: what the WhatsApp button covers on the first screen.
  */
@@ -206,8 +207,7 @@ export function layoutAudit() {
     const lines = [...range.getClientRects()].filter((rect) => rect.width > 0);
     if (lines.length < 2) continue;
     canvas.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    const perChar = canvas.measureText(text).width / text.length;
-    const chars = Math.max(...lines.map((rect) => rect.width)) / perChar;
+    const chars = Math.max(...lines.map((rect) => rect.width)) / canvas.measureText('0').width;
     if (chars > 70) measure.push({ text: text.slice(0, 50), chars: round(chars), size });
   }
 
