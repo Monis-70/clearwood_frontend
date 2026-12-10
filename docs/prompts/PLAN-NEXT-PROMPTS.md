@@ -218,6 +218,7 @@ its Razorpay work moves to Phase 9. Prompt 13 is split (D83):
 | 14 | [14-hardening-launch.md](14-hardening-launch.md): hardening and a cash-on-delivery launch rehearsal, minus what 13A closed | after the backend's Phases 6 and 7 | SPLIT (2026-12-07, D91): 14A and 14B |
 | 14A | [14a-ux-quality.md](14a-ux-quality.md): 13A's owed real-API runs (Step 0), then the UI/UX quality pass of the shop that runs today: the width matrix and audit, the copy glossary, accessibility, performance, SEO, the error matrix | now, fake API (its Step 0 at the lead's STACK GATE) | DONE (2026-12-07; D84–D91, `docs/UX_AUDIT_14.md`); its Step 0 not run (no answer at the STACK GATE): 13B's Step 0 |
 | 14B | [14-hardening-launch.md](14-hardening-launch.md): production limits on the real stack, the infrastructure pack, the security review, the launch checklist | after the backend's Phases 6 and 7 | DRAFT |
+| 14C | [14c-design-elevation.md](14c-design-elevation.md): the design pass (§1k): direction A built, B and C previewed, the design audit fixed, the owner's guides | after 13B, in the same brief | DONE (2026-12-10; D100 – D112) |
 | 15 | [15-online-payment.md](15-online-payment.md): online payment (Razorpay); from §1k the only way to pay, and the shop takes orders once it is live | after the backend's Phase 9 | DRAFT |
 | 16 | [16-courier-tracking.md](16-courier-tracking.md): courier tracking detail (Shiprocket) | after the backend's Phase 10 | DRAFT |
 
@@ -234,7 +235,13 @@ The shop will take **online payment only**; cash on delivery is not offered (lea
 * **The shop takes orders once Prompt 15 is live.** Until then cash on delivery stays only as the
   local stack's way to place test orders; 15 makes checkout online-only and takes every
   cash-on-delivery word off the shopper's pages.
-* **14C** (the design pass) runs after 13B, in the same brief: direction A built, B and C previewed.
+* **14C** (the design pass) ran after 13B, in the same brief, and is DONE (2026-12-10; D100 –
+  D112): direction A ("ClearWood refined") built, B and C previewed in the owner's gallery
+  (`.artifacts/design-14c/`); `docs/DESIGN_AUDIT_14C.md` 24 findings, 21 fixed, the rest asks or
+  by design. Applying the owner's choice of direction is a small follow-up (one token file, its
+  DECISIONS entry, the baselines).
+* **What comes next**: 13C after the backend's Phases 4 and 5; 14B after Phases 6 and 7; 15 after
+  Phase 9, and the shop takes orders once 15 is live (no cash on delivery); 16 after Phase 10.
 
 ## 2. Facts verified while planning (2026-09-28 and 29)
 

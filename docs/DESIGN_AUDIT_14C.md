@@ -104,3 +104,13 @@ Numbers: 24 findings — 9 P1 (V1, V2, V3, V7, V10, V12, V13, V15 at the cart, V
 22 STOREFRONT, 1 BACKEND (V21), 1 ADMIN (V22). Fixed: 21 — every P1, and the P2s worth their cost
 (V4 – V6, V8, V9, V11, V14, V16, V18 – V20, V24). Left: V15's words on phones (by design), V21 and
 V22 (asks), V23 (no change needed).
+
+## 5. The proof on the final code (B6)
+
+The whole matrix again (`.artifacts/ux-14c/`, 1,869 cells): `npm run ux:check` finds nothing worse
+than 14A's capture: every hard check 0 (text under 12 px 1,813 → 0; the new alignment checks 0), a
+control's centre covered 2 → 0, a second h1 56 → 0. The last look (image views 8 – 10) saw the ten
+states after at 390 and all 40 moved baselines beside their B2 copies: every change is its
+finding's, nothing to fix (D112). Lighthouse, JavaScript, CSS and fonts:
+`docs/prompts/14c-design-elevation.md`, "The proof". The owner's gallery:
+`.artifacts/design-14c/index.html` (before and after) and `directions/index.html`.

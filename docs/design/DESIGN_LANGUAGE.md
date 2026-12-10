@@ -23,8 +23,9 @@ For the owner and for later sessions: what ClearWood looks like and why, before 
   run full-bleed, content never does. Section rhythm: rails tighter, editorial sections looser;
   cream and espresso bands never touch.
 - **Sets are designed at any count.** Category tiles, promises, badges, quotes, showrooms, social
-  tiles, brands and related categories fill their rows at one, two, three, four or many (CSS
-  only); a tile is always a frame with its name below, a quiet panel when it has no picture.
+  tiles, brands, related categories and the account's sections fill their rows at one, two,
+  three, four or many (CSS only); a tile is always a frame with its name below, a quiet panel when
+  it has no picture.
 - **The promise where the shopper decides.** On the product page the workshop, the warranty and
   assembly sit under "Add to cart", each only from its own field; the gallery shows each piece in
   its own proportions; the drawing sits beside the measurements.
@@ -151,6 +152,10 @@ Two families, self-hosted through `next/font/local` from `@fontsource-variable/*
 | Card grid row gap | 32 | 36 | 40 |
 | In-card text stack | 4 / 8 | 4 / 8 | 4 / 8 |
 
+> 14C (D108): in a product grid the row gap is each card's bottom padding (the grid has no
+> `row-gap`, which would also open between a card's subgrid rows); the space between rows is the
+> same.
+
 ### 1.4 Radius (RULES §7 tokens; usage decided here)
 
 | Token | Value | Applied to |
@@ -230,7 +235,8 @@ container-query parent must also set an explicit width (a `container-type: inlin
 <header> announcement bar → utility bar (≥1024) → main bar (sticky)
 <main id="main">  ← one h1
 <footer>
-[WhatsApp FAB]  ← fixed, bottom-right, above the mobile sticky buy bar
+[WhatsApp FAB]  ← fixed, bottom-right, above the mobile sticky buy bar; steps aside on the cart
+                 while its summary (with its own "WhatsApp us") is on the page (14C, D107)
 ```
 
 No horizontal overflow at any width; measured as `scrollWidth - documentElement.clientWidth ≤ 0`.
@@ -993,13 +999,16 @@ headlines. Prompt 04 asserts this by sampling the gradient's alpha at the text b
 
 ## 15. Changelog
 
-* **Prompt 14C, the design pass, 2026-12-09 (DECISIONS D100 – D106; `docs/DESIGN_AUDIT_14C.md`):**
+* **Prompt 14C, the design pass, 2026-12-09 – 10 (DECISIONS D100 – D111; `docs/DESIGN_AUDIT_14C.md`):**
   * §0 — new: the look in one page.
   * §1.1 — the colours are one token file per direction (`src/styles/directions/a.css` shipped; B
     and C previews with the same properties); new: the espresso band, at most one per page, on the
     block the admin marks `band-dark`.
   * §1.2 — the wordmark's second line is 12 px (it was 9 px, F9).
+  * §1.3 — a product grid's row gap is each card's bottom padding (D108).
   * §2.1 — one grid: the 1440 container is the default; every section starts on the header's edge.
+  * §2.3 — the WhatsApp button steps aside on the cart at every width while the summary is shown
+    (D107; it was below 1024 only).
   * §3.1 — the listing banner sits above the header panel (≤ 288 px desktop, 200 px phones); the
     h1 left the scrim; the panel holds the eyebrow, the h1 and count, the description (clamped,
     "Read more") and the sub-categories as chips at every width.
@@ -1011,7 +1020,7 @@ headlines. Prompt 04 asserts this by sampling the gradient's alpha at the text b
   * §6 — every set is a designed set (`cw-set`, `cw-set-cards`): it fills its rows at any count;
     a category tile is always a frame with its name below; promise and badge marks show only when
     every item has one; the FAQ block is two columns from 1024; the hero's controls sit on the
-    picture from 768; an order's progress is a timeline.
+    picture from 768; an order's progress is a timeline; the account's sections are a set (D111).
 * **Prompt 03 (D18):** §12 product card — the 2nd rung ("the original `url`") is removed. The
   original upload can be several MB (Prompt 03 fact 10); a card shows SQUARE (or another rendition
   at the frame's exact ratio) or the oat panel + monogram.

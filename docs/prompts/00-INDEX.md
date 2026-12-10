@@ -50,17 +50,19 @@ as written. Finish with the handoff it specifies.
 | 13C | [13c-shipping-returns.md](13c-shipping-returns.md): manual shipping in words (RTO, LOST, cancellations) and shoppers' returns (A-047, A-017); from 13B: credit notes (D97), a gone shared list's words, every backend row after `07d3c2e` | `frontend_clearwood` | DRAFT (2026-12-07): after the backend's Phases 4 and 5 | lead + reviewer |
 | 14A | [14a-ux-quality.md](14a-ux-quality.md): the owed real-API runs (Step 0), then a full UI/UX quality pass of the shop that runs today: the width matrix and audit (D85, `docs/UX_AUDIT_14.md`), the copy glossary (D87), accessibility (D89), performance (D86), SEO (D90), the error matrix (D88) | `frontend_clearwood` | **DONE** (2026-12-07): fake API beside the admin's pass 4 and the backend's Phase 3; 28 findings (9 P1), 26 fixed, 2 left (the logo, the admin's content); its Step 0 not run, no answer at the STACK GATE (D84): 13B's Step 0; see `docs/PROGRESS.md` | lead + reviewer |
 | 14B | [14-hardening-launch.md](14-hardening-launch.md): production limits on the real stack, the infrastructure pack, the security review and the launch checklist (the rest of 14, was 12) | `frontend_clearwood` | DRAFT (2026-12-05; re-planned 2026-12-07, split 2026-12-07 D91): after the backend's Phases 6 and 7; the lead finalises it | lead + reviewer |
+| 14C | [14c-design-elevation.md](14c-design-elevation.md): the design pass (Part B of the 13B/14C brief): direction A "ClearWood refined" built, B and C previewed for the owner; the design audit (`docs/DESIGN_AUDIT_14C.md`, 24 findings, 21 fixed); the designed sets, one grid, the listing band, the assurance block, the gallery's own proportions, the espresso band, the order timeline; the owner's guides (HOME_CMS_RECIPE, MEDIA_BRIEF, SHOT_LIST) | `frontend_clearwood` | **DONE** (2026-12-10; D100 – D112): `ux:check` on the whole matrix nothing worse than 14A, JavaScript unchanged on every route, the owner's gallery in `.artifacts/design-14c/`; applying the owner's choice of direction is a small follow-up; its gates and push in `docs/PROGRESS.md` and the session's report | lead + reviewer |
 | 15 | [15-online-payment.md](15-online-payment.md): online payment (Razorpay), A-016's late payment, the cancel page's refund; from 2026-12-09 the only way to pay (D93): checkout online only, every cash-on-delivery word off the shopper's pages; the shop takes orders once it is live | `frontend_clearwood` | DRAFT (2026-12-07): after the backend's Phase 9 | lead + reviewer |
 | 16 | [16-courier-tracking.md](16-courier-tracking.md): courier tracking detail (Shiprocket) | `frontend_clearwood` | DRAFT (2026-12-07): after the backend's Phase 10 | lead + reviewer |
 
 **Order**: 01 ✓ → 02A ✓ → 03 ✓ → 03B ✓ → 05 ✓ → 06 ✓ → 07 ✓ → 08 ✓ → 09 ✓ → 10 ✓ → 11 ✓ → 12A ✓
-→ 12B ✓ → 13A ✓ → 14A ✓ → 13B ✓ → **14C** (the design pass, the same brief) → 13C (after Phases 4
-and 5) → 14B (after Phases 6 and 7) → 15 (after Phase 9; the shop takes orders from then) → 16
+→ 12B ✓ → 13A ✓ → 14A ✓ → 13B ✓ → 14C ✓ → **13C** (after Phases 4 and 5) → 14B (after Phases 6
+and 7) → 15 (after Phase 9; the shop takes orders once it is live, with no cash on delivery) → 16
 (after Phase 10), with 02B in a backend
-window. Real photos come later from the owner, through the admin; no prompt waits for them. (The
+window. Real photos come later from the owner, through the admin; no prompt waits for them. The
+owner's choice of colour direction (A, B or C) is a small follow-up whenever it comes. (The
 old Prompt 04, design system and shell, was merged into 03; the old 12 is now 12A, 12B, 13 and 14:
 [PLAN-NEXT-PROMPTS.md](PLAN-NEXT-PROMPTS.md) §1i; the old 13 is now 13A, 13B, 13C, 15 and 16: §1j
-there; 14 is now 14A and 14B: D91.)
+there; 14 is now 14A and 14B: D91; 14C, the design pass, came with 13B in one brief: §1k.)
 
 ## Before each prompt
 

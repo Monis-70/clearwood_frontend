@@ -3417,7 +3417,27 @@ Where a row's sentence says what the shop already says correctly, the shop's sta
   a command line passed through `powershell -File` loses its quoted arguments (and every argument
   after them); a long run must keep refreshing its lock (HEAVY lapsed once while nothing ran).
 
-## D111 — The account's sections and the gallery's frames (14C B4)
+## D111 — The account's sections are a designed set (14C B4, V24)
 
 * The account page's five section panels are a designed set (`cw-set-cards`: one, two, three a
   row), so five never end in a half-empty row (V24).
+
+## D112 — What the proof found (14C B6)
+
+* **The final capture is `.artifacts/ux-14c/`** (1,869 cells): `npm run ux:check` finds nothing
+  worse than 14A's, after two measurement faults were fixed in the tool (`10808d4`: a control
+  clipped out of sight counted as covered; a dialog's cell counted the page's h1 under it) and
+  eight dialog states were captured again with `UX_REDO`. The numbers are in
+  `docs/prompts/14c-design-elevation.md`.
+* **The last look** (three image views) found nothing to fix. The listing band's count is the
+  category's own (`landing.productCount`), so a filter that matches nothing shows "40 products" in
+  the band above "No products match these filters", as before 14C; kept: the band describes the
+  category, and the zero state says what to do.
+* **HTML is compared only on the same data.** `npm run build` (and so `npm run verify`'s bundle
+  report) reads `.env.local`'s API, the local stack's seed on :7181; 14A's verify read the fake
+  API's, whose pages are smaller (`/` 21.5 KB at 1440 against 59.2 in 13B and 59.7 in 14C;
+  `/help` 15.4 against 31.5). The e2e budget tests always build against the fake (`.next-e2e`):
+  use them, or the same API, to compare.
+* **The product page's LCP at 1440 is noise on the fake** (its 16 px image): five runs gave 233 to
+  700 ms (median 619; 14A's median of three 599). Nothing to fix; real photographs (BC-46's
+  renditions) will be the measure.

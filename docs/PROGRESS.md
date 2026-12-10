@@ -28,14 +28,59 @@ backend's main checkout clean at `4ef517f` = its `origin/main` (Phase 3); `check
 | A6 e2e:real (Phase 3's assertions; the close tests) | done (run in the gate) | `754ca95` |
 | A7 Part A's docs | done | `1493bce` |
 | Part A gates (verify, e2e ×3) and push sequence | done: gated HEAD `41332c3`; pushed `8283cd0..41332c3` (04:44) | see the 13B entry below |
-| B1 reference round 2 | in progress: the reading notes and the jobs are in `.research/round2/`; the captures wait for HEAVY (held by the admin from 04:40) | |
-| B2 the design audit (`docs/DESIGN_AUDIT_14C.md`) | in progress: the capture tools (UX_OUT, UX_SET=design, `ux/layout.ts`, `ux:check`, baseline-diff, contact sheets) on main; the baselines copied to `.artifacts/design-14c/baselines-before/`; the "before" capture waits for HEAVY; the findings are drafted from the code | `52a9594`, `be08907`, `821a951` |
-| B3 directions A, B and C | in progress: the token files and their test on main; DIRECTIONS.md drafted; the captures wait for HEAVY | `4cb9962` |
-| B4 direction A built, the audit fixed | in progress: 16 fixes with their tests on branch `wip-14c` (worktree `C:\Users\mansuri.268\cw-store-14c-wip`), to land on main after the "before" capture, each with its baselines | `wip-14c` |
-| B5 the owner's guides | done on `wip-14c` (HOME_CMS_RECIPE, MEDIA_BRIEF, SHOT_LIST) | `wip-14c` |
-| B6 the proof on the final code | pending | |
-| B7 Part B's docs | pending | |
-| Part B gates and the final push | pending | |
+| B1 reference round 2 | done (2026-12-09 08:29): nine sites captured (`.research/round2/`), Pepperfry (403) and Benchmark's home (523) BLOCKED with evidence; `REFERENCE_ANALYSIS.md` §5, ten new principles | `a27a813` |
+| B2 the design audit (`docs/DESIGN_AUDIT_14C.md`) | done: the capture tools (UX_OUT, UX_SET=design, `ux/layout.ts`, `ux:check`, baseline-diff, contact sheets); the "before" in `.artifacts/design-14c/before/` and `baselines-before/`; 24 findings (9 P1, 15 P2), the scores before → after | `52a9594`, `be08907`, `821a951`, `369c945`, `0cbd4e2`, `8f5a074` |
+| B3 directions A, B and C | done: one token file per direction and its AA test; the ten states captured in each (`.artifacts/design-14c/directions/`); `docs/design/DIRECTIONS.md`, recommending A; the owner's gallery | `4cb9962`, `23aa93b`, `8f5a074` |
+| B4 direction A built, the audit fixed | done: 21 findings fixed (every P1), each commit with its failing-first test and its moved baselines with their diff numbers (D110) | `55343f6` … `585b98f` (DESIGN_AUDIT_14C §3) |
+| B5 the owner's guides | done (HOME_CMS_RECIPE, MEDIA_BRIEF, SHOT_LIST) | `d6632e5` |
+| B6 the proof on the final code | done (2026-12-10, D112): the matrix in `.artifacts/ux-14c/` (nothing worse than 14A), Lighthouse (`.artifacts/perf-14c/`), JavaScript unchanged on every route, CSS 17.0 KB, fonts unchanged, the gallery, the last look (views 8 – 10 of 10, nothing to fix) | `10808d4`, `d69ab59` |
+| B7 Part B's docs | done: DESIGN_LANGUAGE, PAGE_BLUEPRINTS, DIRECTIONS, DESIGN_AUDIT_14C, D100 – D112, `14c-design-elevation.md`, the index, PLAN §1k | `22bfeb1`, `dcf3c37`, `aaf6169`, `8f5a074`, and the commit holding this line |
+| Part B gates (verify, e2e ×3), the real-stack checks and the final push | the last step, from the commit holding this line: the HEAVY gates on it, then the push sequence (STACK and HEAVY); nothing tracked changes after it, so its range and results are only in the session's report | — |
+
+---
+
+## 2026-12-10 — Prompt 14C (Part B of the 13B/14C brief: the design pass)
+
+**Complete; the HEAVY gates and the final push follow the commit holding this entry** (their range
+and results are only in the session's report). Run beside the backend's Phases 4 – 5 and the
+admin's pass 5 under the lead's STACK and HEAVY locks (label `store-13b14c-20261209-0131-e071`);
+the backend and the admin read-only. Most of B4 was written in a worktree while the admin held
+HEAVY (as in D99) and landed on main after the "before" capture; each fix is its own commit with a
+failing-first test and its moved baselines with their numbers (D110).
+
+* **Research** (B1, `REFERENCE_ANALYSIS.md` §5): the makers' shops tell the story with one large
+  photograph, one short headline and one link per band; sets are equal tiles in one treatment;
+  the product page earns trust with the piece in its own proportions beside a ruled table of
+  facts, the drawing with the measurements; the marketplaces show what to avoid (offer stickers,
+  EMI banners, popups at load).
+* **The audit** (B2, `docs/DESIGN_AUDIT_14C.md`): 24 findings, 9 P1 and 15 P2; 22 STOREFRONT, 1
+  BACKEND (V21), 1 ADMIN (V22). **21 fixed** (every P1); left: V15's words on phones (by design),
+  V21 and V22 (asks), V23 (no change needed). Scores before → after in its §2.
+* **Directions** (B3, D100): A "ClearWood refined" built (every 03A hue kept, plus the espresso
+  band); B "Forest and brass" and C "Indigo and teak" previewed, every drawn pair AA;
+  `DIRECTIONS.md` recommends A. The owner's gallery: `.artifacts/design-14c/index.html` (before
+  and after) and `directions/index.html`.
+* **Built** (B4, D101 – D108, D111): the 12 px wordmark; one grid; the designed sets; one category
+  tile; card rows without dead space; the listing header band; related categories as cards; no
+  bare price bar; the assurance block under "Add to cart"; the workshop claimed only from its
+  field (L14); the gallery in each piece's own proportions; the drawing beside the measurements;
+  the slider's controls on the picture from 768; the espresso band from the admin's `band-dark`;
+  the order's progress as a timeline; the WhatsApp button stepping aside on the cart (while its
+  summary shows) at every width; the account's sections as a set.
+* **Guides** (B5): `HOME_CMS_RECIPE.md`, `MEDIA_BRIEF.md`, `SHOT_LIST.md`.
+* **Proof** (B6, D112; the numbers in `docs/prompts/14c-design-elevation.md`): the whole matrix
+  (`.artifacts/ux-14c/`, 1,869 cells) nothing worse than 14A's (text under 12 px 1,813 → 0, a
+  covered control 2 → 0, a second h1 56 → 0, the new alignment checks 0); Lighthouse equal or
+  better beyond noise (the product page on a phone: INP 240 → 168 ms); JavaScript unchanged on
+  every route (`/` 146.7, the product page 149.8, `/cart` 150.7); CSS 16.4 → 17.0 KB; fonts
+  unchanged; 40 of 68 baselines moved, each in its finding's commit; the last look found nothing
+  to fix.
+* **Asks** (D106): the backend: `manufacturedInHouse` on cart lines (or a public promise
+  setting), for the workshop line in the cart and the checkout (V21); the admin: the palette as
+  colour presets for announcements and banners, and the recipe's content guidance (V22, L17). The
+  lead's tools (D110): naming `cms-home.spec.ts` runs the desktop and mobile projects in full; a
+  command line through `powershell -File` loses its quoted arguments; a lock lapses while idle.
+* **For the owner**: choose A, B or C in the gallery; the photographs (`SHOT_LIST.md`); the logo.
 
 ---
 
