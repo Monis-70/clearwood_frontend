@@ -80,13 +80,14 @@ export default async function AccountPage({ searchParams }: PageProps<'/[device]
         )}
       </section>
       <nav aria-label="Account sections" className="mt-10">
-        <ul className="grid gap-3 sm:grid-cols-2">
+        {/* 14C (V24): a designed set, so five sections never end in a half-empty row. */}
+        <ul data-set="account-sections" className="cw-set-cards">
           {ACCOUNT_SECTIONS.map((section) => (
             <li key={section.key}>
               <Link
                 href={section.href}
                 prefetch={false}
-                className="flex min-h-11 flex-col rounded-md bg-cream px-5 py-4 hover:bg-oat"
+                className="flex h-full min-h-11 flex-col rounded-md bg-cream px-5 py-4 hover:bg-oat"
               >
                 <span className="text-body font-medium text-ink">{section.label}</span>
                 <span className="text-small text-ink-soft">{section.description}</span>

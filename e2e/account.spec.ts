@@ -1108,3 +1108,30 @@ test.describe('the order’s progress (14C B4, outcome 7)', () => {
     expect(dots.slice(0, -1).every((dot) => dot === 'rgb(227, 218, 206)')).toBe(true);
   });
 });
+
+test.describe('the account’s sections (14C B4, V24)', () => {
+  for (const width of [480, 768, 1440]) {
+    test(`fill their rows at ${width} px: no row of the five ends half empty`, async ({
+      page,
+      request,
+    }) => {
+      const shopper = await createCustomer(request);
+      await signInByApi(page, shopper);
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/account');
+      const list = page.getByRole('navigation', { name: 'Account sections' }).getByRole('list');
+      const rows = await list.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        const ends = new Map<number, number>();
+        for (const item of node.children) {
+          const rect = item.getBoundingClientRect();
+          const top = Math.round(rect.top);
+          ends.set(top, Math.max(ends.get(top) ?? 0, rect.right));
+        }
+        return [...ends.values()].map((right) => Math.round(box.right - right));
+      });
+      expect(rows.length).toBeGreaterThan(1);
+      for (const gap of rows) expect(gap).toBeLessThanOrEqual(1);
+    });
+  }
+});
