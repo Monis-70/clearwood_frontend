@@ -150,7 +150,9 @@ test.describe('product page (real stack)', () => {
       (item) => item.stockStatus === 'MADE_TO_ORDER',
     );
     await page.goto(`/products/${made.slug}`);
-    await expect(page.getByText('Made in our workshop, to your order')).toHaveCount(1);
+    // 14C (L14, `2594d0d`): the notice claims no workshop; that is the assurance block's, from
+    // the product's `manufacturedInHouse`.
+    await expect(page.getByText('Made to your order', { exact: true })).toHaveCount(1);
 
     const custom = await productWhere(page, 'customisable', (item) => item.allowCustomization);
     await page.goto(`/products/${custom.slug}`);
