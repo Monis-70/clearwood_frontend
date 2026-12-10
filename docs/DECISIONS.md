@@ -3373,3 +3373,51 @@ Where a row's sentence says what the shop already says correctly, the shop's sta
   should offer the palette pairs in HOME_CMS_RECIPE §5 (14A's capture showed a navy bar).
 * **Admin — content guidance** (L17): the recipe's counts, the icon rule and `band-dark`
   (HOME_CMS_RECIPE §1).
+
+## D107 — The WhatsApp button steps aside on the cart at every width (14C B4, V15)
+
+* 13A (D82) hid the floating button below 1024 while the cart's summary, which has its own
+  "WhatsApp us", is on the page. At 1440 it sat on the end of the summary's Checkout button on the
+  first screen (`ux/layout.ts` `fab`), so it now steps aside at every width. On phones it still
+  covers words at the right edge of a first screen (the product page's "+ 18% GST"), never a
+  control: left by design (D67), measured and reported by `npm run ux:check` as information.
+
+## D108 — A product grid's row gap is each card's bottom padding (14C B4, outcome 6)
+
+* The cards of a grid row share six subgrid rows. A grid `row-gap` also opens between those six
+  rows of every card (subgrids keep their parent's lines; the subgrid's own `gap: 0` only moves
+  the items into the gaps), so each line of a card was at least the gap tall: 74 px of air under
+  a row of short cards at 1440. `ProductGridLayout` now has no row gap: each card has the gap as
+  its bottom padding and the list takes the last row's back with a negative margin. Rails never
+  had a row gap, so a card now looks the same in a grid and in a rail.
+
+## D109 — The audit's measurements (14C B2, B6)
+
+* `ux/layout.ts` runs in every capture and `npm run ux:check` fails on its findings: section
+  edges, a header action off its content's edge, holes in a designed set (rows by vertical
+  overlap, measured, not counted), dead space between card rows (against the rhythm token when the
+  gap is padding), paragraphs past 70 ch, and product photos filling under 70 % of their frame.
+* Line length is counted in `ch`, the unit DESIGN_LANGUAGE §2.1 (`--cw-prose` 42rem ≈ 68ch) and
+  the code (`max-w-[68ch]`) measure text in. The first capture counted average characters, a
+  stricter reading that would put every prose page (42rem holds about 89 average characters of
+  16 px Inter) over the limit; changing the prose measure is the owner's typographic choice, not a
+  finding, so it is left as it is and recorded here.
+* What the WhatsApp button covers is reported without a verdict (D107).
+
+## D110 — Baselines moved commit by commit (14C B4)
+
+* Each B4 commit that changes how a baselined screen looks carries its own baselines and their
+  pixel-diff numbers (`scripts/ux/baseline-diff.mjs`): the commits were replayed (`git rebase
+  --exec`) with `--update-snapshots=changed`, `e2e/visual.spec.ts` (desktop, mobile) first and
+  `e2e/cms-home.spec.ts`'s baselines alone (`--project=cms --no-deps`: it switches the fake API).
+  A change under the suite's 1 % tolerance is not rewritten by "changed" (the 1440 wordmark), so a
+  later commit's numbers can include an earlier commit's small change.
+* Tool notes for later sessions: naming `cms-home.spec.ts` on the command line runs the `desktop`
+  and `mobile` projects in full (its dependencies) and stops `cms` when any of their tests fails;
+  a command line passed through `powershell -File` loses its quoted arguments (and every argument
+  after them); a long run must keep refreshing its lock (HEAVY lapsed once while nothing ran).
+
+## D111 — The account's sections and the gallery's frames (14C B4)
+
+* The account page's five section panels are a designed set (`cw-set-cards`: one, two, three a
+  row), so five never end in a half-empty row (V24).
