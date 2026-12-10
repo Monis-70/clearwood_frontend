@@ -92,7 +92,10 @@ test.describe('what only a message can prove (real stack, the development outbox
     const fresher = `${shopper.password}-new`;
     await page.getByLabel('New password', { exact: true }).fill(fresher);
     await page.getByRole('button', { name: 'Save the new password' }).click();
-    await expect(page).toHaveURL(/\/account\/login\?done=reset/);
+    // The page's notice drops `?done=reset` from the address once it has hydrated (D55), so the
+    // page is awaited by its path and the result read from the notice (the backend's Part B push
+    // saw an address assertion lose that race).
+    await page.waitForURL((url) => url.pathname === '/account/login');
     await expect(notice(page)).toHaveText(
       'Your password is reset. Please sign in with the new one.',
     );
@@ -102,7 +105,9 @@ test.describe('what only a message can prove (real stack, the development outbox
     });
     expect(old.status()).toBe(401);
     await signIn(page, { email: shopper.email, password: fresher });
-    await expect(page).toHaveURL(/\/account\?welcome=1$/);
+    // The same race: the welcome is read from the notice, which drops `?welcome=1` once said.
+    await expect(page).toHaveURL((url) => url.pathname === '/account');
+    await expect(notice(page)).toHaveText('Welcome back. You’re signed in.');
   });
 
   test('a one-time code signs in, and makes an account for an address that has none', async ({
